@@ -34,6 +34,12 @@ export const BUILDINGS = {
     maxLevel: 3, ground: ['sand', 'grass', 'gravel'], nearCastle: 6, max: 1, heal: { rate: 6, radius: 9, calm: 3 },
     desc: 'الجنود الجرحى اللي جنب المستشفى بيتعالجوا لحد ما صحتهم ترجع كاملة. لازم يتبني جنب القلعة، وزرار التراجع بيودّي الجيش عليه.',
   },
+  // barracks: trains the five unit types (cost and time in data/units.js); a bigger army limit at higher levels
+  barracks: {
+    id: 'barracks', descEn: 'Trains new soldiers. Tap it, pick a unit, and it walks out when ready. Higher levels allow a bigger army.', lvl: 2, n: 'ثكنة', en: 'Barracks', i: '🛡️', size: 3, hp: 600, cost: { wood: 40, stone: 20, gold: 10 }, time: 15,
+    maxLevel: 3, ground: ['sand', 'grass', 'gravel'], trains: true, queueMax: 5, armyCap: { base: 14, perLevel: 6 },
+    desc: 'بتدرّب جنود جداد. اضغط عليها واختار الجندي، ولما يخلص بيطلع من الباب وينضم لجيشك. كل ما تطورها جيشك يكبر أكتر.',
+  },
   // decorations (zينة): purely visual, small and cheap
   palm: { id: 'palm', descEn: 'A palm tree to decorate the kingdom.', lvl: 1, n: 'نخلة', en: 'Palm', i: '🌴', size: 1, hp: 50, cost: { wood: 5 }, time: 3, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'نخلة تزيّن المملكة.' },
   well: { id: 'well', descEn: 'A pretty water well between the houses.', lvl: 3, n: 'بير مية', en: 'Well', i: '⛲', size: 2, hp: 150, cost: { wood: 10, stone: 10 }, time: 6, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'بير مية جميل في وسط البيوت.' },
@@ -46,7 +52,7 @@ export const BUILD_CATS = [
   { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter'], soon: [['⛏️', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
   { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse'] },
   { id: 'defense', n: 'دفاعات', en: 'Defense', i: '🏯', items: [], soon: [['🧱', 'سور', 'Wall'], ['🚪', 'بوابة', 'Gate'], ['🏹', 'برج رماة', 'Archer tower'], ['👁️', 'برج مراقبة', 'Watchtower']] },
-  { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: ['hospital'], soon: [['🛡️', 'ثكنة', 'Barracks'], ['🎯', 'ميدان رماية', 'Archery range']] },
+  { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: ['hospital', 'barracks'], soon: [['🎯', 'ميدان رماية', 'Archery range']] },
   { id: 'decor', n: 'زينة', en: 'Decor', i: '🌴', items: ['palm', 'well', 'banner'] },
 ];
 export const BUILD_MENU = BUILD_CATS.flatMap((c) => c.items);

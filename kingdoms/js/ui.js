@@ -6,7 +6,9 @@ import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.j
 import { MISSIONS } from './data/missions.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { UNITS, UNIT_ORDER, isReady } from './data/units.js';
+import { BUILDINGS as BD } from './data/buildings.js';
 import { N, T } from './world.js';
+import { TERRITORIES, CAMP } from './data/campaign.js';
 import { t, L, lang, setLang } from './i18n.js';
 import { settings, saveSettings, sfx, music } from './audio.js';
 
@@ -33,7 +35,8 @@ export class UIManager {
       <div id="cap"></div>
       <div id="side"><button id="bArmy" class="act-btn">⚔️<small>${t('army')}</small></button><button id="bMap" class="act-btn on">🗺️<small>${t('map')}</small></button><button id="bMis" class="act-btn">📜<small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>${t('castle')}</small></button><button id="bAch" class="act-btn">🏆<small>${t('achievements')}</small></button></div>
       <button id="bBuild">🏗️<span>${t('build')}</span></button>
-      <button id="bSet" aria-label="${t('settings')}">⚙️</button>
+      <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button>
+      <div id="camp" class="panel"><div class="hd">${t('campTitle')}<button class="x" data-x="camp">✕</button></div><div class="inc"></div><div class="list"></div></div>
       <div id="menu"><div class="tabs">${BUILD_CATS.map((c, k) => `<button class="tab${k ? '' : ' on'}" data-cat="${c.id}"><i>${c.i}</i><span>${L(c)}</span></button>`).join('')}</div><div class="cards"></div><button class="x mx" data-x="menu">✕</button></div>
       <div id="place"><button id="pNo" class="pbtn no"><b>✕</b><span>${t('cancel')}</span></button><div class="why"></div><button id="pOk" class="pbtn yes"><b>✓</b><span>${t('confirm')}</span></button></div>
       <div id="info" class="sheet"></div>
@@ -45,12 +48,12 @@ export class UIManager {
       <div id="combat"><button id="cAtk" class="atk">⚔️<span>${t('attack')}</span></button><button id="cDef">🛡️<span>${t('defend')}</span></button><button id="aHome">🏃<span>${t('retreat')}</span></button><button id="cPr">🎯<span>${t('practice')}</span></button></div>
       <div id="toast"></div>
       <div id="lvUp" class="modal"><div class="box"><div class="kav">${KING_SVG}</div><h2>${t('levelUp')}</h2><p class="m"></p><div class="rw"></div><button class="ok" id="lvOk">${t('ok')}</button></div></div>
-      <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button class="ghost dis">${t('campaignSoon')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
+      <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button id="sCamp" class="ghost">${t('campaignStart')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
       <div id="confirm" class="modal"><div class="box"><p></p><button class="ok" data-c="1">${t('yes')}</button><button class="ghost" data-c="0">${t('no')}</button></div></div>
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
     document.body.appendChild(root); this.bind(); if (this.g.playing) this.update();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
@@ -60,6 +63,9 @@ export class UIManager {
     $('#bMis').onclick = () => this.toggle('mis', () => this.renderMissions());
     $('#bAch').onclick = () => this.toggle('ach', () => this.renderAch());
     $('#bSet').onclick = () => this.toggle('set', () => this.renderSettings());
+    $('#bCamp').onclick = () => this.toggle('camp', () => this.renderCamp());
+    $('#camp').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { $('#camp').classList.remove('on'); g.enemy.goTo(b.dataset.go); sfx('click'); } });
+    $('#sCamp').onclick = () => { $('#start').classList.add('off'); g.begin(false).then(() => { $('#camp').classList.add('on'); this.renderCamp(); }); };
     const mini = $('#mini'), setMini = (on, big) => { mini.classList.toggle('on', on); if (big !== undefined) mini.classList.toggle('big', big); $('#bMap').classList.toggle('on', on); if (on) this.drawMap(); };
     $('#bMap').onclick = () => setMini(!mini.classList.contains('on'), false); $('#mHide').onclick = () => setMini(false, false); $('#mBig').onclick = () => setMini(true, !mini.classList.contains('big'));
     $('#mapC').addEventListener('pointerdown', (e) => { const r = e.target.getBoundingClientRect(), dir = lang() === 'ar' ? 1 : 1, x = ((e.clientX - r.left) / r.width - 0.5) * N * T * dir, z = ((e.clientY - r.top) / r.height - 0.5) * N * T; g.cam.focus(x, z); if (mini.classList.contains('big')) setMini(true, false); });
@@ -76,7 +82,8 @@ export class UIManager {
     document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang); this.build(); }));
     $('#confirm').onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; $('#confirm').classList.remove('on'); this.cb && this.cb(b.dataset.c === '1'); };
     $('#mis').addEventListener('click', (e) => { const b = e.target.closest('[data-claim]'); if (b) { g.claim(b.dataset.claim); this.renderMissions(); } });
-    $('#lvOk').onclick = () => { $('#lvUp').classList.remove('on'); sfx('click'); };
+    $('#lvOk').onclick = () => { this.nextCard(); sfx('click'); };
+    $('#info').addEventListener('click', (e) => { const b = this.infoB; if (!b || !g.train) return; const tr = e.target.closest('[data-train]'); if (tr) { g.train.train(b, tr.dataset.train); this.renderInfo(b, true); return; } const un = e.target.closest('[data-untrain]'); if (un) { g.train.cancel(b, +un.dataset.untrain); this.renderInfo(b, true); } });
     $('#set').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s, v = b.dataset.v; sfx('click');
       if (k === 'sound') { settings.sound = v === '1'; saveSettings(); }
       else if (k === 'music') { settings.music = v === '1'; saveSettings(); music(settings.music && g.playing); }
@@ -94,10 +101,13 @@ export class UIManager {
   }
   ask(txt, cb) { $('#confirm p').textContent = txt; this.cb = cb; $('#confirm').classList.add('on'); }
   toast(s) { const el = $('#toast'); el.textContent = s; el.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => el.classList.remove('on'), 2600); }
-  levelUp(e) {
-    $('#lvUp .m').textContent = t('levelUpMsg', { l: e.level });
+  // big cards (level up, land freed) share one window: if one is open the next waits until OK is pressed
+  card(render) { this.mq = this.mq || []; if ($('#lvUp').classList.contains('on')) { this.mq.push(render); return; } render(); $('#lvUp').classList.add('on'); }
+  nextCard() { $('#lvUp').classList.remove('on'); const n = (this.mq || []).shift(); if (n) setTimeout(() => this.card(n), 250); }
+  levelUp(e) { this.card(() => this.renderLevelUp(e)); sfx('level'); }
+  renderLevelUp(e) {
+    $('#lvUp h2').textContent = t('levelUp'); $('#lvUp .m').textContent = t('levelUpMsg', { l: e.level });
     $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(e.reward)}</div>` + (e.unlocks.length ? `<div>${t('unlocked')} ${e.unlocks.map((d) => d.i + ' ' + L(d)).join('، ')}</div>` : '');
-    $('#lvUp').classList.add('on'); sfx('level');
   }
   update() {
     const s = this.g.state, eco = this.g.eco, pop = this.g.pop, cap = eco.capacity();
@@ -111,6 +121,8 @@ export class UIManager {
     if (this.infoB) this.renderInfo(this.infoB, true);
     if ($('#mis').classList.contains('on')) this.renderMissions();
     if ($('#ach').classList.contains('on')) this.renderAch();
+    if ($('#camp').classList.contains('on')) this.renderCamp();
+    if (this.g.enemy) { const open = TERRITORIES.filter((d) => this.g.enemy.status(d.id) === 'open').length; $('#campBadge').textContent = open ? '⚔️' : ''; $('#campBadge').style.display = open ? 'grid' : 'none'; }
     if ($('#mini').classList.contains('on')) this.drawMap();
     if (this.g.armyMode) this.armyState(true);
   }
@@ -134,6 +146,14 @@ export class UIManager {
   }
   openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); sfx('click'); }
   closeInfo() { this.infoB = null; $('#info').classList.remove('on'); }
+  // barracks: one button per unit (portrait, cost, time), then the queue — progress bars are updated without re-drawing
+  trainHtml(b) {
+    const T = this.g.train; if (!T || b.progress < 1) return ''; const q = b.q || [];
+    const btns = UNIT_ORDER.map((k) => { const u = UNITS[k], w = T.why(b, k); return `<button class="tu${w ? ' no' : ''}" data-train="${k}" title="${w}"><img src="assets/units/portraits/${k}.png" alt=""><b>${L(u)}</b><small>${costTxt(u.cost)}</small><em>⏱️ ${u.time}${t('sec')}</em></button>`; }).join('');
+    const qs = q.map((x, k) => `<button class="qi" data-untrain="${k}" title="${t('untrain')}"><img src="assets/units/portraits/${x.type}.png" alt=""><i></i></button>`).join('') + Array.from({ length: BD.barracks.queueMax - q.length }, () => '<span class="qe"></span>').join('');
+    return `<div class="trh">${t('trainTitle')} <span>${t('armyCap', { a: T.size() + T.queued(), b: T.cap() })}</span></div><div class="train">${btns}</div><div class="tq">${qs}</div>`;
+  }
+  trainProgress(b) { const q = b.q || []; document.querySelectorAll('#info .qi i').forEach((el, k) => { const x = q[k]; el.style.width = x && k === 0 ? Math.min(100, (x.t / UNITS[x.type].time) * 100) + '%' : '0%'; }); }
   renderInfo(b, soft) {
     const d = BUILDINGS[b.type], m = levelMul(b.level), rows = [];
     if (b.progress < 1) rows.push(t('info_build', { p: Math.round(b.progress * 100) })); else if (b.up) rows.push(t('info_up', { p: Math.round(b.up * 100) }));
@@ -143,9 +163,10 @@ export class UIManager {
     if (d.produces) { const k = Object.keys(d.produces)[0], r = RESOURCES.find((x) => x.id === k); rows.push(t('info_prod', { i: r.i, n: (d.produces[k] * m * 60 * (b.workers || 0) / d.workers).toFixed(0), r: L(r) })); rows.push(t('info_workers', { a: b.workers || 0, b: d.workers }) + ((b.workers || 0) < d.workers ? t('info_moreHouses') : '')); }
     rows.push(t('info_hp', { a: b.hp, b: d.hp }));
     const can = b.progress >= 1 && !b.up && b.level < d.maxLevel, uc = upgradeCost(d, b.level);
-    const html = `<div class="hd">${d.i} ${L(d)} · ${t('lvShort')} ${b.level}<button class="x" id="iX">✕</button></div><p class="d">${L(d, 'desc')}</p><div class="rows">${rows.map((r) => `<div>${r}</div>`).join('')}</div>${b.level < d.maxLevel ? `<button id="iUp" class="ok" ${can ? '' : 'disabled'}>${t('upTo', { l: b.level + 1, c: costTxt(uc) })}</button>` : `<div class="max">${t('maxLv')}</div>`}`;
+    const html = `<div class="hd">${d.i} ${L(d)} · ${t('lvShort')} ${b.level}<button class="x" id="iX">✕</button></div><p class="d">${L(d, 'desc')}</p><div class="rows">${rows.map((r) => `<div>${r}</div>`).join('')}</div>${d.trains ? this.trainHtml(b) : ''}${b.level < d.maxLevel ? `<button id="iUp" class="ok" ${can ? '' : 'disabled'}>${t('upTo', { l: b.level + 1, c: costTxt(uc) })}</button>` : `<div class="max">${t('maxLv')}</div>`}`;
     if (soft && this.lastInfo === html) return; this.lastInfo = html; $('#info').innerHTML = html;
     $('#iX').onclick = () => this.closeInfo(); const up = $('#iUp'); if (up) up.onclick = () => this.g.upgrade(b);
+    if (d.trains) this.trainProgress(b);
   }
   renderMissions() {
     const st = this.g.state.missions;
@@ -157,6 +178,17 @@ export class UIManager {
     const html = ACHIEVEMENTS.map((a) => { const [c, tt] = a.check(this.g), done = got.includes(a.id); return `<div class="mi ${done ? 'ready' : ''}"><span class="ic">${done ? a.i : '🔒'}</span><div class="tx"><b>${L(a)}</b><small>${costTxt(a.reward)} · ⭐ ${a.xp} XP</small><div class="pr"><i style="width:${done ? 100 : Math.min(100, (c / tt) * 100)}%"></i></div></div><div class="rw">${done ? '🏆' : `<span>${Math.min(c, tt)}/${tt}</span>`}</div></div>`; }).join('');
     if (this.lastAch === html) return; this.lastAch = html; $('#ach .list').innerHTML = html;
   }
+  // campaign: every territory with its enemy army, a hint, the reward and the income it gives once free
+  renderCamp() {
+    const E = this.g.enemy; if (!E) return; const inc = E.incomeTotal(), incTxt = Object.keys(inc).length ? Object.entries(inc).map(([k, v]) => `${RESOURCES.find((r) => r.id === k).i} +${v}`).join('  ') + t('perMin') : '—';
+    const html = TERRITORIES.map((d, k) => { const st = E.status(d.id), army = {}; for (const u of d.army) army[u] = (army[u] || 0) + 1;
+      const foes = Object.entries(army).map(([u, n]) => `<span class="fu"><img src="assets/units/portraits/${u}.png" alt="">×${n}</span>`).join('');
+      const right = st === 'free' ? `<b class="ok2">${t('campFree')}</b>` : st === 'open' ? `<button class="ok" data-go="${d.id}">${t('campGo')}</button>` : `<small>${t('campLocked', { n: L(TERRITORIES[k - 1]) })}</small>`;
+      return `<div class="mi tr ${st}"><span class="ic">${st === 'locked' ? '🔒' : d.i}</span><div class="tx"><b>${L(d)}</b>${st === 'locked' ? '' : `<div class="foes">${foes}</div><small>💡 ${lang() === 'en' ? d.hintEn : d.hint}</small>`}<small>${t('campReward')} ${costTxt(d.reward)} · ${t('campIncome')} ${costTxt(d.income)}${t('perMin')}</small></div><div class="rw">${right}</div></div>`; }).join('');
+    $('#camp .inc').textContent = t('campIncomeNow') + ' ' + incTxt;
+    if (this.lastCamp === html) return; this.lastCamp = html; $('#camp .list').innerHTML = html;
+  }
+  captured(d) { this.card(() => { $('#lvUp h2').textContent = t('capturedTitle'); $('#lvUp .m').textContent = d.i + ' ' + L(d); $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(d.reward)}</div><div>${t('campIncome')} ${costTxt(d.income)}${t('perMin')}</div>`; }); }
   renderSettings() {
     const row = (label, key, opts) => `<div class="srow"><b>${label}</b><div class="seg">${opts.map(([v, txt, on]) => `<button data-s="${key}" data-v="${v}" class="${on ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     $('#set .list').innerHTML = row(t('sound'), 'sound', [['1', t('on'), settings.sound], ['0', t('off'), !settings.sound]]) + row(t('music'), 'music', [['1', t('on'), settings.music], ['0', t('off'), !settings.music]]) + row(t('quality'), 'quality', [['high', t('qHigh'), settings.quality === 'high'], ['low', t('qLow'), settings.quality === 'low']]) + row(t('lang'), 'lang', [['ar', 'عربي', lang() === 'ar'], ['en', 'English', lang() === 'en']]) + `<div class="sbtns"><button class="ok" data-s="save">${t('saveGame')}</button><button class="ghost" data-s="menu">${t('toMenu')}</button></div>`;
@@ -166,6 +198,7 @@ export class UIManager {
     if (!this.mapBg) { const bg = document.createElement('canvas'); bg.width = bg.height = c.width; const b = bg.getContext('2d'); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { b.fillStyle = MAPC[w.terrain(i, j)] || '#f0d49a'; b.fillRect(i * s, j * s, s + 0.5, s + 0.5); } this.mapBg = bg; }
     g.drawImage(this.mapBg, 0, 0);
     for (const b of this.g.state.buildings) { const d = BUILDINGS[b.type]; g.fillStyle = b.type === 'castle' ? '#7a3fe0' : b.progress < 1 ? '#ffffff' : '#2f6fd6'; g.fillRect(b.i * s, b.j * s, d.size * s, d.size * s); }
+    if (this.g.enemy) for (const c of this.g.enemy.camps) { const st = this.g.enemy.status(c.d.id), px = (c.x / T + N / 2) * s, pz = (c.z / T + N / 2) * s; g.fillStyle = st === 'free' ? 'rgba(47,111,214,.35)' : st === 'open' ? 'rgba(255,59,59,.3)' : 'rgba(120,120,120,.25)'; g.beginPath(); g.arc(px, pz, CAMP.aggro / T * s, 0, 7); g.fill(); g.font = '14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(st === 'locked' ? '🔒' : st === 'free' ? '🚩' : '⛺', px, pz); }
     g.fillStyle = '#ff3b3b'; for (const u of this.g.army.foes) { g.beginPath(); g.arc((u.g.position.x / T + N / 2) * s, (u.g.position.z / T + N / 2) * s, 3, 0, 7); g.fill(); }
     g.fillStyle = '#ff2a8a'; for (const u of this.g.army.units) { g.beginPath(); g.arc((u.g.position.x / T + N / 2) * s, (u.g.position.z / T + N / 2) * s, 2.6, 0, 7); g.fill(); }
     const cam = this.g.cam, half = (cam.view / cam.zoom) * 0.7; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect((cam.target.x / T + N / 2) * s - half / T * s, (cam.target.z / T + N / 2) * s - half / T * s * 0.6, half * 2 / T * s, half * 1.2 / T * s);

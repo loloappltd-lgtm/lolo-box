@@ -8,6 +8,8 @@ import { EconomyManager } from './economy.js';
 import { PopulationManager } from './population.js';
 import { ArmyManager } from './army.js';
 import { CombatSystem } from './combat.js';
+import { EnemyDirector } from './enemy.js';
+import { TrainingManager } from './training.js';
 import { REVIVE_HP } from './data/combat.js';
 import { SaveManager } from './save.js';
 import { UIManager } from './ui.js';
@@ -46,13 +48,13 @@ class GameManager {
   // start (continue the saved kingdom, or a fresh one)
   async begin(fresh) {
     if (fresh) this.saver.clear(); const saved = fresh ? null : this.saver.load();
-    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1 } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2 };
+    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1, camp: saved.camp } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2 };
     if (!this.state.missions) this.state.missions = { claimed: [] }; if (!this.state.stats) this.state.stats = { moves: 0 }; for (const k of ['built', 'foodMade', 'woodMade', 'missionsDone', 'wins', 'maxPop']) if (this.state.stats[k] == null) this.state.stats[k] = 0;
     this.progress = new ProgressManager(this.state);
     this.eco = new EconomyManager(this.state); this.pop = new PopulationManager(this.state, this.eco);
     this.bm = new BuildingManager(this.scene, this.world, this.state, this.eco); this.eco.onProduce = (b, k, v) => { this.bm.produced(b, k, v); const st = this.state.stats; if (k === 'food') st.foodMade += v; if (k === 'wood') st.woodMade += v; };
     this.bm.onPop = () => this.progress.add(XP.produce5, 'produce');
-    if (saved) for (const b of saved.buildings) this.bm.add(b.type, b.i, b.j, { uid: b.uid, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 });
+    if (saved) for (const b of saved.buildings) this.bm.add(b.type, b.i, b.j, { uid: b.uid, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, q: Array.isArray(b.q) ? b.q.filter((x) => x && x.type).map((x) => ({ type: x.type, t: +x.t || 0 })) : undefined });
     else { const [ci, cj] = this.world.CASTLE; this.bm.add('castle', ci, cj, { progress: 1 }); }
     this.castle = this.state.buildings.find((b) => b.type === 'castle');
     this.army = new ArmyManager(this.scene, this.world, this.state);
@@ -62,6 +64,7 @@ class GameManager {
     if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) { const u = this.army.units.find((o) => o.uid === s.uid); if (!u) continue; if (s.st === 'move' && s.g) this.army.moveGroup([u], s.g[0], s.g[1]); else if (s.st === 'defend') { this.combat.order([u], 'defend'); if (s.post) u.order.post = s.post; } } }
     else this.spawnNear(START_ARMY);
     if (this.state.armyV < 2) { this.spawnNear(ARMY_V2_GIFT, 3); this.state.armyV = 2; } // kingdoms saved before cavalry/catapult get one of each, once
+    this.enemy = new EnemyDirector(this); this.train = new TrainingManager(this);
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(saved ? t('welcomeBack') : t('welcome')); music(true);
     this.save();
@@ -97,7 +100,7 @@ class GameManager {
     // try a ring of spots around the gate, the ones on the camera side first (so the fight isn't hidden behind the castle)
     const cand = []; for (const r of [18, 22, 26, 30]) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, dx = Math.cos(a) * r, dz = Math.sin(a) * r; cand.push([dx, dz, (dx + dz) / r - r / 60]); } cand.sort((p, q) => q[2] - p[2]);
     const [si, sj] = worldToTile(gx, gz);
-    for (const [dx, dz] of cand) { const [i, j] = worldToTile(gx + dx, gz + dz); let ok = true; for (let a = -3; a <= 3 && ok; a++) for (let b = -2; b <= 4 && ok; b++) if (!W.walkable(i + a, j + b)) ok = false; if (ok && findPath(W, si, sj, i, j, 4000)) { spot = [gx + dx, gz + dz]; break; } }
+    for (const [dx, dz] of cand) { const [i, j] = worldToTile(gx + dx, gz + dz); let ok = true; for (let a = -3; a <= 3 && ok; a++) for (let b = -2; b <= 4 && ok; b++) if (!W.walkable(i + a, j + b)) ok = false; if (ok && this.enemy && this.enemy.camps.some((c) => Math.hypot(c.x - gx - dx, c.z - gz - dz) < 20)) ok = false; if (ok && findPath(W, si, sj, i, j, 4000)) { spot = [gx + dx, gz + dz]; break; } } // not next to an enemy camp
     if (!spot) { this.ui.toast(t('noPracticeRoom')); sfx('error'); return; }
     this.combat.spawnPractice(START_ARMY, spot[0], spot[1]); this.practice = { at: spot }; this.setArmyMode(true); this.cam.focus((gx + spot[0]) / 2, (gz + spot[1]) / 2 + 2); this.ui.toast(t('practiceOn')); sfx('level'); this.ui.armyState(true); }
   endPractice(msg) { this.combat.clearPractice(); this.practice = null; this.attackArmed = false; if (msg) this.ui.toast(msg); setTimeout(() => this.revive(), msg === t('practiceOff') ? 0 : 2500); this.ui.armyState(this.armyMode); }
@@ -116,7 +119,7 @@ class GameManager {
   victory() { this.state.stats.wins++; this.progress.add(XP.victory, 'victory'); }
   applyQuality(first) { const hi = settings.quality === 'high'; this.post = null; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
   toMenu() { this.save(); music(false); location.reload(); }
-  save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
+  save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
   // ---------- loop ----------
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;
@@ -130,7 +133,9 @@ class GameManager {
       for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
       if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
       if (this.combat) { this.combat.tick(dt); this.combat.heal(dt, this.hospitals(), (b) => this.bm.center(b), levelMul); } this.army.tick(dt, this.cam.cam);
-      if (this.practice && !this.practice.over) { if (!this.army.foes.length) { this.practice.over = true; sfx('level'); setTimeout(() => this.endPractice(t('practiceWin')), 1600); } else if (!this.army.units.length) { this.practice.over = true; setTimeout(() => this.endPractice(t('practiceLose')), 1600); } } if (this.vill) this.vill.tick(dt, this.t);
+      if (this.enemy) { this.enemy.tick(dt); this.enemy.income(dt); } if (this.train) this.train.tick(dt);
+      if (!this.practice && this.army.fallen.length && this.combat.t - (this.combat.lastFightT || 0) > 6) this.revive(); // after a real fight calms down, the fallen come back weak (hospital)
+      if (this.practice && !this.practice.over) { if (!this.army.foes.some((u) => u.group === 'practice')) { this.practice.over = true; sfx('level'); setTimeout(() => this.endPractice(t('practiceWin')), 1600); } else if (!this.army.units.length) { this.practice.over = true; setTimeout(() => this.endPractice(t('practiceLose')), 1600); } } if (this.vill) this.vill.tick(dt, this.t);
       if (this.marks) this.marks = this.marks.filter((k) => { k.t += dt; k.m.scale.setScalar(1 + k.t * 2); k.m.material.opacity = 1 - k.t / 0.8; if (k.t > 0.8) { this.scene.remove(k.m); return false; } return true; });
       if ((this.uiT += dt) > 0.4) { this.uiT = 0; this.ui.update(); }
       if ((this.saveT += dt) > 10) { this.saveT = 0; this.save(); }

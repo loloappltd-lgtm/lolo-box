@@ -141,6 +141,11 @@
       "use": "Hospital next to the castle (wounded soldiers heal there). 3×3 tiles = 6×6 m",
       "file": "",
       "status": "placeholder (KayKit tavern + tent, code-built heart on top)"
+    },
+    "building.barracks": {
+      "use": "Barracks (trains soldiers). 3×3 tiles = 6×6 m",
+      "file": "",
+      "status": "placeholder (KayKit barracks + weapon rack + target)"
     }
   }
 }

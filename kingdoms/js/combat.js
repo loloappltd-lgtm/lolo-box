@@ -121,7 +121,7 @@ export class CombatSystem {
   // apply one attack (id) to one target — the only place where health goes down
   hit(u, t, id, m, splash, ao) {
     const key = id + ':' + (t.team === 'foe' ? 'f' : 'p') + t.uid; if (this.stats.applied.has(key)) { this.stats.dup++; return 0; } this.stats.applied.add(key);
-    if (!alive(t)) return 0; const dmg = hitDamage(u.type, t.type, m) * (splash || 1) | 0 || 1;
+    if (!alive(t)) return 0; const dmg = hitDamage(u.type, t.type, m) * (splash || 1) | 0 || 1; if (u.team === 'player' || t.team === 'player') this.lastFightT = this.t;
     t.hp = Math.max(0, t.hp - dmg); this.army.setHp(t); t.lastBy = u; t.lastHitT = this.t; this.stats.hits++;
     this.log.push({ t: +this.t.toFixed(2), id, ao, a: u.type, aTeam: u.team, au: u.uid, d: t.type, du: t.uid, dmg, hp: t.hp, m: +m.toFixed(2) }); if (this.log.length > 400) this.log.shift();
     this.burst(t.g.position, t.d.size.h * 0.6, u.cs.projectile === 'rock' ? 1.4 : 1); this.number(t, dmg, m >= 1.5); t.flashT = 0.16; sfx(u.cs.projectile === 'rock' ? 'boom' : 'hit');
@@ -218,6 +218,7 @@ export class CombatSystem {
   plus(u, n) { if (n < 1) return; const s = textSprite('+' + n, 0.95, '#5dff9a', '#1d5a35'); s.position.set(u.g.position.x, u.d.size.h + 0.9, u.g.position.z); this.root.add(s); this.fx.push({ g: s, parts: [], t: 0, T: 0.9, spr: s, y0: s.position.y, sc: s.scale.clone() });
     const g = new THREE.Group(); g.position.set(u.g.position.x, 0.6, u.g.position.z); const parts = []; for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshBasicMaterial({ color: k % 2 ? '#ff8ac4' : '#5dff9a', transparent: true })); const a = k / 4 * 6.283; m.position.set(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5); m.userData.v = [0, 2.2, 0]; g.add(m); parts.push(m); } this.root.add(g); this.fx.push({ g, parts, t: 0, T: 0.8 }); }
   // practice squad: red soldiers that DEFEND where they stand (no enemy AI — they only fight back / guard)
-  spawnPractice(types, x, z) { const out = []; types.forEach((ty, k) => { const col = k % 4, row = (k / 4) | 0, u = this.army.spawn(ty, x + (col - 1.5) * 2.4, z + row * 2.6 + (ty === 'catapult' ? 2 : 0), null, null, 'foe'); if (u) { u.yaw = Math.PI; u.g.rotation.y = u.yaw; out.push(u); } }); this.order(out, 'defend'); return out; }
-  clearPractice() { for (const u of this.army.foes.slice()) { this.army.root.remove(u.g); } this.army.foes.length = 0; for (const s of this.shots) { this.root.remove(s.m); if (s.mark) this.root.remove(s.mark, s.shadow); } this.shots = []; }
+  spawnPractice(types, x, z) { const out = []; types.forEach((ty, k) => { const col = k % 4, row = (k / 4) | 0, u = this.army.spawn(ty, x + (col - 1.5) * 2.4, z + row * 2.6 + (ty === 'catapult' ? 2 : 0), null, null, 'foe'); if (u) { u.group = 'practice'; u.yaw = Math.PI; u.g.rotation.y = u.yaw; out.push(u); } }); this.order(out, 'defend'); return out; }
+  // removes only the practice squad (camp soldiers and raiders stay); arrows / rocks of that fight disappear too
+  clearPractice() { const A = this.army; for (const u of A.foes.filter((u) => u.group === 'practice')) A.root.remove(u.g); A.foes = A.foes.filter((u) => u.group !== 'practice'); this.shots = this.shots.filter((s) => { if (s.u.group !== 'practice' && s.t.group !== 'practice') return true; this.root.remove(s.m); if (s.mark) this.root.remove(s.mark, s.shadow); return false; }); }
 }

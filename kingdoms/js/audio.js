@@ -18,6 +18,7 @@ const SFX = {
   shoot: () => { tone(900, 0.06, 'triangle', 0.04); tone(600, 0.08, 'triangle', 0.03, 0.04); },
   launch: () => { tone(180, 0.2, 'sawtooth', 0.04); tone(260, 0.15, 'triangle', 0.04, 0.1); },
   boom: () => { tone(90, 0.35, 'sine', 0.16); tone(60, 0.4, 'triangle', 0.1, 0.03); },
+  horn: () => { tone(220, 0.5, 'sawtooth', 0.05); tone(277, 0.5, 'sawtooth', 0.04, 0.05); tone(330, 0.7, 'triangle', 0.05, 0.25); },
   poof: () => [784, 988, 1319].forEach((f, k) => tone(f, 0.14, 'triangle', 0.05, k * 0.05)),
 };
 const lastSfx = {};

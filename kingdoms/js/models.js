@@ -73,6 +73,7 @@ const COMPOSE = {
   warehouse: () => [['building_dirt', 0, 0, 0, { w: 6.2 }], ['tent', 0, -0.6, 0, { w: 3.2 }], ['crate_A_big', -0.6, -0.8, 0.3, { w: 1 }], ['barrel', 0.7, -0.3, 0, { h: 0.9 }], ['resource_lumber', -2, 1.9, 0.2, { w: 1.9 }], ['resource_stone', 1.9, 1.8, -0.3, { w: 1.8 }], ['crate_long_A', 2.1, -1.9, 1.2, { w: 1.6 }], ['sack', -2.2, -1.9, 0.5, { w: 0.9 }], ['crate_B_small', 0.4, 2.1, 0.7, { w: 0.7 }]],
   well: (c) => [[`building_well_${c}`, 0, 0, Math.PI / 6, { w: 3.2 }]],
   banner: (c) => [[`flag_${c}`, 0, 0, 0, { h: 3.2 }, 0, 'flag']],
+  barracks: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_barracks_${c}`, 0, -0.4, Math.PI / 6, { w: 4.8 }], ['weaponrack', 2.2, 2.2, 0.3, { w: 1.4 }], ['target', -2.3, 2.1, 0.6, { h: 1.4 }]],
   hospital: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_tavern_${c}`, 0, -0.4, Math.PI / 6, { w: 4.4 }], ['tent', 2.1, 2.1, 0.4, { w: 1.7 }], ['barrel', -2.2, 2.2, 0, { h: 0.8 }], ['crate_B_small', -1.6, 2.5, 0.6, { w: 0.6 }]],
   woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
 };
