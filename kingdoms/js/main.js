@@ -19,14 +19,16 @@ import { START } from './data/resources.js';
 import { START_ARMY } from './data/units.js';
 import { nearestFree } from './path.js';
 import { loadManifest } from './models.js';
+import { createPost } from './post.js';
 
 class GameManager {
   constructor() {
     const r = new THREE.WebGLRenderer({ antialias: settings.quality === 'high' }); r.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
     document.body.appendChild(r.domElement); this.renderer = r;
-    const sc = new THREE.Scene(); sc.background = new THREE.Color('#f7dcaa'); sc.fog = new THREE.Fog('#f7dcaa', 150, 320); this.scene = sc;
-    sc.add(new THREE.HemisphereLight('#fff4e0', '#c9a06a', 1.6));
-    const sun = new THREE.DirectionalLight('#fff2d6', 2.2); sun.position.set(-40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); this.sun = sun;
+    const sc = new THREE.Scene(); sc.background = new THREE.Color('#e9c88a'); sc.fog = new THREE.Fog('#e9c88a', 170, 360); this.scene = sc;
+    // light: a blue sky fill + warm ground bounce, and a strong warm sun for deep, coloured shadows
+    sc.add(new THREE.HemisphereLight('#bfe3ff', '#c98a4a', 1.25)); sc.add(new THREE.AmbientLight('#fff1d8', 0.25));
+    const sun = new THREE.DirectionalLight('#ffe7bf', 3.1); sun.position.set(-40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); this.sun = sun;
     this.saver = new SaveManager(); this.armyMode = false; this.placing = null; this.t = 0; this.uiT = 0; this.saveT = 0;
     this.world = new WorldManager(sc);
     this.cam = new CameraController(r, N * T / 2 - 6);
@@ -34,7 +36,7 @@ class GameManager {
     // while placing: a finger that starts on the ghost drags the building, anywhere else pans the map
     this.cam.dragStart = (x, y) => { const gh = this.bm && this.bm.ghost; if (!this.placing || !gh) return false; const p = this.cam.ground(x, y); if (!p) return false; const half = BUILDINGS[this.placing].size * T / 2 + T; if (Math.abs(p.x - gh.g.position.x) > half || Math.abs(p.z - gh.g.position.z) > half) return false; this.dragOff = [gh.g.position.x - p.x, gh.g.position.z - p.z]; return true; };
     this.cam.onDrag = (x, y) => { const p = this.cam.ground(x, y); if (!p || !this.placing) return; const d = BUILDINGS[this.placing], [i, j] = worldToTile(p.x + this.dragOff[0], p.z + this.dragOff[1]); this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); };
-    addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.cam.resize(); });
+    addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.cam.resize(); if (this.post) this.post.resize(innerWidth, innerHeight); });
     this.applyQuality(true); this.ui = new UIManager(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
     this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
     addEventListener('pagehide', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
@@ -85,7 +87,7 @@ class GameManager {
   upgrade(b) { if (b.type === 'castle' && b.level + 1 > Math.max(2, this.state.level - 1)) { this.ui.toast('🚫 ' + t('why_level', { l: b.level + 2 })); sfx('error'); return; } const r = this.bm.upgrade(b); this.ui.toast(r.ok ? t('upStart') : '🚫 ' + r.why); sfx(r.ok ? 'build' : 'error'); if (r.ok) this.save(); }
   // victories will come from the battle phase; this is the hook that gives XP and the achievement
   victory() { this.state.stats.wins++; this.progress.add(XP.victory, 'victory'); }
-  applyQuality(first) { const hi = settings.quality === 'high'; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
+  applyQuality(first) { const hi = settings.quality === 'high'; this.post = null; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
   toMenu() { this.save(); music(false); location.reload(); }
   save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
   // ---------- loop ----------
@@ -106,7 +108,8 @@ class GameManager {
       if ((this.saveT += dt) > 10) { this.saveT = 0; this.save(); }
     }
     const c = this.cam.target; this.sun.position.set(c.x - 30, 60, c.z + 22); this.sun.target.position.copy(c);
-    this.renderer.render(this.scene, this.cam.cam);
+    if (!this.post || this.post.cam !== this.cam.cam) { this.post = createPost(this.renderer, this.scene, this.cam.cam, settings.quality === 'high'); this.post.cam = this.cam.cam; }
+    this.post.render();
   }
 }
 await loadManifest();

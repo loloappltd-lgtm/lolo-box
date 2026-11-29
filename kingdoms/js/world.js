@@ -7,7 +7,7 @@ import { mergeGeometries as mergeGeo } from './lib/utils/BufferGeometryUtils.js'
 export const N = 56, T = 2; // tiles per side, tile size in world units
 export const tileToWorld = (i, j) => [(i - N / 2) * T + T / 2, (j - N / 2) * T + T / 2];
 export const worldToTile = (x, z) => [Math.floor(x / T + N / 2), Math.floor(z / T + N / 2)];
-const COL = { gravel: ['#cdb796', '#c7b08f', '#d2bc9b'], sand: ['#f0d49a', '#eed195', '#f1d59d'], grass: ['#8fcf5a', '#8bcb57', '#92d15d'], water: ['#3fb6e8'], rock: ['#b59a7a', '#a98f70'], tree: ['#7fbf4e', '#76b648'] };
+const COL = { gravel: ['#c9a074', '#c39a6e', '#cea67a'], sand: ['#ead0a0', '#e6ca98', '#eed6a8'], grass: ['#5fa23e', '#5a9c3a', '#64a843'], water: ['#2fb4ec'], rock: ['#9c8f7e', '#94877a'], tree: ['#5ea434', '#58a031'] };
 
 export class WorldManager {
   constructor(scene) {
@@ -64,10 +64,10 @@ export class WorldManager {
     for (const key in parts) { const P = parts[key]; if (!P.pos.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(P.uv, 2)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: TX[key] ? TX[key].tx : null })); m.receiveShadow = true; this.ground.add(m); }
     // desert beyond the map edge + a water sheet under the lake
-    const out = new THREE.Mesh(new THREE.PlaneGeometry(N * T * 4, N * T * 4), new THREE.MeshLambertMaterial({ color: '#e6c487' })); out.rotation.x = -Math.PI / 2; out.position.y = -0.05; this.root.add(out);
-    const wat = new THREE.Mesh(new THREE.PlaneGeometry(N * T, N * T), new THREE.MeshLambertMaterial({ color: '#2fa8e0', emissive: '#0b5f8a', emissiveIntensity: 0.25, transparent: true, opacity: 0.85 })); wat.rotation.x = -Math.PI / 2; wat.position.y = -0.12; this.root.add(wat); this.water = wat;
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(N * T * 4, N * T * 4), new THREE.MeshLambertMaterial({ color: '#dcae64' })); out.rotation.x = -Math.PI / 2; out.position.y = -0.05; this.root.add(out);
+    const wat = new THREE.Mesh(new THREE.PlaneGeometry(N * T, N * T), new THREE.MeshLambertMaterial({ color: '#1fa6e6', emissive: '#0a5a96', emissiveIntensity: 0.35, transparent: true, opacity: 0.9 })); wat.rotation.x = -Math.PI / 2; wat.position.y = -0.12; this.root.add(wat); this.water = wat;
     // dunes outside the edge
-    const dune = new THREE.MeshLambertMaterial({ color: '#e8c78c' });
+    const dune = new THREE.MeshLambertMaterial({ color: '#e2b46c' });
     for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2, d = N * T * 0.62 + r() * 18, m = new THREE.Mesh(new THREE.SphereGeometry(8 + r() * 10, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), dune); m.scale.y = 0.35; m.position.set(Math.cos(a) * d, -0.5, Math.sin(a) * d); this.root.add(m); }
     // rocks: stacked stone blocks of different heights
     const rockG = new THREE.BoxGeometry(T * 0.98, 1, T * 0.98), rockM = new THREE.MeshLambertMaterial({ color: '#ffffff' }), R = [];

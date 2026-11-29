@@ -6,24 +6,126 @@
     "origin": "Bottom centre of the footprint at (0,0,0). Front faces +Z (towards the camera side of the map).",
     "lighting": "No baked lights or shadows in textures; the game sun comes from the north-west. Hand-painted base colour only (+ optional emissive).",
     "format": "GLB (preferred) or glTF + PNG/WebP. One material atlas per model where possible.",
-    "budgets": { "building": "≤ 3k triangles (castle ≤ 12k)", "character": "≤ 2.5k triangles, skeleton compatible with KayKit Rig_Medium (Idle_A, Walking_A, Running_A, Interact)", "texture": "≤ 1024 px for buildings, ≤ 512 px for characters and props, WebP or PNG" },
+    "budgets": {
+      "building": "≤ 3k triangles (castle ≤ 12k)",
+      "character": "≤ 2.5k triangles, skeleton compatible with KayKit Rig_Medium (Idle_A, Walking_A, Running_A, Interact)",
+      "texture": "≤ 1024 px for buildings, ≤ 512 px for characters and props, WebP or PNG"
+    },
     "shadows": "Closed meshes; no single-sided planes for walls so shadows stay correct."
   },
   "assets": {
-    "terrain.sand":   { "use": "Ground: sand, stony ground, rock and forest tiles", "file": "assets/terrain/sand.webp", "repeat": 4, "avg": [239, 212, 155], "status": "ready (generated, tools/gen-terrain.py)" },
-    "terrain.grass":  { "use": "Ground: grass / oasis tiles", "file": "assets/terrain/grass.webp", "repeat": 4, "avg": [136, 198, 85], "status": "ready (generated)" },
-    "terrain.road":   { "use": "Castle plaza and stone roads", "file": "assets/terrain/road.webp", "repeat": 4, "avg": [182, 161, 131], "status": "ready (generated)" },
-    "building.castle":    { "use": "Main castle, 6x6 tiles (12x12 units), walls + gate facing +Z", "file": "", "fit": { "w": 11.4 }, "fallback": "compose:castle (KayKit keep + Kenney walls)", "status": "placeholder — waiting for hand-painted model" },
-    "building.house":     { "use": "House, 2x2 tiles (4x4 units)", "file": "", "fit": { "w": 3.7 }, "fallback": "compose:house (KayKit home A/B)", "status": "placeholder" },
-    "building.farm":      { "use": "Farm field + small shed, 3x3 tiles (6x6 units)", "file": "", "fit": { "w": 6.2 }, "fallback": "compose:farm (KayKit grain field)", "status": "placeholder" },
-    "building.warehouse": { "use": "Warehouse / storage yard, 3x3 tiles", "file": "", "fit": { "w": 6.2 }, "fallback": "compose:warehouse (KayKit tent, crates, piles)", "status": "placeholder" },
-    "building.woodcutter":{ "use": "Woodcutter hut, 2x2 tiles", "file": "", "fit": { "w": 3.8 }, "fallback": "compose:woodcutter (KayKit lumbermill)", "status": "placeholder" },
-    "char.worker":   { "use": "Worker who chops and carries wood", "file": "assets/units/Rogue.glb", "status": "placeholder (KayKit Adventurers)" },
-    "char.farmer":   { "use": "Farmer working in the fields", "file": "assets/units/Rogue_Hooded.glb", "status": "placeholder" },
-    "char.builder":  { "use": "Builder at construction sites", "file": "assets/units/Barbarian.glb", "status": "placeholder" },
-    "char.resident": { "use": "Residents walking in town", "file": "assets/units/Mage.glb", "status": "placeholder" },
-    "char.soldier":  { "use": "Swordsman (army) and castle guards", "file": "assets/units/Knight.glb", "status": "placeholder" },
-    "char.archer":   { "use": "Archer (army)", "file": "assets/units/Ranger.glb", "status": "placeholder" },
-    "char.spearman": { "use": "Spearman (army)", "file": "assets/units/Barbarian.glb", "status": "placeholder" }
+    "terrain.sand": {
+      "use": "Ground: sand, stony ground, rock and forest tiles",
+      "file": "assets/terrain/sand.webp",
+      "repeat": 4,
+      "avg": [
+        236,
+        209,
+        158
+      ],
+      "status": "ready (generated, tools/gen-terrain.py)"
+    },
+    "terrain.grass": {
+      "use": "Ground: grass / oasis tiles",
+      "file": "assets/terrain/grass.webp",
+      "repeat": 4,
+      "avg": [
+        103,
+        167,
+        63
+      ],
+      "status": "ready (generated)"
+    },
+    "terrain.road": {
+      "use": "Castle plaza and stone roads",
+      "file": "assets/terrain/road.webp",
+      "repeat": 4,
+      "avg": [
+        177,
+        149,
+        111
+      ],
+      "status": "ready (generated)"
+    },
+    "building.castle": {
+      "use": "Main castle, 6x6 tiles (12x12 units), walls + gate facing +Z",
+      "file": "",
+      "fit": {
+        "w": 11.4
+      },
+      "fallback": "compose:castle (KayKit keep + Kenney walls)",
+      "status": "placeholder — waiting for hand-painted model"
+    },
+    "building.house": {
+      "use": "House, 2x2 tiles (4x4 units)",
+      "file": "",
+      "fit": {
+        "w": 3.7
+      },
+      "fallback": "compose:house (KayKit home A/B)",
+      "status": "placeholder"
+    },
+    "building.farm": {
+      "use": "Farm field + small shed, 3x3 tiles (6x6 units)",
+      "file": "",
+      "fit": {
+        "w": 6.2
+      },
+      "fallback": "compose:farm (KayKit grain field)",
+      "status": "placeholder"
+    },
+    "building.warehouse": {
+      "use": "Warehouse / storage yard, 3x3 tiles",
+      "file": "",
+      "fit": {
+        "w": 6.2
+      },
+      "fallback": "compose:warehouse (KayKit tent, crates, piles)",
+      "status": "placeholder"
+    },
+    "building.woodcutter": {
+      "use": "Woodcutter hut, 2x2 tiles",
+      "file": "",
+      "fit": {
+        "w": 3.8
+      },
+      "fallback": "compose:woodcutter (KayKit lumbermill)",
+      "status": "placeholder"
+    },
+    "char.worker": {
+      "use": "Worker who chops and carries wood",
+      "file": "assets/units/Rogue.glb",
+      "status": "placeholder (KayKit Adventurers)"
+    },
+    "char.farmer": {
+      "use": "Farmer working in the fields",
+      "file": "assets/units/Rogue_Hooded.glb",
+      "status": "placeholder"
+    },
+    "char.builder": {
+      "use": "Builder at construction sites",
+      "file": "assets/units/Barbarian.glb",
+      "status": "placeholder"
+    },
+    "char.resident": {
+      "use": "Residents walking in town",
+      "file": "assets/units/Mage.glb",
+      "status": "placeholder"
+    },
+    "char.soldier": {
+      "use": "Swordsman (army) and castle guards",
+      "file": "assets/units/Knight.glb",
+      "status": "placeholder"
+    },
+    "char.archer": {
+      "use": "Archer (army)",
+      "file": "assets/units/Ranger.glb",
+      "status": "placeholder"
+    },
+    "char.spearman": {
+      "use": "Spearman (army)",
+      "file": "assets/units/Barbarian.glb",
+      "status": "placeholder"
+    }
   }
 }
