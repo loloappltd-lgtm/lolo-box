@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 
-export const COAST_REG = { hurghada: 'الغردقة', sinai: 'دهب وشرم الشيخ', alamein: 'العلمين' };
+export const COAST_REG = { hurghada: 'الغردقة', sinai: 'دهب وشرم الشيخ', alamein: 'العلمين', alex: 'إسكندرية' };
 export const COAST_SITES = [
   { id: 'hurg', r: 'hurghada', i: '🏖️', n: 'الغردقة', d: 'على ساحل البحر الأحمر', f: ['الغردقة كانت زمان قرية صيادين صغيرة، ودلوقتي من أشهر المدن السياحية في مصر.', 'بحرها صافي وفيه شعاب مرجانية ملونة وسمك بكل الألوان.'] },
   { id: 'aquarium', r: 'hurghada', i: '🐠', n: 'أكواريوم الغردقة الكبير', d: 'عالم تحت البحر', f: ['في الأكواريوم بتمشي جوه نفق إزاز، والسمك والقروش بيعوموا حواليك وفوق راسك!', 'البحر الأحمر فيه أكتر من 1000 نوع سمك، ومنهم أنواع مش موجودة في أي بحر تاني.'] },
@@ -23,12 +23,18 @@ export const COAST_SITES = [
   { id: 'alamein', r: 'alamein', i: '🏙️', n: 'مدينة العلمين الجديدة', d: 'على البحر المتوسط', f: ['مدينة جديدة على البحر المتوسط، فيها أبراج عالية وشواطئ وجامعات.', 'الساحل الشمالي رملته بيضا ومية البحر لونها تركواز.'] },
   { id: 'towers', r: 'alamein', i: '🌆', n: 'أبراج العلمين', d: 'على الشط', f: ['أبراج عالية جنب البحر، ومن فوق تشوف البحر المتوسط كله.', 'جنبها ممشى طويل على الشط للعيلة كلها.'] },
   { id: 'museum', r: 'alamein', i: '🏛️', n: 'متحف العلمين العسكري', d: 'معركة العلمين سنة 1942', f: ['في العلمين حصلت معركة كبيرة في الحرب العالمية التانية سنة 1942.', 'المتحف بيحكي التاريخ ده علشان الناس تتعلم قد إيه السلام مهم.'] },
+  { id: 'alex', r: 'alex', i: '🏖️', n: 'إسكندرية — عروس البحر المتوسط', d: 'أسسها الإسكندر الأكبر', f: ['إسكندرية أسسها الإسكندر الأكبر سنة 331 قبل الميلاد، واتسمت على اسمه.', 'اسمها «عروس البحر المتوسط»، وكورنيشها طويل جدًا على البحر.'] },
+  { id: 'library', r: 'alex', i: '📚', n: 'مكتبة الإسكندرية', d: 'اتفتحت سنة 2002', f: ['مكتبة الإسكندرية الجديدة اتفتحت سنة 2002، في مكان قريب من مكتبة الإسكندرية القديمة اللي كانت من أشهر مكتبات العالم.', 'سقفها شكله زي قرص شمس مايل ناحية البحر، وعلى حيطتها الجرانيت حروف من لغات كتير من العالم، وجنبها قبة القبة السماوية.'] },
+  { id: 'montaza', r: 'alex', i: '🏰', n: 'حدائق وقصر المنتزه', d: 'شرق إسكندرية', f: ['في حدائق المنتزه قصر السلاملك، بناه الخديوي عباس حلمي التاني سنة 1892، وقصر الحرملك اتبنى أيام الملك فؤاد.', 'الحدايق واسعة جدًا وفيها نخل وشواطئ، والبرج العالي بتاع القصر من أشهر مناظر إسكندرية.'] },
+  { id: 'stanley', r: 'alex', i: '🌉', n: 'كوبري ستانلي', d: 'اتفتح سنة 2001', f: ['كوبري ستانلي اتفتح سنة 2001 على خليج ستانلي، وطوله حوالي 400 متر.', 'أبراجه الأربعة على الطراز الإسلامي، وبالليل بيبقى منور وشكله تحفة على البحر.'] },
+  { id: 'agami', r: 'alex', i: '🏝️', n: 'العجمي', d: 'غرب إسكندرية', f: ['العجمي في غرب إسكندرية، ومشهور بشواطئه ومصايفه من زمان.', 'من أشهر شواطئه البيطاش والهانوفيل، والعيلات بتصيف فيه كل سنة.'] },
+  { id: 'alexbeach', r: 'alex', i: '🏊', n: 'شاطئ إسكندرية والعوم', d: 'البحر المتوسط', f: ['انزل البحر وعوم! بس العوم دايمًا مع حد كبير وفي المكان اللي فيه منقذ.', 'لو الراية حمرا يبقى البحر هايج وممنوع ننزل. وبعد العوم نشرب مية كتير ونحط واقي شمس.'] },
   { id: 'med', r: 'alamein', i: '🌊', n: 'البحر المتوسط', d: 'الساحل الشمالي', f: ['البحر الأبيض المتوسط بيوصل بين أفريقيا وأوروبا وآسيا.', 'على شطه في مصر مدن كتير زي إسكندرية ومطروح والعلمين.'] },
 ];
 // land rectangles (relative x, z) — the sea is everywhere else around them
-const ZONE = { hurghada: [400, 560, 280, 540], sinai: [820, 1080, 0, 520], alamein: [-640, -300, -780, -560] };
-const AIR = { cairo: { x: 34, z: 196, n: 'القاهرة', yaw: Math.PI }, hurghada: { x: 420, z: 410, n: 'الغردقة', yaw: -Math.PI / 2 }, dahab: { x: 1000, z: 60, n: 'دهب', yaw: Math.PI / 2 }, sharm: { x: 930, z: 420, n: 'شرم الشيخ', yaw: 0 }, alamein: { x: -320, z: -620, n: 'العلمين', yaw: -Math.PI / 2 } };
-const FLY_FACTS = ['✈️ مصر فيها بحرين: البحر الأحمر في الشرق، والبحر المتوسط في الشمال.', '🏜️ أغلب أرض مصر صحرا، والناس عايشة جنب النيل والبحر.', '🐠 البحر الأحمر من أجمل أماكن الغطس في العالم.', '🌴 سيناء بتوصل بين قارة أفريقيا وقارة آسيا.'];
+const ZONE = { hurghada: [400, 560, 280, 540], sinai: [820, 1080, 0, 520], alamein: [-640, -300, -780, -560], alex: [-260, 200, -858, -600] };
+const AIR = { cairo: { x: 34, z: 196, n: 'القاهرة', yaw: Math.PI }, hurghada: { x: 420, z: 410, n: 'الغردقة', yaw: -Math.PI / 2 }, dahab: { x: 1000, z: 60, n: 'دهب', yaw: Math.PI / 2 }, sharm: { x: 930, z: 420, n: 'شرم الشيخ', yaw: 0 }, alex: { x: -20, z: -640, n: 'إسكندرية', yaw: Math.PI }, alamein: { x: -320, z: -620, n: 'العلمين', yaw: -Math.PI / 2 } };
+const FLY_FACTS = ['🏖️ إسكندرية اسمها «عروس البحر المتوسط»، وفيها مكتبة إسكندرية وكوبري ستانلي.', '✈️ مصر فيها بحرين: البحر الأحمر في الشرق، والبحر المتوسط في الشمال.', '🏜️ أغلب أرض مصر صحرا، والناس عايشة جنب النيل والبحر.', '🐠 البحر الأحمر من أجمل أماكن الغطس في العالم.', '🌴 سيناء بتوصل بين قارة أفريقيا وقارة آسيا.'];
 const CSS = `
 .egyFly{position:fixed;inset:0;z-index:26;display:none;background:linear-gradient(#5fc8ff,#bfe9ff 60%,#fff3cf);font-family:Cairo,Tajawal,"Segoe UI",sans-serif;overflow:hidden}
 .egyFly.on{display:block}
@@ -180,7 +186,94 @@ export function buildCoast(C, E) {
     for (let i = 0; i < 12; i++) palm(-630 + i * 28, -700);
     label('متحف العلمين العسكري', -370, 7.4, -632.6, 0, 5); label('أبراج العلمين', -552, 3, -711.2, 0, 4); label('البحر المتوسط', -480, 2.4, -778, Math.PI, 4.4);
   }
-  kiosk('cairo'); kiosk('hurghada'); kiosk('dahab'); kiosk('sharm'); kiosk('alamein');
+  // ======================= ALEXANDRIA (LOLO_ALEX_2026): Bibliotheca, Montaza, Stanley Bridge, Agami, beach + swimming =======================
+  const ALEX = { swim: [[-258, 198, -858, -800], [40, 110, -800, -772]], kids: [], ring: null, inWater: false, warned: false, lx: 0, lz: 0 };
+  const inSwim = (x, z) => ALEX.swim.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+  {
+    const [x0, x1, z0, z1] = ZONE.alex, BAY = ALEX.swim[1];
+    plane(T.sand, x1 - x0, z1 + 770, (x0 + x1) / 2, (z1 - 770) / 2, 0.02, 6); // the city ground (south of the beach)
+    const flat = (w, d, x, z, y, col, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), o.mat || toon(col)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; root.add(m); return m; };
+    // beach (white sand) split by Stanley bay, the sea floor and a clear water surface you can swim in
+    flat(BAY[0] - x0, 30, (x0 + BAY[0]) / 2, -785, 0.04, '#fbf1d6'); flat(x1 - BAY[1], 30, (BAY[1] + x1) / 2, -785, 0.04, '#fbf1d6');
+    flat(x1 - x0, 62, (x0 + x1) / 2, -830, -0.9, '#e6d3a3'); flat(BAY[1] - BAY[0], 30, (BAY[0] + BAY[1]) / 2, -786, -0.9, '#e6d3a3');
+    const wm = new THREE.MeshToonMaterial({ color: '#2cc4d8', emissive: '#0f7c96', emissiveIntensity: 0.25, transparent: true, opacity: 0.86, depthWrite: false });
+    flat(x1 - x0, 62, (x0 + x1) / 2, -830, 0.5, null, { mat: wm }).renderOrder = 2; flat(BAY[1] - BAY[0], 30, (BAY[0] + BAY[1]) / 2, -786, 0.5, null, { mat: wm }).renderOrder = 2;
+    water(560, 560, -40, -1140, 0.45, '#2cc4d8', '#0f7c96'); water(60, 400, -290, -900, 0.45, '#2cc4d8', '#0f7c96'); water(140, 400, 270, -900, 0.45, '#2cc4d8', '#0f7c96');
+    const L = [];
+    // swim line with buoys, lifeguard tower with flags
+    for (let x = x0 + 2; x < x1; x += 4) L.push([x, 0.55, -856, 0.6, 0.5, 0.6, (x / 4) % 2 < 1 ? '#ff3b3b' : '#ffffff']);
+    L.push([-40, 2, -795, 0.3, 4, 0.3, '#ffffff'], [-37, 2, -795, 0.3, 4, 0.3, '#ffffff'], [-40, 2, -792, 0.3, 4, 0.3, '#ffffff'], [-37, 2, -792, 0.3, 4, 0.3, '#ffffff'], [-38.5, 4.2, -793.5, 4, 0.4, 4, '#e8213d'], [-38.5, 5.4, -793.5, 3.4, 2, 3.4, '#ffffff'], [-38.5, 6.6, -793.5, 4.2, 0.4, 4.2, '#e8213d'], [-35.6, 7.5, -793.5, 0.12, 3, 0.12, '#444444'], [-35, 8.4, -793.5, 1.2, 0.8, 0.06, '#e8213d']);
+    solid(-41, -36, -796, -791);
+    // corniche: walk, road, lamps
+    plane(T.marble, x1 - x0, 10, (x0 + x1) / 2, -765, 0.05, 3);
+    flat(x1 - x0, 14, (x0 + x1) / 2, -753, 0.06, '#4a4f5e'); for (let x = x0 + 6; x < x1; x += 10) L.push([x, 0.08, -753, 4, 0.02, 0.4, '#ffffff']);
+    for (let x = x0 + 8; x < x1; x += 20) { if (x > BAY[0] - 4 && x < BAY[1] + 4) continue; L.push([x, 2.2, -770.5, 0.25, 4.4, 0.25, '#2b2f48'], [x, 4.5, -770.5, 0.8, 0.3, 0.8, '#2b2f48'], [x, 4.2, -770.5, 0.5, 0.4, 0.5, '#ffe08a']); }
+    for (let x = x0 + 2; x < x1; x += 2.4) { if (x > BAY[0] - 1 && x < BAY[1] + 1) continue; L.push([x, 0.5, -770.2, 0.25, 1, 0.25, '#e8e2d2']); }
+    L.push([(x0 + BAY[0]) / 2, 1.05, -770.2, BAY[0] - x0, 0.15, 0.3, '#e8e2d2'], [(BAY[1] + x1) / 2, 1.05, -770.2, x1 - BAY[1], 0.15, 0.3, '#e8e2d2']);
+    // umbrellas, towels, chairs along the beach
+    const UC = ['#e8213d', '#2fc4ff', '#ffd23f', '#36e07a', '#ff7ab8', '#ffffff'];
+    let n = 0; for (let x = x0 + 10; x < x1 - 6; x += 13) { if (x > BAY[0] - 8 && x < BAY[1] + 8) continue; for (const z of [-790, -778]) { umbrella(L, x, z, UC[n++ % UC.length]); if (n % 3) L.push([x - 1.8, 0.06, z + 0.4, 1.4, 0.04, 2.6, UC[(n + 2) % UC.length]]); } }
+    // Bibliotheca Alexandrina: the tilted sun-disc roof, the granite wall of letters, the planetarium ball and its pool
+    { const bx = -50, bz = -704, R = 20;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.5, R - 0.5, 5, 48), toon('#9aa3ad')); base.position.set(bx, 2.5, bz); base.castShadow = true; root.add(base);
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.2, 48), toon('#c9d6e2')); roof.position.set(bx, 6.6, bz); roof.rotation.x = -0.24; roof.castShadow = true; root.add(roof);
+      for (let i = -3; i <= 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, Math.sqrt(R * R - (i * 5) ** 2) * 2), toon('#6f8fb0')); s.position.set(bx + i * 5, 7.3, bz); s.rotation.x = -0.24; root.add(s); }
+      const wcv = document.createElement('canvas'); wcv.width = 1024; wcv.height = 256; { const g = wcv.getContext('2d'); g.fillStyle = '#b5aa9c'; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#8f8476'; g.font = '700 34px serif'; g.textBaseline = 'middle'; const CH = 'ابتثجحخدرسصطعفقكلمنهوي ABCDEFGHIJKLMNOPQRSTUVWXYZ αβγδλπΩ 文字書 अआइ アイウ ԱԲԳ ᚠᚢᚦ ☉☽'; let q = 7; for (let y = 22; y < 256; y += 44) for (let x = 10; x < 1024; x += 46) { q = (q * 16807) % 2147483647; g.fillText(CH[q % CH.length], x + (y % 3) * 8, y); } } const wtx = new THREE.CanvasTexture(wcv); wtx.colorSpace = THREE.SRGBColorSpace; wtx.wrapS = THREE.RepeatWrapping; wtx.repeat.set(4, 1);
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.6, 9, 48, 1, true, -Math.PI / 2, Math.PI), new THREE.MeshToonMaterial({ color: '#ffffff', map: wtx, side: THREE.DoubleSide })); wall.position.set(bx, 4.5, bz); wall.castShadow = true; root.add(wall);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), toon('#59606f')); ball.position.set(bx + 30, 5, bz + 8); ball.castShadow = true; root.add(ball);
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(6, 0.3, 6, 40), toon('#c9d6e2')); rg.position.copy(ball.position); rg.rotation.x = Math.PI / 2 - 0.3; root.add(rg); circ(bx + 30, bz + 8, 5.4);
+      flat(44, 10, bx, bz - R - 6, 0.06, '#36b6ea'); circ(bx, bz, R + 0.8);
+      label('مكتبة الإسكندرية', bx, 3.4, bz + R + 1.2, 0, 6); }
+    // Montaza: the palace tower in its palm gardens
+    { const mx = 150, mz = -694; flat(90, 60, mx, mz, 0.05, '#7fcf6a');
+      L.push([mx, 5, mz, 34, 10, 14, '#f1dcb5']); for (let y = 2; y < 10; y += 2.5) L.push([mx, y, mz + 7.05, 34.2, 0.4, 0.1, '#c4573a'], [mx, y, mz - 7.05, 34.2, 0.4, 0.1, '#c4573a']);
+      for (let i = 0; i < 8; i++) L.push([mx - 14 + i * 4, 4.5, mz + 7.1, 1.4, 3, 0.1, '#5b86c4'], [mx - 14 + i * 4, 6.2, mz + 7.1, 1.4, 0.4, 0.1, '#c4573a']);
+      L.push([mx, 10.4, mz, 35, 0.8, 15, '#c4573a'], [mx - 6, 14, mz, 7, 28, 7, '#f1dcb5'], [mx - 6, 28.4, mz, 8, 1, 8, '#c4573a'], [mx - 6, 30.2, mz, 5, 2.6, 5, '#f1dcb5'], [mx - 6, 32.4, mz, 6, 0.8, 6, '#c4573a'], [mx - 6, 33.6, mz, 2, 1.6, 2, '#c4573a']);
+      for (let y = 12; y < 27; y += 4) L.push([mx - 6, y, mz + 3.55, 1.6, 2.2, 0.1, '#5b86c4'], [mx - 6, y, mz - 3.55, 1.6, 2.2, 0.1, '#5b86c4'], [mx - 9.55, y, mz, 0.1, 2.2, 1.6, '#5b86c4'], [mx - 2.45, y, mz, 0.1, 2.2, 1.6, '#5b86c4']);
+      for (const dx of [-17, 17]) L.push([mx + dx, 7, mz, 4, 14, 4, '#f1dcb5'], [mx + dx, 14.4, mz, 4.6, 0.8, 4.6, '#c4573a']);
+      L.push([mx, 1.6, mz + 7.2, 3, 3.2, 0.2, '#7a4a22']); solid(mx - 19.5, mx + 19.5, mz - 7.5, mz + 7.5);
+      label('قصر المنتزه', mx, 12.2, mz + 7.8, 0, 5); for (let i = 0; i < 14; i++) palm(mx - 42 + (i % 7) * 14, mz + (i < 7 ? 22 : -22)); }
+    // Stanley Bridge over the bay with its four towers
+    { const sx0 = BAY[0] - 4, sx1 = BAY[1] + 4, sz = -786;
+      L.push([(sx0 + sx1) / 2, 3.4, sz, sx1 - sx0, 0.8, 12, '#d8cfc0'], [(sx0 + sx1) / 2, 4.1, sz - 5.8, sx1 - sx0, 0.6, 0.3, '#ffffff'], [(sx0 + sx1) / 2, 4.1, sz + 5.8, sx1 - sx0, 0.6, 0.3, '#ffffff']);
+      for (let x = BAY[0] + 8; x < BAY[1] - 4; x += 14) L.push([x, 1, sz - 4, 1.4, 4.4, 1.4, '#c9bda8'], [x, 1, sz + 4, 1.4, 4.4, 1.4, '#c9bda8']);
+      for (const x of [sx0 + 2, sx1 - 2]) for (const z of [sz - 4.6, sz + 4.6]) { L.push([x, 6.5, z, 3.2, 5.4, 3.2, '#f3ead6'], [x, 9.4, z, 3.8, 0.4, 3.8, '#c4a46a']); const d = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon('#5fb08a')); d.position.set(x, 9.6, z); root.add(d); solid(x - 1.6, x + 1.6, z - 1.6, z + 1.6); }
+      label('كوبري ستانلي', (sx0 + sx1) / 2, 5.6, sz + 6.2, 0, 5); }
+    // Agami: summer chalets on the west beach
+    { const CC = ['#ffffff', '#ffe7a8', '#bfe6ff', '#ffd1e3', '#d6f5c9'];
+      for (let i = 0; i < 7; i++) { const x = x0 + 12 + i * 14, z = -728; L.push([x, 2.5, z, 10, 5, 8, CC[i % 5]], [x, 5.2, z, 10.6, 0.4, 8.6, '#2fa6e8'], [x, 1.4, z - 4.05, 2, 2.8, 0.1, '#7a4a22'], [x + 3, 2.8, z - 4.05, 2, 1.6, 0.1, '#7fc8f8'], [x, 3, z - 5, 9, 0.2, 2, '#ffffff']); solid(x - 5, x + 5, z - 4, z + 4); }
+      label('شاطئ العجمي', x0 + 54, 2.6, -766, 0, 4.4); }
+    // Alexandria apartment blocks facing the sea
+    { const AC = ['#f3e6cf', '#e9d4b4', '#f6efe2', '#e3c9a3', '#f1dcc8', '#dde6ef']; let i = 0;
+      for (const [xa, xb] of [[-152, -78], [-4, 96]]) for (let x = xa; x < xb; x += 12.5) { const h = 12 + ((i * 7) % 4) * 4, c = AC[i++ % AC.length], z = -722; L.push([x, h / 2, z, 11, h, 12, c], [x, h + 0.3, z, 11.4, 0.6, 12.4, '#b89a6a']); for (let y = 3; y < h - 1; y += 3) { L.push([x, y, z - 6.4, 9, 0.25, 1, '#ffffff'], [x - 2.4, y + 1.2, z - 6.05, 1.6, 1.6, 0.1, '#5b86c4'], [x + 2.4, y + 1.2, z - 6.05, 1.6, 1.6, 0.1, '#5b86c4']); } solid(x - 5.5, x + 5.5, z - 6.6, z + 6); } }
+    // corn & ice-cream carts on the corniche
+    for (const [x, t, c] of [[-120, '🌽 درة مشوي', '#ffb02e'], [10, '🍦 آيس كريم', '#ff7ab8'], [150, '🥤 عصير', '#36e07a']]) { L.push([x, 0.9, -764, 2.4, 1.2, 1.4, c], [x, 2.6, -764, 2.8, 0.2, 1.8, '#ffffff'], [x - 1.1, 1.8, -764, 0.1, 1.6, 0.1, '#ffffff'], [x + 1.1, 1.8, -764, 0.1, 1.6, 0.1, '#ffffff'], [x - 0.8, 0.3, -763.2, 0.5, 0.6, 0.2, '#333333'], [x + 0.8, 0.3, -763.2, 0.5, 0.6, 0.2, '#333333']); solid(x - 1.3, x + 1.3, -764.8, -763.2); label(t, x, 3.3, -763, 0, 2.6); }
+    vox(L, root, { shadow: true });
+    for (let i = 0; i < 10; i++) palm(x0 + 20 + i * 44, -742);
+    label('إسكندرية — عروس البحر المتوسط', -20, 3.2, -650, 0, 7); label('🏊 العوم هنا مع المنقذ', -38.5, 9.6, -791, 0, 3.6);
+    // people: sitting under umbrellas, sunbathing on towels, kids swimming
+    const sitPose = (k) => { const P = k.P; P.legs[0].rotation.x = P.legs[1].rotation.x = -1.45; P.arms[0].rotation.x = P.arms[1].rotation.x = -0.4; P.body.position.y = 0.3; };
+    let s = 3; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const pos = []; for (let x = x0 + 10; x < x1 - 6; x += 13) { if (x > BAY[0] - 8 && x < BAY[1] + 8) continue; pos.push(x); }
+    for (let i = 0; i < 10; i++) { const x = pos[(i * 3) % pos.length] + 0.2, z = i % 2 ? -778 : -790; const k = C.makeAvatar(C.randomLook(i % 2 ? 'girl' : 'boy')); k.scale.setScalar(i % 3 ? 1 : 0.85); sitPose(k); k.position.set(x - 0.4, -0.15, z + 1.2); k.rotation.y = Math.PI; root.add(k); }
+    for (let i = 0; i < 4; i++) { const x = pos[(i * 5 + 2) % pos.length] - 1.8, z = (i % 2 ? -778 : -790) + 0.4; const k = C.makeAvatar(C.randomLook(i % 2 ? 'boy' : 'girl')); k.rotation.set(-Math.PI / 2, 0, 0); k.position.set(x, 0.3, z + 1.1); root.add(k); }
+    for (let i = 0; i < 12; i++) { const k = C.makeAvatar(C.randomLook(i % 2 ? 'girl' : 'boy')); k.scale.setScalar(0.8 + rnd() * 0.15); const cx = -170 + i * 22 + rnd() * 8, cz = -808 - rnd() * 22; k.position.set(cx, -1.05, cz); root.add(k);
+      let ring = null; if (i % 3 === 0) { ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.22, 8, 18), toon(['#ff7ab8', '#ffd23f', '#2fc4ff'][i % 3 === 0 ? (i / 3) % 3 : 0])); ring.rotation.x = Math.PI / 2; ring.position.y = 1.42; k.add(ring); }
+      ALEX.kids.push({ k, cx, cz, r: 2 + rnd() * 4, a: rnd() * 6.28, w: (0.2 + rnd() * 0.25) * (rnd() < 0.5 ? 1 : -1), ring }); }
+    ALEX.ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false })); ALEX.ring.rotation.x = -Math.PI / 2; ALEX.ring.visible = false; root.add(ALEX.ring);
+  }
+  function alexTick(dt, t, px, pz) {
+    for (const s of ALEX.kids) { s.a += s.w * dt; const x = s.cx + Math.cos(s.a) * s.r, z = s.cz + Math.sin(s.a) * s.r * 0.6; s.k.position.set(x, -1.05 + Math.sin(t * 2 + s.cx) * 0.06, z); s.k.rotation.y = -s.a + (s.w > 0 ? 0 : Math.PI); const P = s.k.P; if (!s.ring) { P.arms[0].rotation.x = -1.6 + Math.sin(t * 4 + s.cx) * 1.5; P.arms[1].rotation.x = -1.6 - Math.sin(t * 4 + s.cx) * 1.5; } else { P.arms[0].rotation.x = P.arms[1].rotation.x = -0.3; } }
+    const kid = C.getKid(), wet = !RIDE && C.PL.mode === 'walk' && inSwim(px, pz);
+    if (wet) {
+      if (ALEX.inWater) { C.PL.x = OFF + ALEX.lx + (px - ALEX.lx) * 0.62; C.PL.z = ALEX.lz + (pz - ALEX.lz) * 0.62; px = C.PL.x - OFF; pz = C.PL.z; }
+      if (kid) { kid.position.y = Math.min(kid.position.y, C.PL.y) - 1.12 + Math.sin(t * 2.4) * 0.05; const P = kid.P; if (P) { P.arms[0].rotation.x = -1.6 + Math.sin(t * 5) * 1.5; P.arms[1].rotation.x = -1.6 - Math.sin(t * 5) * 1.5; } }
+      ALEX.ring.visible = true; ALEX.ring.position.set(px, 0.53, pz); const k = 1 + ((t * 0.8) % 1) * 0.8; ALEX.ring.scale.set(k, k, 1); ALEX.ring.material.opacity = 0.7 * (1 - ((t * 0.8) % 1));
+      if (!ALEX.inWater) { C.sfx.pop(); if (!ALEX.warned) { ALEX.warned = true; C.toast('🏊 إنت بتعوم! خليك جوه الحبل وقريب من المنقذ، ومع حد كبير دايمًا 🛟'); } else C.toast('🏊 بتعوم!'); const m = st(); if (!m.seen.includes('swim')) { m.seen.push('swim'); reward(10, 0, '🏊 أول عومة في إسكندرية! + 🪙 10'); } }
+    } else { ALEX.ring.visible = false; }
+    ALEX.inWater = wet; ALEX.lx = px; ALEX.lz = pz;
+  }
+  kiosk('cairo'); kiosk('hurghada'); kiosk('dahab'); kiosk('sharm'); kiosk('alamein'); kiosk('alex');
 
   // ======================= guides =======================
   const UNI = { top: 'polo', print: 'none', bottom: 'shorts', dress: 'none', shoes: 'sneakers', hat: 'cap', glasses: 'none', bag: 'none' };
@@ -190,6 +283,8 @@ export function buildCoast(C, E) {
     { id: 'c_hurg', nm: 'الكابتن مروان', role: 'مرشد الغردقة', av: '🤿', x: 426, z: 404, yaw: -Math.PI / 2, look: look(1, {}, '#2fc4ff'), hello: 'أهلاً بيك في الغردقة! 🐠' },
     { id: 'c_dahab', nm: 'سالم البدوي', role: 'مرشد دهب', av: '🧔', x: 1006, z: 64, yaw: Math.PI / 2, look: look(3, { hat: 'none' }, '#ffffff'), hello: 'مرحبا بيك في دهب! 🐪' },
     { id: 'c_sharm', nm: 'المرشدة ليلى', role: 'مرشدة شرم الشيخ', av: '👩', x: 936, z: 424, yaw: 0, look: look(0, { hair: 'long' }, '#ff8fb8'), hello: 'أهلاً بيك في شرم الشيخ 🕊️' },
+    { id: 'c_alex', nm: 'المرشدة مريم', role: 'مرشدة إسكندرية', av: '👩', x: -26, z: -636, yaw: Math.PI, look: look(0, { hair: 'long' }, '#2cc4d8'), hello: 'أهلاً بيك في إسكندرية يا عروسة البحر! 🌊' },
+    { id: 'c_guard', nm: 'المنقذ حمادة', role: 'منقذ الشاطئ', av: '🛟', x: -38.5, z: -789, yaw: Math.PI, look: look(1, { hat: 'cap' }, '#e8213d'), hello: 'العوم حلو، بس دايمًا جوه الحبل وقريب مني 🛟' },
     { id: 'c_alamein', nm: 'المرشد يوسف', role: 'مرشد العلمين', av: '🧑', x: -326, z: -616, yaw: -Math.PI / 2, look: look(2, {}, '#36e07a'), hello: 'أهلاً بيك في العلمين 🌊' },
   ];
   G.forEach((g) => E.addNPC(g));
@@ -198,6 +293,8 @@ export function buildCoast(C, E) {
   E.SCRIPTS.c_hurg = (n) => E.talk(n, 'الغردقة فيها أحلى بحر! ادخل الأكواريوم وامشي في نفق السمك، واركب الغواصة، واتفرج على عرض الدولفين، وجرب تحدي نجوم البحر على الشط.', [['🐠 الأكواريوم', () => E.openSite('aquarium')], ['🐬 عرض الدولفين', () => dolphinShow()], ['🛳️ الغواصة', () => subRide()], ['⭐ تحدي نجوم البحر', () => startChal('h')], ['✈️ سافر', () => flyMenu(n)]]);
   E.SCRIPTS.c_dahab = (n) => E.talk(n, 'دهب جميلة وهادية. على البحر هتلاقي البلو هول، حفرة زرقا عميقة جدًا. تحب تغطس معانا بالكاميرا وتشوفها من جوه؟', [['🔵 انزل البلو هول', () => blueDive()], ['⭐ تحدي الصدف', () => startChal('d')], ['⛺ خيمة البدو', () => E.openSite('bedouin')], ['✈️ سافر', () => flyMenu(n)]]);
   E.SCRIPTS.c_sharm = (n) => E.talk(n, 'شرم الشيخ مدينة السلام! اركب مركب القاع الإزاز لمحمية رأس محمد وشوف المرجان، أو جرّب تحدي الجري في خليج نعمة.', [['🐡 مركب رأس محمد', () => glassBoat()], ['🏃 تحدي خليج نعمة', () => startChal('s')], ['🕊️ شرم الشيخ', () => E.openSite('sharm')], ['✈️ سافر', () => flyMenu(n)]]);
+  E.SCRIPTS.c_alex = (n) => E.talk(n, 'إسكندرية فيها مكتبة إسكندرية، وقصر المنتزه، وكوبري ستانلي، وشواطئ العجمي. والأحلى إنك تنزل البحر وتعوم! عايز تروح فين؟', [['📚 المكتبة', () => { E.closeUI(); place(-50, -672); }], ['🏰 المنتزه', () => { E.closeUI(); place(150, -672); }], ['🌉 ستانلي', () => { E.closeUI(); place(75, -764); }], ['🏝️ العجمي', () => { E.closeUI(); place(-200, -762); }], ['🏊 انزل البحر', () => { E.closeUI(); place(-60, -796); }], ['✈️ سافر', () => flyMenu(n)]]);
+  E.SCRIPTS.c_guard = (n) => E.talk(n, 'أهلاً يا بطل! البحر النهارده هادي والراية مش حمرا، تقدر تعوم جوه الحبل. تحب تلعب تحدي الكور في المية؟', [['🏐 تحدي كور البحر', () => startChal('x')], ['🏊 عوم شوية', () => { E.closeUI(); place(-40, -806); }], ['👋 بعدين', E.closeUI]]);
   E.SCRIPTS.c_alamein = (n) => E.talk(n, 'دي العلمين على البحر المتوسط: أبراج عالية ورملة بيضا ومية تركواز. جرّب تحدي الصدف على الشط!', [['🌆 أبراج العلمين', () => E.openSite('towers')], ['🏛️ المتحف', () => E.openSite('museum')], ['🐚 تحدي الصدف', () => startChal('a')], ['✈️ سافر', () => flyMenu(n)]]);
 
   // ======================= rides (flight, submarine, Blue Hole dive, glass boat, dolphin show) =======================
@@ -231,19 +328,21 @@ export function buildCoast(C, E) {
     h: { n: 'نجوم البحر', i: '⭐', rect: [500, 556, 440, 534], k: 10, time: 60, coins: 40, gems: 3, start: [530, 470] },
     d: { n: 'صدف دهب', i: '🐚', rect: [1020, 1076, 20, 170], k: 12, time: 60, coins: 45, gems: 3, start: [1050, 90] },
     s: { n: 'جري خليج نعمة', i: '🚩', rect: [870, 1040, 480, 510], k: 8, time: 45, coins: 40, gems: 3, start: [890, 494] },
+    x: { n: 'كور البحر', i: '🏐', rect: [-250, 190, -854, -806], k: 10, time: 80, coins: 50, gems: 4, start: [-40, -800], y: 0.75, ball: true },
     a: { n: 'صدف العلمين', i: '🐚', rect: [-630, -310, -776, -752], k: 12, time: 70, coins: 50, gems: 4, start: [-470, -760] },
   };
   let CH = null;
+  const ballGeo = new THREE.SphereGeometry(0.55, 14, 10);
   const starGeo = (() => { const g = new THREE.ConeGeometry(0.5, 0.25, 5); return g; })();
   function startChal(k) { E.closeUI(); if (CH) endChal(false); const D = CHAL_DEF[k], [x0, x1, z0, z1] = D.rect, items = []; place(D.start[0], D.start[1]);
-    for (let i = 0; i < D.k; i++) { const x = x0 + 3 + Math.random() * (x1 - x0 - 6), z = z0 + 3 + Math.random() * (z1 - z0 - 6); const m = new THREE.Mesh(starGeo, toon(k === 's' ? '#e8213d' : i % 2 ? '#ff8a3d' : '#ff5fa2', { emissive: '#ff6a00', emissiveIntensity: 0.3 })); m.position.set(x, 0.5, z); root.add(m); items.push({ m, x, z }); }
+    for (let i = 0; i < D.k; i++) { const x = x0 + 3 + Math.random() * (x1 - x0 - 6), z = z0 + 3 + Math.random() * (z1 - z0 - 6); const m = new THREE.Mesh(D.ball ? ballGeo : starGeo, toon(D.ball ? ['#ff3b3b', '#ffd23f', '#2fc4ff', '#ffffff'][i % 4] : k === 's' ? '#e8213d' : i % 2 ? '#ff8a3d' : '#ff5fa2', { emissive: '#ff6a00', emissiveIntensity: 0.3 })); m.position.set(x, 0.5, z); root.add(m); items.push({ m, x, z }); }
     CH = { k, D, items, left: D.time, got: 0 }; CHUD.className = 'egyChal on'; C.toast(`${D.i} تحدي ${D.n}: لِم ${D.k} في ${D.time} ثانية!`); C.sfx.pop(); }
   function endChal(win) { const c = CH; if (!c) return; CH = null; c.items.forEach((it) => root.remove(it.m)); CHUD.className = 'egyChal'; if (win === null) return;
     if (win) { const m = st(), first = !m.won.includes(c.k); if (first) m.won.push(c.k); reward(c.D.coins, first ? c.D.gems : 0, `🏆 كسبت التحدي! + 🪙 ${c.D.coins}${first ? ` + 💎 ${c.D.gems}` : ''}`); C.sfx.win(); } else { C.toast('⏰ الوقت خلص! جرّب تاني'); C.sfx.pop(); } }
 
   // ======================= region, interactables, update, map =======================
   function regionAt(x, z) { for (const k in ZONE) { const [x0, x1, z0, z1] = ZONE[k]; if (x > x0 - 30 && x < x1 + 30 && z > z0 - 30 && z < z1 + 30) return k; } return null; }
-  const PTS = [['hurg', 426, 418, 3], ['aquarium', 470, 351, 3.5], ['marina', 548, 300, 4], ['dolphin', 466, 476, 3.5], ['submarine', 552, 404, 3], ['dahab', 1000, 52, 3.5], ['bluehole', 1074, 96, 3.5], ['bedouin', 960, 126, 3.5], ['sinaimt', 884, 200, 4], ['sharm', 960, 390, 3.5], ['naama', 930, 494, 4], ['rasmo', 864, 474, 4], ['alamein', -326, -628, 3.5], ['towers', -552, -706, 4], ['museum', -370, -630, 3.5], ['med', -480, -770, 4]];
+  const PTS = [['hurg', 426, 418, 3], ['aquarium', 470, 351, 3.5], ['marina', 548, 300, 4], ['dolphin', 466, 476, 3.5], ['submarine', 552, 404, 3], ['dahab', 1000, 52, 3.5], ['bluehole', 1074, 96, 3.5], ['bedouin', 960, 126, 3.5], ['sinaimt', 884, 200, 4], ['sharm', 960, 390, 3.5], ['naama', 930, 494, 4], ['rasmo', 864, 474, 4], ['alamein', -326, -628, 3.5], ['towers', -552, -706, 4], ['museum', -370, -630, 3.5], ['med', -480, -770, 4], ['alex', -10, -650, 3.5], ['library', -50, -678, 4.5], ['montaza', 150, -680, 4], ['stanley', 75, -766, 4], ['agami', -200, -762, 4], ['alexbeach', -100, -796, 4]];
   function interactables() {
     if (RIDE || FLY.className.includes('on')) return [];
     const L = [], o = OFF, m = E.st();
@@ -256,7 +355,7 @@ export function buildCoast(C, E) {
     for (const [k, D] of Object.entries(CHAL_DEF)) if (!CH) L.push({ x: o + D.start[0], z: D.start[1], r: 2.4, label: `${D.i} تحدي ${D.n}`, act: () => startChal(k) });
     return L;
   }
-  const RLAB = { h: 'hurghada', d: 'sinai', s: 'sinai', a: 'alamein' };
+  const RLAB = { h: 'hurghada', d: 'sinai', s: 'sinai', a: 'alamein', x: 'alex' };
   function update(dt, now, active) {
     const t = now / 1000;
     if (!active) { if (RIDE) endRide(true); if (CH) endChal(null); return; }
@@ -269,15 +368,17 @@ export function buildCoast(C, E) {
       DOL.hoop.rotation.y = t; DOL.ball.position.y = show >= 0 ? 2 + Math.abs(Math.sin(show * 3)) * 5 : 1.4; DOL.ball.rotation.x = t * 2;
     }
     for (const S of FISH) if (Math.hypot(S.cx - px, S.cz - pz) < 160) swim(S, t, dt);
-    if (CH) { CH.left -= dt; for (const it of CH.items) { if (!it.m.visible) continue; it.m.rotation.y = t * 3; it.m.position.y = 0.5 + Math.sin(t * 4 + it.x) * 0.15; if (Math.hypot(it.x - px, it.z - pz) < 1.5) { it.m.visible = false; CH.got++; C.sfx.coin(); } } CHUD.textContent = `${CH.D.i} ${CH.got}/${CH.D.k} · ⏱️ ${Math.max(0, Math.ceil(CH.left))}`; if (CH.got >= CH.D.k) endChal(true); else if (CH.left <= 0 || regionAt(px, pz) !== RLAB[CH.k]) endChal(false); }
+    if (rg === 'alex') alexTick(dt, t, px, pz); else if (ALEX.ring.visible) { ALEX.ring.visible = false; ALEX.inWater = false; }
+    if (CH) { CH.left -= dt; for (const it of CH.items) { if (!it.m.visible) continue; it.m.rotation.y = t * 3; it.m.position.y = (CH.D.y || 0.5) + Math.sin(t * 4 + it.x) * 0.15; if (Math.hypot(it.x - px, it.z - pz) < 1.5) { it.m.visible = false; CH.got++; C.sfx.coin(); } } CHUD.textContent = `${CH.D.i} ${CH.got}/${CH.D.k} · ⏱️ ${Math.max(0, Math.ceil(CH.left))}`; if (CH.got >= CH.D.k) endChal(true); else if (CH.left <= 0 || regionAt(px, pz) !== RLAB[CH.k]) endChal(false); }
   }
   function drawMap(g, s, r) {
-    const [x0, x1, z0, z1] = ZONE[r]; g.fillStyle = r === 'alamein' ? '#2cc4d8' : '#1fa2e0'; g.fillRect((x0 - 300) * s, (z0 - 300) * s, (x1 - x0 + 600) * s, (z1 - z0 + 600) * s); g.fillStyle = '#ead7ad'; g.fillRect(x0 * s, z0 * s, (x1 - x0) * s, (z1 - z0) * s);
+    const [x0, x1, z0, z1] = ZONE[r]; g.fillStyle = r === 'alamein' || r === 'alex' ? '#2cc4d8' : '#1fa2e0'; g.fillRect((x0 - 300) * s, (z0 - 300) * s, (x1 - x0 + 600) * s, (z1 - z0 + 600) * s); g.fillStyle = '#ead7ad'; g.fillRect(x0 * s, z0 * s, (x1 - x0) * s, (z1 - z0) * s);
     g.fillStyle = '#efe3cc'; if (r === 'hurghada') { g.fillRect(540 * s, 290 * s, 20 * s, 240 * s); g.fillStyle = '#1f6fb8'; g.fillRect(450 * s, 312 * s, 40 * s, 36 * s); g.fillStyle = '#3fd0ff'; g.fillRect(460 * s, 445 * s, 40 * s, 20 * s); }
     else if (r === 'sinai') { g.fillStyle = '#5b5f74'; g.fillRect(996 * s, 110 * s, 8 * s, 300 * s); g.fillStyle = '#c4643a'; g.fillRect(830 * s, 0, 30 * s, 520 * s); g.fillStyle = '#0b2f8a'; g.beginPath(); g.arc(BH.x * s, BH.z * s, BH.r * s, 0, 7); g.fill(); }
+    else if (r === 'alex') { g.fillStyle = '#2cc4d8'; g.fillRect(x0 * s, z0 * s, (x1 - x0) * s, 58 * s); g.fillRect(40 * s, -800 * s, 70 * s, 28 * s); g.fillStyle = '#fbf1d6'; g.fillRect(x0 * s, -800 * s, 300 * s, 30 * s); g.fillRect(110 * s, -800 * s, 90 * s, 30 * s); g.fillStyle = '#c9bda8'; g.fillRect(36 * s, -792 * s, 78 * s, 12 * s); g.fillStyle = '#9aa3ad'; g.beginPath(); g.arc(-50 * s, -704 * s, 20 * s, 0, 7); g.fill(); g.fillStyle = '#7fcf6a'; g.fillRect(105 * s, -724 * s, 90 * s, 60 * s); g.fillStyle = '#c4573a'; g.fillRect(132 * s, -701 * s, 36 * s, 14 * s); }
     else { g.fillStyle = '#fbf4e2'; g.fillRect(x0 * s, z0 * s, (x1 - x0) * s, 30 * s); g.fillStyle = '#9fd3f2'; g.fillRect(-585 * s, -721 * s, 150 * s, 10 * s); }
   }
-  const GOAL = { hurghada: 'الأكواريوم والغواصة وعرض الدولفين وتحدي نجوم البحر', sinai: 'البلو هول في دهب، ورأس محمد وخليج نعمة في شرم', alamein: 'الأبراج والشط الأبيض وتحدي الصدف' };
+  const GOAL = { hurghada: 'الأكواريوم والغواصة وعرض الدولفين وتحدي نجوم البحر', sinai: 'البلو هول في دهب، ورأس محمد وخليج نعمة في شرم', alamein: 'الأبراج والشط الأبيض وتحدي الصدف', alex: 'المكتبة والمنتزه وكوبري ستانلي والعجمي — وانزل عوم 🏊' };
   return {
     regionAt, interactables, update, drawMap, fly, startChal, subRide, blueDive, glassBoat, dolphinShow,
     goal: (r) => `🇪🇬 مصر · ${COAST_REG[r]}<small>${CH ? `${CH.D.i} التحدي: ${CH.got}/${CH.D.k}` : 'اكتشف: ' + GOAL[r]}</small>`,

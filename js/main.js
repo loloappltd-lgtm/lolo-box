@@ -10,7 +10,7 @@ import { initAvatar, WARD, PRESETS, SKIN, PAL, HAIRC, cloneLook, NEW_CHARS } fro
 import { initCharSel } from './charsel.js?v=2';
 import { makeLoloMascot } from './mascot.js?v=1';
 import { buildMall, MALL_OFF, BOT_NAMES } from './mall.js?v=10';
-import { buildEgypt, EGY_OFF } from './egypt.js?v=10';
+import { buildEgypt, EGY_OFF } from './egypt.js?v=13';
 import { buildSaudi, SA_OFF } from './saudi.js?v=5';
 import { buildSpace, SPACE_OFF } from './space.js?v=1';
 import { buildArab, ARAB_OFF, COUNTRIES, CBY as ARAB_CBY } from './arab.js?v=7';

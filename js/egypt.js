@@ -10,7 +10,7 @@
 // (name, date, story) that can also be read aloud; visiting stamps the "Egypt passport" and gives coins.
 import * as THREE from 'three';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
-import { buildCoast, COAST_REG, COAST_SITES } from './egyptcoast.js?v=3';
+import { buildCoast, COAST_REG, COAST_SITES } from './egyptcoast.js?v=6';
 import { voLoad, voPlay, voStop, voPlaying, voReady, voHas, voClean } from './vo.js?v=2';
 import { scatter } from './decor.js?v=1';
 import { kInst } from './kay.js?v=1';
@@ -375,6 +375,7 @@ export function buildEgypt(C) {
       <div class="row"><span class="ic">🔵</span><div class="t">دهب<small>البلو هول · خيمة البدو</small></div><button data-eg="fly" data-v="dahab">✈️ طير</button></div>
       <div class="row"><span class="ic">🕊️</span><div class="t">شرم الشيخ<small>خليج نعمة · رأس محمد · الأختام ${cnt('sinai')}</small></div><button data-eg="fly" data-v="sharm">✈️ طير</button></div>
       <div class="row"><span class="ic">🌆</span><div class="t">العلمين<small>البحر المتوسط · الأبراج · الأختام ${cnt('alamein')}</small></div><button data-eg="fly" data-v="alamein">✈️ طير</button></div>
+      <div class="row"><span class="ic">🏖️</span><div class="t">إسكندرية<small>المكتبة · المنتزه · ستانلي · العجمي · العوم · الأختام ${cnt('alex')}</small></div><button data-eg="fly" data-v="alex">✈️ طير</button></div>
       <div class="row"><span class="ic">🏙️</span><div class="t">القاهرة<small>المتحف الكبير والأهرامات</small></div><button data-eg="fly" data-v="cairo">✈️ طير</button></div>
       <div class="fact">💡 قرّب من أي أثر واضغط عليه: هتعرف اسمه وتاريخه وحكايته، وتاخد ختم + 🪙 10. اجمع ${SITES.length} ختم وخد 🪙 100!</div></div></div>`);
   }
