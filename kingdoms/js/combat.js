@@ -18,6 +18,7 @@ import { COMBAT, hitDamage } from './data/combat.js';
 import { findPath } from './path.js';
 import { worldToTile, tileToWorld } from './world.js';
 import { sfx } from './audio.js';
+import { textSprite } from './sprites.js';
 
 const RETARGET = 6;
 const edge = (a, b) => Math.hypot(a.g.position.x - b.g.position.x, a.g.position.z - b.g.position.z) - a.d.size.r - b.d.size.r;
@@ -52,7 +53,7 @@ export class CombatSystem {
   tick(dt) {
     this.t += dt; const A = this.army;
     for (const u of A.all()) { u.cd = Math.max(0, (u.cd || 0) - dt); this.swing(u, dt); this.think(u, dt); }
-    this.tickShots(dt); this.tickFx(dt); this.mark();
+    this.tickShots(dt); this.tickFx(dt); this.mark(); this.extras(dt);
   }
   // what a unit does this frame, from its order
   think(u, dt) {
@@ -108,7 +109,7 @@ export class CombatSystem {
   swing(u, dt) {
     const s = u.sw; if (!s) return; s.t -= dt; if (s.t > 0) return; u.sw = null; if (!alive(u)) return; const c = u.cs, t = s.tgt;
     if (c.projectile) { if (alive(t)) this.fire(u, t, s.id, s.ao); return; }
-    if (alive(t) && edge(u, t) <= c.range + 0.8) this.hit(u, t, s.id, this.mult(u, t), 0, s.ao); // melee: lands only if still in reach
+    if (alive(t) && edge(u, t) <= c.range + 0.8) { this.slash(u); this.hit(u, t, s.id, this.mult(u, t), 0, s.ao); } // melee: lands only if still in reach
   }
   mult(u, t) {
     const c = u.cs; let m = 1;
@@ -123,7 +124,7 @@ export class CombatSystem {
     if (!alive(t)) return 0; const dmg = hitDamage(u.type, t.type, m) * (splash || 1) | 0 || 1;
     t.hp = Math.max(0, t.hp - dmg); this.army.setHp(t); t.lastBy = u; t.lastHitT = this.t; this.stats.hits++;
     this.log.push({ t: +this.t.toFixed(2), id, ao, a: u.type, aTeam: u.team, au: u.uid, d: t.type, du: t.uid, dmg, hp: t.hp, m: +m.toFixed(2) }); if (this.log.length > 400) this.log.shift();
-    this.burst(t.g.position, t.d.size.h * 0.6, u.cs.projectile === 'rock' ? 1.4 : 1); sfx(u.cs.projectile === 'rock' ? 'boom' : 'hit');
+    this.burst(t.g.position, t.d.size.h * 0.6, u.cs.projectile === 'rock' ? 1.4 : 1); this.number(t, dmg, m >= 1.5); t.flashT = 0.16; sfx(u.cs.projectile === 'rock' ? 'boom' : 'hit');
     if (t.hp <= 0) { this.army.kill(t); sfx('poof'); }
     else { if (!t.sw && t.state !== 'attacking' && t.act && t.act.hit && !t.ride) { t.oneT = 0; this.army.once(t, 'hit', 0.4); } t.fx = 0.25; t.fxKind = 'hit'; }
     return dmg;
@@ -135,15 +136,19 @@ export class CombatSystem {
     if (c.projectile === 'arrow') { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 5), this.mats.arrow); sh.rotation.x = Math.PI / 2; m.add(sh); const tp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 5), this.mats.tip); tp.rotation.x = Math.PI / 2; tp.position.z = 0.5; m.add(tp); const fl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), this.mats.fl); fl.position.z = -0.4; m.add(fl); sfx('shoot'); }
     else { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32), this.mats.rock); r.castShadow = true; m.add(r); }
     m.position.copy(from); this.root.add(m);
-    this.shots.push({ u, t, id, ao, m, from, to, T: d / c.projSpeed, k: 0, arc: c.projectile === 'rock' ? Math.max(3, d * 0.35) : Math.max(0.6, d * 0.08), rock: c.projectile === 'rock', mult: this.mult(u, t) });
+    let mark = null, shadow = null; if (c.projectile === 'rock') { // where the rock will land, and its shadow on the ground
+      mark = new THREE.Mesh(new THREE.RingGeometry(c.splash.r * 0.85, c.splash.r, 32), new THREE.MeshBasicMaterial({ color: '#ff9a3b', transparent: true, opacity: 0.7, depthWrite: false })); mark.rotation.x = -Math.PI / 2; mark.position.set(to.x, 0.06, to.z); this.root.add(mark);
+      shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.set(from.x, 0.05, from.z); this.root.add(shadow); }
+    this.shots.push({ mark, shadow, u, t, id, ao, m, from, to, T: d / c.projSpeed, k: 0, arc: c.projectile === 'rock' ? Math.max(3, d * 0.35) : Math.max(0.6, d * 0.08), rock: c.projectile === 'rock', mult: this.mult(u, t) });
   }
   tickShots(dt) {
     this.shots = this.shots.filter((s) => {
       if (!s.rock && alive(s.t)) s.to.set(s.t.g.position.x, 0.8, s.t.g.position.z); // arrows follow their target (kid-friendly: they don't miss)
       s.k = Math.min(1, s.k + dt / s.T); const P = new THREE.Vector3().lerpVectors(s.from, s.to, s.k); P.y += Math.sin(s.k * Math.PI) * s.arc;
       const prev = s.m.position.clone(); s.m.position.copy(P); if (!s.rock) s.m.lookAt(P.clone().add(P.clone().sub(prev))); else s.m.rotation.x += dt * 6;
+      if (s.shadow) { s.shadow.position.x = P.x; s.shadow.position.z = P.z; s.shadow.scale.setScalar(0.6 + s.k * 0.8); s.mark.material.opacity = 0.45 + Math.sin(this.t * 14) * 0.25; s.mark.scale.setScalar(1.15 - s.k * 0.15); }
       if (s.k < 1) return true;
-      this.root.remove(s.m);
+      this.root.remove(s.m); if (s.mark) { this.root.remove(s.mark, s.shadow); for (const o of [s.mark, s.shadow]) { o.geometry.dispose(); o.material.dispose(); } }
       if (s.rock) { // rock lands where the target WAS: full damage there, a share to enemies around (never to your own team)
         this.dust(s.to); sfx('boom'); const sp = s.u.cs.splash;
         for (const x of enemiesOf(this.army, s.u).slice()) { if (!alive(x)) continue; const d = Math.hypot(x.g.position.x - s.to.x, x.g.position.z - s.to.z) - x.d.size.r; if (d <= 0.4) this.hit(s.u, x, s.id, s.mult, 0, s.ao); else if (d <= sp.r) this.hit(s.u, x, s.id, s.mult, sp.share, s.ao); }
@@ -158,10 +163,27 @@ export class CombatSystem {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.3, 20), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, side: THREE.DoubleSide, depthWrite: false })); g.add(ring);
     this.root.add(g); this.fx.push({ g, parts, ring, t: 0, T: 0.4 });
   }
-  dust(at) {
-    const g = new THREE.Group(); g.position.set(at.x, 0.1, at.z); const parts = [];
-    for (let k = 0; k < 9; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: '#e9d2a3', transparent: true })); const a = k / 9 * 6.283; m.position.set(Math.cos(a) * 0.4, 0.2, Math.sin(a) * 0.4); m.userData.v = [Math.cos(a) * 3, 1.2, Math.sin(a) * 3]; g.add(m); parts.push(m); }
-    this.root.add(g); this.fx.push({ g, parts, t: 0, T: 0.7, grow: true });
+  // floating damage number: yellow for your hits, pink for hits on your soldiers, bigger with "!" for a strong hit (counter / charge)
+  number(t, dmg, strong) {
+    const mine = t.team === 'foe', s = textSprite((strong ? '-' + dmg + '!' : '-' + dmg), strong ? 1.35 : 1.0, mine ? (strong ? '#ffd23f' : '#ffffff') : '#ff7ab8', '#2a1f5c');
+    s.position.set(t.g.position.x + (Math.random() - 0.5) * 0.5, t.d.size.h + 0.9, t.g.position.z); this.root.add(s); this.fx.push({ g: s, parts: [], t: 0, T: 0.85, spr: s, y0: s.position.y, sc: s.scale.clone() });
+  }
+  // white sword arc in front of a melee attacker when its hit lands
+  slash(u) {
+    const g = new THREE.Group(), r = u.d.size.r, a = new THREE.Mesh(new THREE.RingGeometry(r + 0.25, r + 0.55, 20, 1, -1.1, 2.2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    a.rotation.x = -Math.PI / 2; g.add(a); g.position.set(u.g.position.x, u.d.size.h * 0.55, u.g.position.z); g.rotation.y = u.yaw - Math.PI / 2; this.root.add(g); this.fx.push({ g, parts: [], arc: a, t: 0, T: 0.22 });
+  }
+  // little things each frame: dust behind galloping horses, the shield over defenders, the white flash on a hit
+  extras(dt) {
+    for (const u of this.army.all()) {
+      if (u.horse) { const sp = Math.hypot(u.vx, u.vz); u.dustT = (u.dustT || 0) - dt; if (sp > 4 && u.dustT <= 0) { u.dustT = 0.12; this.dust(u.g.position, 0.4, -Math.sin(u.yaw) * 0.9, -Math.cos(u.yaw) * 0.9); } }
+      const def = u.team === 'player' && u.order && u.order.k === 'defend'; if (def && !u.shield) { u.shield = textSprite('🛡️', 0.75); u.shield.position.y = u.d.size.h + 1.0; u.g.add(u.shield); } if (u.shield) u.shield.visible = def;
+    }
+  }
+  dust(at, big = 1, ox = 0, oz = 0) {
+    const g = new THREE.Group(); g.position.set(at.x + ox, 0.1, at.z + oz); const parts = [];
+    for (let k = 0; k < (big < 1 ? 3 : 9); k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.35 * big, 8, 6), new THREE.MeshBasicMaterial({ color: '#e9d2a3', transparent: true })); const a = k / 9 * 6.283; m.position.set(Math.cos(a) * 0.4, 0.2, Math.sin(a) * 0.4); m.userData.v = [Math.cos(a) * 3, 1.2, Math.sin(a) * 3]; g.add(m); parts.push(m); }
+    this.root.add(g); this.fx.push({ g, parts, t: 0, T: big < 1 ? 0.45 : 0.7, grow: true });
   }
   poof(at, h) {
     const g = new THREE.Group(); g.position.set(at.x, h * 0.5, at.z); const parts = [];
@@ -171,8 +193,10 @@ export class CombatSystem {
   tickFx(dt) {
     this.fx = this.fx.filter((f) => { f.t += dt; const k = f.t / f.T;
       for (const m of f.parts) { const v = m.userData.v; m.position.x += v[0] * dt; m.position.y += v[1] * dt; m.position.z += v[2] * dt; v[1] -= 6 * dt; m.material.opacity = 1 - k; if (f.grow) m.scale.setScalar(1 + k * 1.5); m.rotation.y += dt * 8; }
+      if (f.spr) { f.spr.position.y = f.y0 + Math.min(1, k * 2.2) * 0.9; f.spr.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; const pop = k < 0.15 ? 0.6 + k / 0.15 * 0.55 : 1.15 - Math.min(0.15, (k - 0.15)); f.spr.scale.set(f.sc.x * pop, f.sc.y * pop, 1); }
+      if (f.arc) { f.arc.material.opacity = 0.9 * (1 - k); f.g.rotation.y += dt * 9; }
       if (f.ring) { f.ring.scale.setScalar(1 + k * 5); f.ring.material.opacity = 1 - k; f.ring.lookAt(f.g.position.clone().add(new THREE.Vector3(1, 1.4, 1))); }
-      if (k >= 1) { this.root.remove(f.g); f.g.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); return false; } return true; });
+      if (k >= 1) { this.root.remove(f.g); if (f.spr) f.spr.material.dispose(); else f.g.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); return false; } return true; });
   }
   // red marker over the enemy that the selected soldiers are attacking
   mark() {
@@ -182,5 +206,5 @@ export class CombatSystem {
   }
   // practice squad: red soldiers that DEFEND where they stand (no enemy AI — they only fight back / guard)
   spawnPractice(types, x, z) { const out = []; types.forEach((ty, k) => { const col = k % 4, row = (k / 4) | 0, u = this.army.spawn(ty, x + (col - 1.5) * 2.4, z + row * 2.6 + (ty === 'catapult' ? 2 : 0), null, null, 'foe'); if (u) { u.yaw = Math.PI; u.g.rotation.y = u.yaw; out.push(u); } }); this.order(out, 'defend'); return out; }
-  clearPractice() { for (const u of this.army.foes.slice()) { this.army.root.remove(u.g); } this.army.foes.length = 0; for (const s of this.shots) this.root.remove(s.m); this.shots = []; }
+  clearPractice() { for (const u of this.army.foes.slice()) { this.army.root.remove(u.g); } this.army.foes.length = 0; for (const s of this.shots) { this.root.remove(s.m); if (s.mark) this.root.remove(s.mark, s.shadow); } this.shots = []; }
 }

@@ -72,7 +72,7 @@ export class ArmyManager {
   }
   spawn(type, x, z, hp, uid, team = 'player') {
     const d = UNITS[type]; if (!d || !isReady(type)) return null; const B = this.makeBody(d); if (!B) return null; const foe = team === 'foe', cs = COMBAT[type];
-    if (foe) B.body.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.lerp(new THREE.Color('#ff3b3b'), 0.35); } }); // the practice enemy is tinted red
+    const mats = []; B.body.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); if (foe) m.material.color.lerp(new THREE.Color('#ff3b3b'), 0.35); if (m.material.emissive) mats.push(m.material); } }); // own materials per unit: the practice enemy is tinted red, and a hit can flash just this unit
     const uh = d.size.h, rs = d.size.r / 0.55; // marker sizes follow the unit's footprint
     const g = new THREE.Group(), body = B.body, mixer = B.mixer || null, act = B.act; g.add(body);
     // selection marker: a thick pulsing gold ring on the ground + a small gold arrow above the health bar
@@ -91,7 +91,7 @@ export class ArmyManager {
   }
   // state: 'idle' | 'moving' | 'attacking' | 'defending' | 'dead' (set by combat.js); order: what the player told it to do
   mkUnit(uid, type, d, cs, g, B, ring, hb, fg, hp, team) { const u = { uid, team, type, d, cs, g, body: B.body, mixer: B.mixer || null, act: B.act, cur: 'idle', ring, hb, fg, horse: B.horse, wheels: B.wheels, wheelR: B.wheelR, arm: null, ride: B.ride, gait: 0, maxHp: cs.maxHp, hp: hp == null ? cs.maxHp : Math.max(1, Math.min(cs.maxHp, hp)), state: 'idle', order: null, cd: 0, path: null, vx: 0, vz: 0, yaw: Math.random() * 6.28, fx: 0 };
-    if (B.wheels) B.body.traverse((m) => { if (m.name === 'catapult') u.arm = m; }); g.rotation.y = u.yaw; return u; }
+    if (B.wheels) B.body.traverse((m) => { if (m.name === 'catapult') u.arm = m; }); u.mats = []; B.body.traverse((m) => { if (m.isMesh && m.material.emissive) u.mats.push(m.material); }); g.rotation.y = u.yaw; return u; }
   all() { return this.units.concat(this.foes); }
   newUid() { const s = this.s; s.nextUnitId = Math.max(s.nextUnitId || 1, ...this.units.map((o) => o.uid + 1)); return s.nextUnitId++; }
   // load saved units: keeps each uid, skips a uid that is already on the map (no duplicates), gives old saves fresh uids
@@ -126,6 +126,7 @@ export class ArmyManager {
     this.tickDying(dt);
     for (const u of us) {
       if (u.oneT > 0) u.oneT -= dt;
+      if (u.flashT != null) { u.flashT -= dt; const k = Math.max(0, u.flashT / 0.16) * 0.7; for (const m of u.mats) m.emissive.setRGB(k, k, k); if (u.flashT <= 0) u.flashT = null; } // white flash when hit
       let ax = 0, az = 0; const p = u.g.position;
       if (u.ring.visible) { u.ring.userData.rg.scale.setScalar(pulse); u.ring.userData.arrow.position.y = u.d.size.h + 0.95 + Math.sin(this.t * 5) * 0.12; u.ring.userData.arrow.rotation.y += dt * 3; }
       { const [ci, cj] = worldToTile(p.x, p.z); if (!this.world.walkable(ci, cj)) { const f = nearestFree(this.world, ci, cj, 6); if (f) { const [fx, fz] = tileToWorld(...f); p.x += (fx - p.x) * Math.min(1, dt * 4); p.z += (fz - p.z) * Math.min(1, dt * 4); } } } // pushed out if a building now stands here
