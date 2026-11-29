@@ -119,11 +119,11 @@ export class UIManager {
     $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); document.body.classList.toggle('armymode', on); if (!on || !this.g.army) return;
     const a = this.g.army, n = a.sel.size, c = a.counts(), total = a.units.length;
     // status line: what to do next, or the selected soldier's health and state
-    const st = (u) => t('st_' + (u.state || 'idle')), one = n === 1 ? [...a.sel][0] : null;
+    const st = (u) => t('st_' + (u.healing ? 'healing' : u.state || 'idle')), one = n === 1 ? [...a.sel][0] : null;
     let line = n ? t('armySel', { n }) : t('armyHint');
     if (this.g.attackArmed) line = t('pickFoe');
     else if (one) line = `${one.d.i} ${L(one.d)} ❤️ ${Math.round(one.hp)}/${one.maxHp} · ${st(one)}`;
-    else if (n) { const by = {}; for (const u of a.sel) by[u.state || 'idle'] = (by[u.state || 'idle'] || 0) + 1; line = t('nSel', { n }) + ' · ' + Object.entries(by).map(([k, v]) => `${v} ${t('st_' + k)}`).join('، '); }
+    else if (n) { const by = {}; for (const u of a.sel) { const k = u.healing ? 'healing' : u.state || 'idle'; by[k] = (by[k] || 0) + 1; } line = t('nSel', { n }) + ' · ' + Object.entries(by).map(([k, v]) => `${v} ${t('st_' + k)}`).join('، '); }
     $('#armyBar .t').textContent = line;
     $('#cAtk').classList.toggle('on', !!this.g.attackArmed); $('#cPr').classList.toggle('on', !!this.g.practice); $('#cPr span').textContent = this.g.practice ? t('practiceEnd') : t('practice');
     // one chip per unit type (portrait, icon, name, selected/all); locked types show a lock and can't be tapped
@@ -139,6 +139,7 @@ export class UIManager {
     if (b.progress < 1) rows.push(t('info_build', { p: Math.round(b.progress * 100) })); else if (b.up) rows.push(t('info_up', { p: Math.round(b.up * 100) }));
     if (d.housing) rows.push(t('info_house', { n: Math.round(d.housing * m) }));
     if (d.storage) rows.push(t('info_store', { n: Math.round(d.storage * m) }));
+    if (d.heal) rows.push(t('info_heal', { n: Math.round(d.heal.rate * m) }));
     if (d.produces) { const k = Object.keys(d.produces)[0], r = RESOURCES.find((x) => x.id === k); rows.push(t('info_prod', { i: r.i, n: (d.produces[k] * m * 60 * (b.workers || 0) / d.workers).toFixed(0), r: L(r) })); rows.push(t('info_workers', { a: b.workers || 0, b: d.workers }) + ((b.workers || 0) < d.workers ? t('info_moreHouses') : '')); }
     rows.push(t('info_hp', { a: b.hp, b: d.hp }));
     const can = b.progress >= 1 && !b.up && b.level < d.maxLevel, uc = upgradeCost(d, b.level);

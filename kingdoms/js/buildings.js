@@ -19,6 +19,8 @@ export class BuildingManager {
       const tt = w.terrain(ii, jj); if (d.ground && !d.ground.includes(tt)) return type === 'farm' ? t('why_farm') : tt === 'water' ? t('why_water') : t('why_ground');
     }
     if (d.near && !w.near(i, j, d.size, d.near, d.nearR)) return t('why_tree');
+    if (d.max && this.s.buildings.filter((b) => b.type === type).length >= d.max) return t('why_max_count', { n: d.i });
+    if (d.nearCastle) { const c = this.s.buildings.find((b) => b.type === 'castle'), cs = BUILDINGS.castle.size; if (c) { const gi = Math.max(c.i - (i + d.size), i - (c.i + cs), 0), gj = Math.max(c.j - (j + d.size), j - (c.j + cs), 0); if (Math.max(gi, gj) > d.nearCastle) return t('why_near_castle'); } }
     const c = this.s.buildings.find((b) => b.type === 'castle'); if (c && type !== 'castle') { const cs = BUILDINGS.castle.size, M = 2; if (i < c.i + cs + M && i + d.size > c.i - M && j < c.j + cs + M + 3 && j + d.size > c.j - M) return t('why_plaza');
       const gx = c.i + cs / 2; if (j >= c.j + cs && j < c.j + cs + 9 && i < gx + 1 && i + d.size > gx - 1) return t('why_road'); }
     return '';
@@ -41,7 +43,12 @@ export class BuildingManager {
       const pz = new THREE.Mesh(new THREE.PlaneGeometry((d.size + 4) * T, (d.size + 4) * T), new THREE.MeshLambertMaterial({ color: '#ffffff', map: roadTex((d.size + 4) * T, (d.size + 4) * T) })); pz.rotation.x = -Math.PI / 2; pz.position.y = 0.025; pz.receiveShadow = true; g.add(pz);
       const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9 * T), new THREE.MeshLambertMaterial({ color: '#ffffff', map: roadTex(2.6, 9 * T) })); rd.rotation.x = -Math.PI / 2; rd.position.set(0, 0.03, d.size * T / 2 + 4.5 * T); rd.receiveShadow = true; g.add(rd);
       for (let k = 0; k < 9; k++) for (const sx of [-1.55, 1.55]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.9), new THREE.MeshLambertMaterial({ color: '#cbb48a' })); st.position.set(sx, 0.06, d.size * T / 2 + 1 + k * 2); g.add(st); } }
-    this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg }); this.decorLevel(b); this.apply(b);
+    let heart = null; if (d.heal && !building) { // hospital: a big beating pink heart on top and a soft ring that shows where soldiers heal
+      heart = new THREE.Group(); const hm = new THREE.MeshStandardMaterial({ color: '#ff5fa8', emissive: '#ff2a8a', emissiveIntensity: 0.35, roughness: 0.5 });
+      for (const sx of [-0.32, 0.32]) { const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), hm); b2.position.set(sx, 0.18, 0); heart.add(b2); }
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.9, 16), hm); tip.rotation.z = Math.PI; tip.position.y = -0.32; tip.scale.z = 0.7; heart.add(tip); heart.position.y = 6.2; heart.traverse((m) => { if (m.isMesh) m.castShadow = true; }); g.add(heart);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(d.heal.radius - 0.35, d.heal.radius, 48), new THREE.MeshBasicMaterial({ color: '#ff8ac4', transparent: true, opacity: 0.35, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring); }
+    this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg, heart }); this.decorLevel(b); this.apply(b);
   }
   decorLevel(b) { const v = this.view.get(b.uid); v.lv.clear(); for (let k = 1; k < b.level; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#ffb800', emissiveIntensity: 0.5 })); s.position.set(-0.5 + (k - 1) * 1, BUILDINGS[b.type].size * T * 0.7 + 0.4, 0); s.scale.z = 0.4; v.lv.add(s); } }
   apply(b) { const v = this.view.get(b.uid); if (!v) return; const p = b.up ? b.up : b.progress; const st = v.g.userData.stages; if (st) { const k = Math.min(2, Math.floor(b.progress * 3)); st.forEach((s, n) => (s.visible = n === k)); } v.fg.scale.x = Math.max(0.01, p); v.fg.position.x = -1.15 * (1 - p); }
@@ -55,6 +62,7 @@ export class BuildingManager {
       else if (b.up) { b.up = Math.min(1, b.up + dt / (d.time ? d.time * 0.8 : 10)); this.apply(b); if (b.up >= 1) { b.up = 0; b.level++; this.mesh(b); done.push(Object.assign({ upgraded: true }, b)); } }
       if (v && v.bar.visible) v.bar.quaternion.copy(cam.quaternion);
       if (v && v.pbar) { const k = (b.acc || 0) / 5; v.pfg.scale.x = Math.max(0.01, k); v.pfg.position.x = -1.15 * (1 - k); v.pbar.quaternion.copy(cam.quaternion); v.pbar.visible = (b.workers || 0) > 0; }
+      if (v && v.heart) { const k = 1 + Math.max(0, Math.sin(t * 5)) * 0.12; v.heart.scale.setScalar(k); v.heart.rotation.y = t * 0.8; }
       if (v && v.g.userData.flags) v.g.userData.flags.forEach((f, n) => { f.rotation.y = f.userData.ry + Math.sin(t * 2.6 + n * 1.3) * 0.28; f.rotation.z = Math.sin(t * 3.1 + n) * 0.04; });
       if (v && b.type === 'farm' && b.progress >= 1) { const rows = v.g.userData.inner.userData.crops; if (rows) { const grow = 0.3 + ((t * 0.08 * (b.workers || 0) / 2 + b.uid * 0.37) % 1) * 0.9; rows.forEach((r) => (r.scale.y = grow)); } }
     }

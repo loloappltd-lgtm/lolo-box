@@ -136,6 +136,11 @@
       "use": "Cavalry horse. Today a code-built low-poly horse (js/army.js makeHorse); a rigged horse model can replace it later",
       "file": "",
       "status": "placeholder (code-built)"
+    },
+    "building.hospital": {
+      "use": "Hospital next to the castle (wounded soldiers heal there). 3×3 tiles = 6×6 m",
+      "file": "",
+      "status": "placeholder (KayKit tavern + tent, code-built heart on top)"
     }
   }
 }

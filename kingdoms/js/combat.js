@@ -204,6 +204,19 @@ export class CombatSystem {
     const m = this.tmark; m.visible = !!t; if (!t) return; const p = t.g.position, s = t.d.size.r / 0.55, k = 1 + Math.sin(this.t * 8) * 0.1;
     m.position.set(p.x, 0, p.z); m.userData.r.scale.setScalar(s * k); m.userData.ar.position.y = t.d.size.h + 1.35 + Math.sin(this.t * 6) * 0.15; m.userData.ar.rotation.y += 0.05;
   }
+  // hospital: your wounded soldiers heal while they stand near it and nobody hit them for a few seconds (they are not fighting)
+  heal(dt, hospitals, center, mul) {
+    for (const u of this.army.units) u.healing = false; if (!hospitals.length) return;
+    for (const u of this.army.units) {
+      if (!alive(u) || u.hp >= u.maxHp) continue; if (u.state === 'attacking' || u.sw || (u.order && u.order.k === 'attack')) continue;
+      for (const b of hospitals) { const H = b.def.heal, [x, z] = center(b); if (Math.hypot(u.g.position.x - x, u.g.position.z - z) > H.radius + u.d.size.r || this.t - (u.lastHitT || -99) < H.calm) continue;
+        const add = H.rate * mul(b.level) * dt, before = u.hp; u.hp = Math.min(u.maxHp, u.hp + add); u.healing = true; this.army.setHp(u);
+        u.healAcc = (u.healAcc || 0) + (u.hp - before); if (u.healAcc >= 10 || u.hp >= u.maxHp) { this.plus(u, Math.round(u.healAcc)); u.healAcc = 0; }
+        if (u.hp >= u.maxHp) { u.healing = false; this.onHealed && this.onHealed(u); } break; }
+    }
+  }
+  plus(u, n) { if (n < 1) return; const s = textSprite('+' + n, 0.95, '#5dff9a', '#1d5a35'); s.position.set(u.g.position.x, u.d.size.h + 0.9, u.g.position.z); this.root.add(s); this.fx.push({ g: s, parts: [], t: 0, T: 0.9, spr: s, y0: s.position.y, sc: s.scale.clone() });
+    const g = new THREE.Group(); g.position.set(u.g.position.x, 0.6, u.g.position.z); const parts = []; for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshBasicMaterial({ color: k % 2 ? '#ff8ac4' : '#5dff9a', transparent: true })); const a = k / 4 * 6.283; m.position.set(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5); m.userData.v = [0, 2.2, 0]; g.add(m); parts.push(m); } this.root.add(g); this.fx.push({ g, parts, t: 0, T: 0.8 }); }
   // practice squad: red soldiers that DEFEND where they stand (no enemy AI — they only fight back / guard)
   spawnPractice(types, x, z) { const out = []; types.forEach((ty, k) => { const col = k % 4, row = (k / 4) | 0, u = this.army.spawn(ty, x + (col - 1.5) * 2.4, z + row * 2.6 + (ty === 'catapult' ? 2 : 0), null, null, 'foe'); if (u) { u.yaw = Math.PI; u.g.rotation.y = u.yaw; out.push(u); } }); this.order(out, 'defend'); return out; }
   clearPractice() { for (const u of this.army.foes.slice()) { this.army.root.remove(u.g); } this.army.foes.length = 0; for (const s of this.shots) { this.root.remove(s.m); if (s.mark) this.root.remove(s.mark, s.shadow); } this.shots = []; }

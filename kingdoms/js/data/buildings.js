@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — building definitions (data only; logic lives in buildings.js / economy.js / population.js).
 // size = footprint in tiles (square). cost/upkeep use resource ids from resources.js.
 // ground: which terrain the whole footprint must be on. near: a terrain that must be within `nearR` tiles.
+// nearCastle: must be within this many tiles of the castle. max: how many the kingdom may have. heal: hospital healing (hp/s at level 1, radius m, seconds without being hit).
 export const BUILDINGS = {
   castle: {
     id: 'castle', descEn: 'The heart of the kingdom: a small store and homes for the first 8 people.', n: 'القلعة الرئيسية', en: 'Main Castle', i: '🏰', size: 6, hp: 2000, buildable: false,
@@ -27,6 +28,12 @@ export const BUILDINGS = {
     workers: 2, produces: { wood: 0.4 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], near: 'tree', nearR: 6,
     desc: 'بيقطع خشب من الغابة. لازم يتبني قريب من الشجر.',
   },
+  // army: wounded soldiers who stand next to the hospital (and aren't fighting) get their health back, faster at higher levels
+  hospital: {
+    id: 'hospital', descEn: 'Wounded soldiers near the hospital heal back to full health. Must be built next to the castle. Retreat sends the army here.', lvl: 1, n: 'مستشفى', en: 'Hospital', i: '🏥', size: 3, hp: 400, cost: { wood: 30, stone: 15, gold: 10 }, time: 12,
+    maxLevel: 3, ground: ['sand', 'grass', 'gravel'], nearCastle: 6, max: 1, heal: { rate: 6, radius: 9, calm: 3 },
+    desc: 'الجنود الجرحى اللي جنب المستشفى بيتعالجوا لحد ما صحتهم ترجع كاملة. لازم يتبني جنب القلعة، وزرار التراجع بيودّي الجيش عليه.',
+  },
   // decorations (zينة): purely visual, small and cheap
   palm: { id: 'palm', descEn: 'A palm tree to decorate the kingdom.', lvl: 1, n: 'نخلة', en: 'Palm', i: '🌴', size: 1, hp: 50, cost: { wood: 5 }, time: 3, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'نخلة تزيّن المملكة.' },
   well: { id: 'well', descEn: 'A pretty water well between the houses.', lvl: 3, n: 'بير مية', en: 'Well', i: '⛲', size: 2, hp: 150, cost: { wood: 10, stone: 10 }, time: 6, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'بير مية جميل في وسط البيوت.' },
@@ -39,7 +46,7 @@ export const BUILD_CATS = [
   { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter'], soon: [['⛏️', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
   { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse'] },
   { id: 'defense', n: 'دفاعات', en: 'Defense', i: '🏯', items: [], soon: [['🧱', 'سور', 'Wall'], ['🚪', 'بوابة', 'Gate'], ['🏹', 'برج رماة', 'Archer tower'], ['👁️', 'برج مراقبة', 'Watchtower']] },
-  { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: [], soon: [['🛡️', 'ثكنة', 'Barracks'], ['🎯', 'ميدان رماية', 'Archery range']] },
+  { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: ['hospital'], soon: [['🛡️', 'ثكنة', 'Barracks'], ['🎯', 'ميدان رماية', 'Archery range']] },
   { id: 'decor', n: 'زينة', en: 'Decor', i: '🌴', items: ['palm', 'well', 'banner'] },
 ];
 export const BUILD_MENU = BUILD_CATS.flatMap((c) => c.items);

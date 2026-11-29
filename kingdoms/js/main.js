@@ -15,7 +15,7 @@ import { MISSIONS } from './data/missions.js';
 import { ProgressManager, XP } from './progress.js';
 import { t, L } from './i18n.js';
 import { settings, sfx, music } from './audio.js';
-import { BUILDINGS } from './data/buildings.js';
+import { BUILDINGS, levelMul } from './data/buildings.js';
 import { START } from './data/resources.js';
 import { START_ARMY, ARMY_V2_GIFT } from './data/units.js';
 import { nearestFree, findPath } from './path.js';
@@ -67,6 +67,7 @@ class GameManager {
   }
   // place new units in rows in front of the castle gate (skips tiles that are not walkable)
   spawnNear(types, row0 = 0) { const [cx, cz] = this.bm.center(this.castle), [i0, j0] = worldToTile(cx, cz + 9); types.forEach((t, k) => { const f = nearestFree(this.world, i0 - 2 + (k % 3) * 2, j0 + (row0 + ((k / 3) | 0)) * 2) || [i0, j0], [x, z] = tileToWorld(...f); this.army.spawn(t, x, z); }); }
+  hospitals() { return this.state.buildings.filter((b) => b.type === 'hospital' && b.progress >= 1).map((b) => Object.assign(b, { def: BUILDINGS.hospital })); }
   gate() { const [cx, cz] = this.bm.center(this.castle); return [cx, cz + BUILDINGS.castle.size * T / 2 + 5]; }
   focusCastle(snap) { if (!this.castle) return; const [x, z] = this.bm.center(this.castle); this.cam.focus(x, z + 2, snap); }
   // ---------- input ----------
@@ -101,7 +102,7 @@ class GameManager {
   endPractice(msg) { this.combat.clearPractice(); this.practice = null; this.attackArmed = false; if (msg) this.ui.toast(msg); setTimeout(() => this.revive(), msg === t('practiceOff') ? 0 : 2500); this.ui.armyState(this.armyMode); }
   revive() { const f = this.army.fallen.splice(0); if (!f.length) return; const [gx, gz] = this.gate(); f.forEach((u, k) => { const n = nearestFree(this.world, ...worldToTile(gx - 3 + (k % 4) * 2, gz + ((k / 4) | 0) * 2)) || worldToTile(gx, gz), [x, z] = tileToWorld(...n); this.army.spawn(u.type, x, z, null, u.uid); }); this.ui.toast(t('revived')); this.save(); }
   // send the selected soldiers (or the whole army if none is selected) to the plaza in front of the castle gate
-  armyHome() { if (!this.castle) return; const list = this.army.sel.size ? [...this.army.sel] : this.army.units; const [cx, z] = this.gate(); this.attackArmed = false; if (this.army.moveGroup(list, cx, z)) { this.combat.order(list, 'retreat', [cx, z]); this.marker(cx, z); this.state.stats.moves++; this.ui.toast(t('retreating', { n: list.length })); sfx('click'); } } // retreat: no fighting on the way
+  armyHome() { if (!this.castle) return; const list = this.army.sel.size ? [...this.army.sel] : this.army.units, h = this.hospitals()[0]; let [cx, z] = this.gate(); if (h) { [cx, z] = this.bm.center(h); } this.attackArmed = false; if (this.army.moveGroup(list, cx, z)) { this.combat.order(list, 'retreat', [cx, z]); this.marker(cx, z); this.state.stats.moves++; this.ui.toast(h ? t('toHospital', { n: list.length }) : t('retreating', { n: list.length })); sfx('click'); } } // retreat: around the hospital if there is one, else the castle gate; no fighting on the way
   startPlace(type) { if (!this.progress.canBuild(type)) { this.ui.toast(t('lockedLevel', { l: BUILDINGS[type].lvl })); sfx('error'); return; } this.placing = type; const c = this.cam.target, [i, j] = worldToTile(c.x, c.z), d = BUILDINGS[type]; this.ui.placeState(true, this.bm.showGhost(type, i - (d.size >> 1), j - (d.size >> 1))); this.ui.toast(t('pickSpot', { i: d.i, n: L(d) })); sfx('click'); }
   confirmPlace() { const g = this.bm.ghost; if (!g) return; const res = this.bm.place(this.placing, g.i, g.j); if (!res.ok) { this.ui.toast('🚫 ' + res.why); sfx('error'); return; } this.ui.toast(t('started', { n: L(BUILDINGS[this.placing]) })); sfx('build'); this.cancelPlace(); this.save(); }
   cancelPlace() { this.placing = null; this.bm && this.bm.hideGhost(); this.ui.placeState(false); }
@@ -125,7 +126,7 @@ class GameManager {
       for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
       for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
       if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
-      if (this.combat) this.combat.tick(dt); this.army.tick(dt, this.cam.cam);
+      if (this.combat) { this.combat.tick(dt); this.combat.heal(dt, this.hospitals(), (b) => this.bm.center(b), levelMul); } this.army.tick(dt, this.cam.cam);
       if (this.practice && !this.practice.over) { if (!this.army.foes.length) { this.practice.over = true; sfx('level'); setTimeout(() => this.endPractice(t('practiceWin')), 1600); } else if (!this.army.units.length) { this.practice.over = true; setTimeout(() => this.endPractice(t('practiceLose')), 1600); } } if (this.vill) this.vill.tick(dt, this.t);
       if (this.marks) this.marks = this.marks.filter((k) => { k.t += dt; k.m.scale.setScalar(1 + k.t * 2); k.m.material.opacity = 1 - k.t / 0.8; if (k.t > 0.8) { this.scene.remove(k.m); return false; } return true; });
       if ((this.uiT += dt) > 0.4) { this.uiT = 0; this.ui.update(); }
