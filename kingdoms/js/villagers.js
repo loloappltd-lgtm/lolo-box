@@ -1,5 +1,5 @@
 // LOLO KINGDOMS — VillagerManager: the people who make the kingdom feel alive (visual + tied to the real simulation).
-// Farmers work the staffed farms, woodcutters chop trees and carry logs to storage, builders hammer at construction
+// Farmers work the staffed farms (miners dig inside the iron mine the same way), woodcutters chop trees and carry logs to storage, builders hammer at construction
 // sites, the other residents walk between buildings, and two guards patrol around the castle walls.
 // The number of visible people follows the population (capped for phone performance).
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { findPath, nearestFree } from './path.js';
 
 const MOBILE = matchMedia('(pointer: coarse)').matches;
 const MAX = MOBILE ? 10 : 14, H = 1.45, SPEED = 2.4;
-const LOOK = { farm: 'char.farmer', wood: 'char.worker', build: 'char.builder', idle: 'char.resident', guard: 'char.soldier' }; // role -> manifest id
+const LOOK = { mine: 'char.worker', farm: 'char.farmer', wood: 'char.worker', build: 'char.builder', idle: 'char.resident', guard: 'char.soldier' }; // role -> manifest id
 const DEF = { 'char.farmer': 'Rogue_Hooded', 'char.worker': 'Rogue', 'char.builder': 'Barbarian', 'char.resident': 'Mage', 'char.soldier': 'Knight' };
 
 export class VillagerManager {
@@ -50,7 +50,7 @@ export class VillagerManager {
   replan() {
     const want = []; let n = Math.min(MAX, this.s.pop);
     for (const b of this.s.buildings) { if (n <= 0) break; if (b.progress < 1 || b.up) { want.push(['build', b]); n--; } }
-    for (const b of this.s.buildings) { if (b.progress < 1) continue; const d = BUILDINGS[b.type]; if (!d.workers) continue; for (let k = 0; k < Math.min(2, b.workers || 0) && n > 0; k++, n--) want.push([b.type === 'farm' ? 'farm' : 'wood', b]); }
+    for (const b of this.s.buildings) { if (b.progress < 1) continue; const d = BUILDINGS[b.type]; if (!d.workers) continue; for (let k = 0; k < Math.min(2, b.workers || 0) && n > 0; k++, n--) want.push([d.role || (b.type === 'farm' ? 'farm' : 'wood'), b]); }
     while (n-- > 0) want.push(['idle', null]);
     const people = this.list.filter((v) => v.role !== 'guard'), free = [];
     for (const v of people) { const k = want.findIndex(([r, b]) => r === v.role && b === v.b); if (k >= 0) want.splice(k, 1); else free.push(v); }
@@ -65,7 +65,7 @@ export class VillagerManager {
     if (!b || !this.s.buildings.includes(b)) { v.role = 'idle'; return; }
     const [cx, cz] = this.bm.center(b), d = BUILDINGS[b.type], half = d.size * T / 2;
     if (v.role === 'build') { if (v.phase === 'go') { this.goTo(v, cx + half + 0.6, cz + (Math.random() - 0.5) * half, false); v.phase = 'work'; v.face = [cx, cz]; v.wait = 0; } else { v.wait = 2; } return; }
-    if (v.role === 'farm') { if (v.phase === 'go' || v.phase === 'work') { const px = cx + (Math.random() - 0.5) * half * 1.4, pz = cz + (Math.random() - 0.5) * half * 1.4; this.goTo(v, px, pz, true); v.phase = 'work'; v.face = null; v.wait = 3 + Math.random() * 3; } return; }
+    if ((v.role === 'farm' || v.role === 'mine')) { if (v.phase === 'go' || v.phase === 'work') { const px = cx + (Math.random() - 0.5) * half * 1.4, pz = cz + (Math.random() - 0.5) * half * 1.4; this.goTo(v, px, pz, true); v.phase = 'work'; v.face = null; v.wait = 3 + Math.random() * 3; } return; }
     if (v.role === 'wood') {
       if (v.phase === 'go' || v.phase === 'back') { const tr = this.nearestTree(b); if (!tr) { const [x, z] = this.door(b); this.goTo(v, x, z); v.phase = 'chop'; v.wait = 3; return; } this.goTo(v, tr[0], tr[1] + 1.2); v.face = tr; v.phase = 'chop'; v.wait = 3.5; }
       else if (v.phase === 'chop') { const st = this.storage(v.g.position); if (st) this.goTo(v, st[0], st[1]); this.carry(v, true); v.phase = 'deliver'; v.wait = 0.8; v.face = null; }
@@ -80,7 +80,7 @@ export class VillagerManager {
       else if ((v.wait -= dt) <= 0) this.think(v);
       if (!moving && v.face) v.yaw = Math.atan2(v.face[0] - p.x, v.face[1] - p.z);
       let dy = v.yaw - v.g.rotation.y; while (dy > Math.PI) dy -= 6.283; while (dy < -Math.PI) dy += 6.283; v.g.rotation.y += dy * Math.min(1, dt * 10);
-      const working = !moving && ((v.role === 'farm' && v.phase === 'work') || (v.role === 'build' && v.phase === 'work') || (v.role === 'wood' && v.phase === 'chop' && v.face));
+      const working = !moving && (((v.role === 'farm' || v.role === 'mine') && v.phase === 'work') || (v.role === 'build' && v.phase === 'work') || (v.role === 'wood' && v.phase === 'chop' && v.face));
       this.play(v, moving ? (v.logM ? 'carry' : 'walk') : working ? 'work' : 'idle'); v.mixer.update(dt);
     }
   }

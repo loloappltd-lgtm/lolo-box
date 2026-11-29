@@ -28,6 +28,11 @@ export const BUILDINGS = {
     workers: 2, produces: { wood: 0.4 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], near: 'tree', nearR: 6,
     desc: 'بيقطع خشب من الغابة. لازم يتبني قريب من الشجر.',
   },
+  iron_mine: {
+    id: 'iron_mine', descEn: 'Digs iron out of the mountain for swordsmen and horsemen. Must be built next to the rocky mountains.', lvl: 1, n: 'منجم حديد', en: 'Iron mine', i: '⛏️', size: 2, hp: 300, cost: { wood: 30, stone: 15 }, time: 12,
+    workers: 2, produces: { iron: 0.15 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], near: 'rock', nearR: 3, nearWhy: 'why_rock', role: 'mine',
+    desc: 'بيطلّع حديد من الجبل عشان السيّافين والفرسان. لازم يتبني جنب الجبال الصخرية.',
+  },
   // army: wounded soldiers who stand next to the hospital (and aren't fighting) get their health back, faster at higher levels
   hospital: {
     id: 'hospital', descEn: 'Wounded soldiers near the hospital heal back to full health. Must be built next to the castle. Retreat sends the army here.', lvl: 1, n: 'مستشفى', en: 'Hospital', i: '🏥', size: 3, hp: 400, cost: { wood: 30, stone: 15, gold: 10 }, time: 12,
@@ -49,7 +54,7 @@ export const BUILDINGS = {
 export const BUILD_CATS = [
   { id: 'homes', n: 'منازل', en: 'Homes', i: '🏠', items: ['house'] },
   { id: 'farms', n: 'مزارع', en: 'Farms', i: '🌾', items: ['farm'], soon: [['🌬️', 'طاحونة', 'Mill'], ['🍞', 'مخبز', 'Bakery']] },
-  { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter'], soon: [['⛏️', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
+  { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter', 'iron_mine'], soon: [['🪨', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
   { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse'] },
   { id: 'defense', n: 'دفاعات', en: 'Defense', i: '🏯', items: [], soon: [['🧱', 'سور', 'Wall'], ['🚪', 'بوابة', 'Gate'], ['🏹', 'برج رماة', 'Archer tower'], ['👁️', 'برج مراقبة', 'Watchtower']] },
   { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: ['hospital', 'barracks'], soon: [['🎯', 'ميدان رماية', 'Archery range']] },

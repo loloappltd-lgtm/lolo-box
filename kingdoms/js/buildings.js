@@ -18,7 +18,7 @@ export class BuildingManager {
       if (!w.inside(ii, jj)) return t('why_out'); if (w.occ[w.idx(ii, jj)]) return t('why_busy');
       const tt = w.terrain(ii, jj); if (d.ground && !d.ground.includes(tt)) return type === 'farm' ? t('why_farm') : tt === 'water' ? t('why_water') : t('why_ground');
     }
-    if (d.near && !w.near(i, j, d.size, d.near, d.nearR)) return t('why_tree');
+    if (d.near && !w.near(i, j, d.size, d.near, d.nearR)) return t(d.nearWhy || 'why_tree');
     if (d.max && this.s.buildings.filter((b) => b.type === type).length >= d.max) return t('why_max_count', { n: d.i });
     if (d.nearCastle) { const c = this.s.buildings.find((b) => b.type === 'castle'), cs = BUILDINGS.castle.size; if (c) { const gi = Math.max(c.i - (i + d.size), i - (c.i + cs), 0), gj = Math.max(c.j - (j + d.size), j - (c.j + cs), 0); if (Math.max(gi, gj) > d.nearCastle) return t('why_near_castle'); } }
     const c = this.s.buildings.find((b) => b.type === 'castle'); if (c && type !== 'castle') { const cs = BUILDINGS.castle.size, M = 2; if (i < c.i + cs + M && i + d.size > c.i - M && j < c.j + cs + M + 3 && j + d.size > c.j - M) return t('why_plaza');

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { TERRITORIES, CAMP, RAID } from './data/campaign.js';
 import { COMBAT } from './data/combat.js';
+import { XP } from './progress.js';
 import { tileToWorld, worldToTile } from './world.js';
 import { findPath, nearestFree } from './path.js';
 import { putModel } from './models.js';
@@ -100,7 +101,7 @@ export class EnemyDirector {
     const s = this.st; if (s.captured.length < RAID.afterCaptured || this.g.practice) return;
     if (!this.raid) { s.raidIn -= dt; if (s.raidIn <= RAID.warn && !this.warned) { this.warned = this.edge(); if (this.warned) { sfx('horn'); this.g.ui.toast(t('raidWarn', { s: Math.ceil(Math.max(0, s.raidIn)) })); } } if (s.raidIn <= 0) this.startRaid(); return; }
     const r = this.raid, live = r.units.filter(alive), [gx, gz] = this.g.gate(), T = this.combat.t;
-    if (!live.length) { this.raid = null; if (!r.left) { for (const k in RAID.reward) this.g.eco.add(k, RAID.reward[k]); this.g.victory(); sfx('level'); this.g.ui.toast(t('raidWon')); this.g.save(); } return; }
+    if (!live.length) { this.raid = null; if (!r.left) { for (const k in RAID.reward) this.g.eco.add(k, RAID.reward[k]); this.st.raidsWon = (this.st.raidsWon || 0) + 1; this.g.progress.add(XP.raid, 'raid'); sfx('coin'); /* a raid gives less XP than freeing land, and isn't a land victory */ this.g.ui.toast(t('raidWon')); this.g.save(); } return; }
     if (r.leaving) { for (const u of live) if (dist(u, r.from[0], r.from[1]) < 3 || !u.order) { this.army.root.remove(u.g); const k = this.army.foes.indexOf(u); if (k >= 0) this.army.foes.splice(k, 1); u.hp = 0; u.state = 'dead'; } if (!this.army.foes.some((u) => u.group === 'raid')) { this.raid = null; } return; }
     let waiting = 0;
     for (const u of live) {

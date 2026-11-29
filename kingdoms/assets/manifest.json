@@ -146,6 +146,11 @@
       "use": "Barracks (trains soldiers). 3×3 tiles = 6×6 m",
       "file": "",
       "status": "placeholder (KayKit barracks + weapon rack + target)"
+    },
+    "building.iron_mine": {
+      "use": "Iron mine (2×2 tiles = 4×4 m), next to the rocky mountains",
+      "file": "",
+      "status": "placeholder (KayKit mine + stones)"
     }
   }
 }

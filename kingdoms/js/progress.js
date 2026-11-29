@@ -4,7 +4,7 @@
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { BUILDINGS } from './data/buildings.js';
 
-export const XP = { build: 10, perSize: 5, upgrade: 25, produce5: 1, mission: 30, victory: 100 };
+export const XP = { build: 10, perSize: 5, upgrade: 25, produce5: 1, mission: 30, victory: 100, raid: 20 };
 export const xpForLevel = (l) => Math.round(60 * Math.pow(l, 1.45)); // XP needed to go from level l to l+1
 export const levelReward = (l) => ({ gold: 10 + l * 10, wood: 20 + l * 10 });
 export const unlocksAt = (l) => Object.values(BUILDINGS).filter((d) => d.lvl === l);
