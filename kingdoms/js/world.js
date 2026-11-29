@@ -2,11 +2,12 @@
 // Terrain: sand, grass (oasis fields), water (oasis lake + river), rock (mountains), tree (forest).
 import * as THREE from 'three';
 import { loadModel, instanceModel } from './models.js';
+import { mergeGeometries as mergeGeo } from './lib/utils/BufferGeometryUtils.js';
 
 export const N = 56, T = 2; // tiles per side, tile size in world units
 export const tileToWorld = (i, j) => [(i - N / 2) * T + T / 2, (j - N / 2) * T + T / 2];
 export const worldToTile = (x, z) => [Math.floor(x / T + N / 2), Math.floor(z / T + N / 2)];
-const COL = { sand: ['#f0d49a', '#eed195', '#f1d59d'], grass: ['#8fcf5a', '#8bcb57', '#92d15d'], water: ['#3fb6e8'], rock: ['#b59a7a', '#a98f70'], tree: ['#7fbf4e', '#76b648'] };
+const COL = { gravel: ['#cdb796', '#c7b08f', '#d2bc9b'], sand: ['#f0d49a', '#eed195', '#f1d59d'], grass: ['#8fcf5a', '#8bcb57', '#92d15d'], water: ['#3fb6e8'], rock: ['#b59a7a', '#a98f70'], tree: ['#7fbf4e', '#76b648'] };
 
 export class WorldManager {
   constructor(scene) {
@@ -30,19 +31,27 @@ export class WorldManager {
     // forest north-east, mountains south-east
     blob(42, 13, 8, 'tree', 0.35); for (let k = 0; k < 40; k++) { const i = 32 + (r() * 22 | 0), j = 4 + (r() * 18 | 0); if (this.terrain(i, j) === 'sand' && r() < 0.35) set(i, j, 'tree'); }
     blob(45, 44, 7, 'rock', 0.35); blob(51, 36, 4, 'rock', 0.3);
+    // stony ground around the mountains and a rocky patch in the north-west
+    for (const [ci, cj, rad] of [[44, 43, 10], [50, 35, 6.5], [14, 12, 5]]) blob(ci, cj, rad, 'gravel', 0.4);
+    blob(45, 44, 7, 'rock', 0.35); blob(51, 36, 4, 'rock', 0.3);
+    // a second, smaller oasis in the south with its own pond
+    blob(33, 47, 5.5, 'grass', 0.3); blob(33, 47, 2.2, 'water', 0.2);
     // keep the castle area and its surroundings clear
     for (let j = 22; j < 34; j++) for (let i = 22; i < 34; i++) if (this.terrain(i, j) !== 'grass') set(i, j, 'sand');
-    this.CASTLE = [26, 26];
+    this.CASTLE = [25, 25];
     this.render(r);
   }
   render(r) {
     // ground: one mesh of flat tiles with per-tile colours
-    const pos = [], col = [], c = new THREE.Color();
+    const pos = [], col = [], c = new THREE.Color(), TC = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = this.ter[this.idx(i, j)], pal = COL[t]; const cc = new THREE.Color(pal[(i * 7 + j * 13) % pal.length]); if (t === 'sand' || t === 'gravel') cc.offsetHSL(0, 0, (r() - 0.5) * 0.025); TC.push(cc); }
+    // corner colours average the land tiles around them, so terrain types blend softly instead of hard squares
+    const corner = (ci, cj, self) => { const a = new THREE.Color(0, 0, 0); let n = 0; for (const [i, j] of [[ci - 1, cj - 1], [ci, cj - 1], [ci - 1, cj], [ci, cj]]) { if (!this.inside(i, j) || this.ter[this.idx(i, j)] === 'water') continue; a.add(TC[this.idx(i, j)]); n++; } return n ? a.multiplyScalar(1 / n) : self; };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const t = this.ter[this.idx(i, j)], [x, z] = tileToWorld(i, j), y = t === 'water' ? -0.35 : 0, h = T / 2;
-      const pal = COL[t]; c.set(pal[(i * 7 + j * 13) % pal.length]); if (t === 'sand') c.offsetHSL(0, 0, (r() - 0.5) * 0.02);
+      const t = this.ter[this.idx(i, j)], [x, z] = tileToWorld(i, j), y = t === 'water' ? -0.35 : 0, h = T / 2, own = TC[this.idx(i, j)];
+      const c00 = t === 'water' ? own : corner(i, j, own), c01 = t === 'water' ? own : corner(i, j + 1, own), c11 = t === 'water' ? own : corner(i + 1, j + 1, own), c10 = t === 'water' ? own : corner(i + 1, j, own);
       pos.push(x - h, y, z - h, x - h, y, z + h, x + h, y, z + h, x - h, y, z - h, x + h, y, z + h, x + h, y, z - h);
-      for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
+      for (const q of [c00, c01, c11, c00, c11, c10]) col.push(q.r, q.g, q.b);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
     const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; this.root.add(ground); this.ground = ground;
@@ -66,7 +75,25 @@ export class WorldManager {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = this.ter[this.idx(i, j)], [x, z] = tileToWorld(i, j); if (t === 'tree') TR.push([x + (r() - 0.5), 0, z + (r() - 0.5), r() * 6, 0.8 + r() * 0.5]); else if (t === 'grass' && r() < 0.05 && Math.hypot(i - 11, j - 36) < 7) PALM.push([x, z]); }
     const half = Math.ceil(TR.length / 2);
     Promise.all([loadModel('assets/hex/trees_A_medium.gltf'), loadModel('assets/hex/trees_B_medium.gltf')]).then(([a, b]) => { instanceModel(this.root, a, TR.slice(0, half), { w: T * 1.25 }); instanceModel(this.root, b, TR.slice(half), { w: T * 1.25 }); }).catch(() => Promise.all([loadModel('assets/nature/CommonTree_1.gltf'), loadModel('assets/nature/Pine_2.gltf')]).then(([a, b]) => { instanceModel(this.root, a, TR.slice(0, half), { h: 4.2 }); instanceModel(this.root, b, TR.slice(half), { h: 4.6 }); }));
+    this.decor(r);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (this.ter[this.idx(i, j)] !== 'grass') continue; let wet = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]]) if (this.terrain(i + a, j + b) === 'water') wet = true; if (wet && r() < 0.32) { const [x, z] = tileToWorld(i, j); PALM.push([x + (r() - 0.5) * 0.6, z + (r() - 0.5) * 0.6]); } }
     this.palms(PALM.concat([[-36, 20], [-40, 30], [-24, 30], [-30, 44]]).filter(([x, z]) => { const [i, j] = worldToTile(x, z); return this.terrain(i, j) === 'grass'; }));
+  }
+  // small details that make the land feel alive: grass tufts, flowers, desert shrubs, pebbles, water lilies (all instanced)
+  decor(r) {
+    const tuft = [], flower = [], shrub = [], peb = [], lily = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = this.ter[this.idx(i, j)], [x, z] = tileToWorld(i, j), jx = () => x + (r() - 0.5) * 1.7, jz = () => z + (r() - 0.5) * 1.7;
+      if (t === 'grass') { if (r() < 0.55) tuft.push([jx(), jz()]); if (r() < 0.12) flower.push([jx(), jz()]); }
+      else if (t === 'sand') { if (r() < 0.05) shrub.push([jx(), jz()]); if (r() < 0.04) peb.push([jx(), jz()]); }
+      else if (t === 'gravel') { if (r() < 0.5) peb.push([jx(), jz()]); if (r() < 0.05) shrub.push([jx(), jz()]); }
+      else if (t === 'water' && r() < 0.18) lily.push([jx(), jz()]); }
+    const inst = (geo, color, list, sy = 1, y = 0, rot = true) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(); list.forEach(([x, z], n) => { const k = 0.7 + r() * 0.6; M.compose(p.set(x, y, z), q.setFromEuler(e.set(0, rot ? r() * 6.28 : 0, 0)), sc.set(k, k * sy, k)); m.setMatrixAt(n, M); }); m.receiveShadow = true; this.root.add(m); return m; };
+    const tg = new THREE.ConeGeometry(0.14, 0.5, 4); tg.translate(0, 0.25, 0); const tg3 = (() => { const a = tg.clone(), b = tg.clone(), c = tg.clone(); b.translate(0.14, -0.06, 0.05); c.translate(-0.1, -0.08, -0.1); return mergeGeo([a, b, c]); })();
+    inst(tg3, '#6fb546', tuft);
+    const fl = new THREE.SphereGeometry(0.12, 6, 4); fl.translate(0, 0.32, 0); inst(fl, '#ffffff', flower.filter((_, k) => k % 3 === 0)); inst(fl, '#ff7ab8', flower.filter((_, k) => k % 3 === 1)); inst(fl, '#ffd23f', flower.filter((_, k) => k % 3 === 2));
+    const sh = new THREE.DodecahedronGeometry(0.42, 0); sh.translate(0, 0.25, 0); inst(sh, '#a3a25a', shrub, 0.7);
+    const pb = new THREE.DodecahedronGeometry(0.18, 0); pb.translate(0, 0.06, 0); inst(pb, '#a59a88', peb, 0.6);
+    const lg = new THREE.CylinderGeometry(0.32, 0.32, 0.04, 8); lg.translate(0, -0.1, 0); inst(lg, '#4fae4a', lily, 1, 0, false);
   }
   palms(list) { // simple low-poly date palms (original), merged per material
     const trunk = new THREE.MeshLambertMaterial({ color: '#8a5a2b' }), leaf = new THREE.MeshLambertMaterial({ color: '#3fa34d' });

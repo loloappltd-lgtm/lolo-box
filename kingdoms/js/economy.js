@@ -14,7 +14,7 @@ export class EconomyManager {
   // one simulation step of dt seconds
   tick(dt) {
     const rate = { food: 0, wood: 0, stone: 0, gold: 0, iron: 0 };
-    for (const b of this.s.buildings) { if (b.progress < 1) continue; const d = BUILDINGS[b.type]; if (!d.produces) continue; const staff = d.workers ? (b.workers || 0) / d.workers : 1; for (const k in d.produces) rate[k] += d.produces[k] * levelMul(b.level) * staff; }
+    for (const b of this.s.buildings) { if (b.progress < 1) continue; const d = BUILDINGS[b.type]; if (!d.produces) continue; const staff = d.workers ? (b.workers || 0) / d.workers : 1; for (const k in d.produces) { const v = d.produces[k] * levelMul(b.level) * staff; rate[k] += v; if (v > 0 && this.onProduce && (this.s.res[k] || 0) < this.capacity()) this.onProduce(b, k, v * dt); } }
     const eat = this.s.pop * FOOD_PER_PERSON; rate.food -= eat;
     for (const k in rate) if (rate[k]) this.add(k, rate[k] * dt);
     this.hungry = this.s.res.food <= 0.01 && eat > 0; this.rate = rate;

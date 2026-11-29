@@ -31,7 +31,9 @@ export class BuildingManager {
     const sc = b.up ? scaffold(d.size * T * 0.9) : null; if (sc) g.add(sc);
     const bar = new THREE.Group(), bg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.3), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })), fg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.2), new THREE.MeshBasicMaterial({ color: '#36e07a', depthTest: false })); fg.position.z = 0.01; bar.add(bg, fg); bar.renderOrder = 10; bg.renderOrder = 10; fg.renderOrder = 11; bar.position.y = d.size * T * 0.75 + 1.2; bar.visible = !!sc || building; g.add(bar);
     const lv = new THREE.Group(); g.add(lv);
-    this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv }); this.decorLevel(b); this.apply(b);
+    // production bar (gold) for working buildings: fills up, then a "+5" pops out
+    let pbar = null, pfg = null; if (d.produces && !building) { pbar = new THREE.Group(); const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.26), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })); pfg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.16), new THREE.MeshBasicMaterial({ color: '#ffc21a', depthTest: false })); pfg.position.z = 0.01; pb.renderOrder = 10; pfg.renderOrder = 11; pbar.add(pb, pfg); pbar.position.y = d.size * T * 0.75 + 0.7; g.add(pbar); }
+    this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg }); this.decorLevel(b); this.apply(b);
   }
   decorLevel(b) { const v = this.view.get(b.uid); v.lv.clear(); for (let k = 1; k < b.level; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#ffb800', emissiveIntensity: 0.5 })); s.position.set(-0.5 + (k - 1) * 1, BUILDINGS[b.type].size * T * 0.7 + 0.4, 0); s.scale.z = 0.4; v.lv.add(s); } }
   apply(b) { const v = this.view.get(b.uid); if (!v) return; const p = b.up ? b.up : b.progress; const st = v.g.userData.stages; if (st) { const k = Math.min(2, Math.floor(b.progress * 3)); st.forEach((s, n) => (s.visible = n === k)); } v.fg.scale.x = Math.max(0.01, p); v.fg.position.x = -1.15 * (1 - p); }
@@ -44,19 +46,27 @@ export class BuildingManager {
       if (b.progress < 1) { b.progress = Math.min(1, b.progress + dt / d.time); this.apply(b); if (b.progress >= 1) { this.mesh(b); done.push(b); } }
       else if (b.up) { b.up = Math.min(1, b.up + dt / (d.time ? d.time * 0.8 : 10)); this.apply(b); if (b.up >= 1) { b.up = 0; b.level++; this.mesh(b); done.push(Object.assign({ upgraded: true }, b)); } }
       if (v && v.bar.visible) v.bar.quaternion.copy(cam.quaternion);
+      if (v && v.pbar) { const k = (b.acc || 0) / 5; v.pfg.scale.x = Math.max(0.01, k); v.pfg.position.x = -1.15 * (1 - k); v.pbar.quaternion.copy(cam.quaternion); v.pbar.visible = (b.workers || 0) > 0; }
+      if (v && v.g.userData.flags) v.g.userData.flags.forEach((f, n) => { f.rotation.y = f.userData.ry + Math.sin(t * 2.6 + n * 1.3) * 0.28; f.rotation.z = Math.sin(t * 3.1 + n) * 0.04; });
       if (v && b.type === 'farm' && b.progress >= 1) { const rows = v.g.userData.inner.userData.crops; if (rows) { const grow = 0.3 + ((t * 0.08 * (b.workers || 0) / 2 + b.uid * 0.37) % 1) * 0.9; rows.forEach((r) => (r.scale.y = grow)); } }
     }
+    this.pops = (this.pops || []).filter((p) => { p.t += dt; p.s.position.y = p.y + p.t * 1.6; p.s.material.opacity = Math.min(1, 2.2 - p.t * 1.4); if (p.t > 1.5) { this.root.remove(p.s); p.s.material.map.dispose(); p.s.material.dispose(); return false; } return true; });
     return done;
   }
+  // called by the economy for every unit produced by a building; every 5 units a floating "+5" appears
+  produced(b, k, amount) { b.acc = (b.acc || 0) + amount; if (b.acc < 5) return; b.acc -= 5; const [x, z] = this.center(b), icon = { food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' }[k]; this.pop(`+5 ${icon}`, x, BUILDINGS[b.type].size * T * 0.75 + 1.2, z); }
+  pop(text, x, y, z) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 54px Baloo, Cairo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#2a1f5c'; g.strokeText(text, 128, 50); g.fillStyle = '#ffd23f'; g.fillText(text, 128, 50); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); sp.scale.set(2.6, 1, 1); sp.position.set(x, y, z); sp.renderOrder = 20; this.root.add(sp); this.pops = (this.pops || []).concat({ s: sp, t: 0, y }); }
   at(x, z) { const [i, j] = worldToTile(x, z); const w = this.world; if (!w.inside(i, j)) return null; const uid = w.occ[w.idx(i, j)]; return uid ? this.s.buildings.find((b) => b.uid === uid) : null; }
   // placement ghost
   showGhost(type, i, j) {
     const d = BUILDINGS[type];
-    if (!this.ghost || this.ghost.type !== type) { this.hideGhost(); const ghostify = (o) => o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.65; m.castShadow = false; } }); const g = buildingMesh(type, { onPart: ghostify }); ghostify(g);
+    if (!this.ghost || this.ghost.type !== type) { this.hideGhost(); const ghostify = (o) => o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.6; m.castShadow = false; if (m.material.emissive && this.ghost && this.ghost.col) { m.material.emissive.set(this.ghost.col); m.material.emissiveIntensity = 0.45; } } }); const g = buildingMesh(type, { onPart: ghostify }); ghostify(g);
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(d.size * T, d.size * T), new THREE.MeshBasicMaterial({ color: '#36e07a', transparent: true, opacity: 0.45, depthWrite: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.06; g.add(pad); g.userData.pad = pad; this.root.add(g); this.ghost = { type, g }; }
     i = Math.max(0, Math.min(N - d.size, i)); j = Math.max(0, Math.min(N - d.size, j));
     const [x, z] = tileToWorld(i, j); this.ghost.g.position.set(x - T / 2 + d.size * T / 2, 0, z - T / 2 + d.size * T / 2); this.ghost.i = i; this.ghost.j = j;
-    const why = this.check(type, i, j) || (this.eco.can(d.cost) ? '' : 'محتاج: ' + this.eco.missing(d.cost)); this.ghost.why = why; this.ghost.g.userData.pad.material.color.set(why ? '#ff4b4b' : '#36e07a'); return why;
+    const why = this.check(type, i, j) || (this.eco.can(d.cost) ? '' : 'محتاج: ' + this.eco.missing(d.cost)); this.ghost.why = why; this.ghost.g.userData.pad.material.color.set(why ? '#ff4b4b' : '#36e07a'); this.tintGhost(why ? '#ff2a2a' : '#22d65a'); return why;
+  }
+  tintGhost(col) { if (!this.ghost) return; this.ghost.col = col; this.ghost.g.traverse((m) => { if (m.isMesh && m !== this.ghost.g.userData.pad && m.material.emissive) { m.material.emissive.set(col); m.material.emissiveIntensity = 0.45; } });
   }
   hideGhost() { if (this.ghost) this.root.remove(this.ghost.g); this.ghost = null; }
 }

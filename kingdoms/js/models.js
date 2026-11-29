@@ -54,23 +54,31 @@ const BUILD = {
 // ---------------- real models (KayKit Medieval Hexagon, CC0) — each building is a small composition ----------------
 // [model, x, z, rotY, fit] ; fit: {w: longest ground side} or {h: height}; positions are relative to the footprint centre
 const H = 'assets/hex/';
+const url = (n) => (n.startsWith('k:') ? 'assets/castle/' + n.slice(2) + '.glb' : H + n + '.gltf');
 const COMPOSE = {
-  castle: (c) => [['building_dirt', 0, 0, 0, { w: 8.4 }], [`building_castle_${c}`, 0, 0, Math.PI / 6, { w: 6.6 }], [`flag_${c}`, -3.2, 3.2, 0, { h: 2.6 }], [`flag_${c}`, 3.2, 3.2, 0, { h: 2.6 }]],
+  castle: (c) => { // KayKit keep inside Kenney sandstone walls: 4 corner towers, a gatehouse with a door, waving flags
+    const L = [['building_dirt', 0, 0, 0, { w: 11.4 }], [`building_castle_${c}`, 0, -0.6, Math.PI / 6, { w: 7.2 }]], S = 1.7, E = 5.3;
+    for (const o of [-3.4, -1.7, 0, 1.7, 3.4]) { L.push(['k:wall', o, -E, 0, { s: S }], ['k:wall', -E, o, 0, { s: S }], ['k:wall', E, o, 0, { s: S }]); if (Math.abs(o) > 2) L.push(['k:wall', o, E, 0, { s: S }]); }
+    for (const [x, z] of [[-E, -E], [E, -E], [-E, E], [E, E]]) L.push(['k:tower-square-base', x, z, 0, { s: 2.1 }], ['k:tower-square-mid-windows', x, z, 0, { s: 2.1 }, 2.12], ['k:tower-square-top-roof-high', x, z, 0, { s: 2.1 }, 4.24], ['k:flag-pennant', x, z, Math.PI / 2, { s: 2.2 }, 6.9, 'flag']);
+    for (const x of [-1.9, 1.9]) L.push(['k:tower-square-base', x, E, 0, { s: 1.9 }], ['k:tower-square-top-roof', x, E, 0, { s: 1.9 }, 1.92], ['k:flag-banner-long', x, E + 0.98, Math.PI / 2, { s: 1.3 }, 0.6]);
+    L.push(['k:gate', 0, E, Math.PI / 2, { s: 2.6 }], ['k:wall-half', 0, E - 0.35, 0, { s: 1.7 }, 2.35], [`flag_${c}`, -1.1, 3.3, 0, { h: 2.4 }, 0, 'flag'], [`flag_${c}`, 1.1, 3.3, 0, { h: 2.4 }, 0, 'flag']);
+    return L; },
   house: (c, v) => [[v % 2 ? `building_home_B_${c}` : `building_home_A_${c}`, 0, 0, Math.PI / 6, { w: 3.7 }]],
   farm: () => [['building_grain', 0, 0, 0, { w: 6.2 }], ['sack', -2.2, 2.3, 0.4, { w: 0.9 }], ['wheelbarrow', 2.3, -2.2, 0.8, { w: 1.1 }]],
   warehouse: () => [['building_dirt', 0, 0, 0, { w: 6.2 }], ['tent', 0, -0.6, 0, { w: 3.2 }], ['crate_A_big', -0.6, -0.8, 0.3, { w: 1 }], ['barrel', 0.7, -0.3, 0, { h: 0.9 }], ['resource_lumber', -2, 1.9, 0.2, { w: 1.9 }], ['resource_stone', 1.9, 1.8, -0.3, { w: 1.8 }], ['crate_long_A', 2.1, -1.9, 1.2, { w: 1.6 }], ['sack', -2.2, -1.9, 0.5, { w: 0.9 }], ['crate_B_small', 0.4, 2.1, 0.7, { w: 0.7 }]],
   woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
 };
 export const STAGES = ['building_stage_A', 'building_stage_B', 'building_stage_C'];
-function fitModel(src, fit) { const o = src.clone(true); const b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), k = fit.h ? fit.h / (sz.y || 1) : fit.w / (Math.max(sz.x, sz.z) || 1), c = b.getCenter(new THREE.Vector3()); o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); const w = new THREE.Group(); w.add(o); return w; }
-export function putModel(parent, name, x, z, ry, fit, done) { loadModel(H + name + '.gltf').then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, 0, z); w.rotation.y = ry || 0; parent.add(w); if (done) done(w); }).catch(() => {}); }
+function fitModel(src, fit) { const o = src.clone(true); const b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), k = fit.s ? fit.s : fit.h ? fit.h / (sz.y || 1) : fit.w / (Math.max(sz.x, sz.z) || 1), c = fit.s ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3()); if (fit.s) b.min.y = 0; o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); const w = new THREE.Group(); w.add(o); return w; }
+export function putModel(parent, name, x, z, ry, fit, done) { loadModel(url(name)).then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, 0, z); w.rotation.y = ry || 0; parent.add(w); if (done) done(w); }).catch(() => {}); }
 // colour: 'blue' = the player, 'red' = rival kingdoms (next phase)
 export function buildingMesh(type, o = {}) {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); g.userData.inner = inner;
   const list = COMPOSE[type] ? COMPOSE[type](o.color || 'blue', o.variant || 0) : null;
   if (!list) { (BUILD[type] || BUILD.house)(inner); return g; }
   let left = list.length; const fail = () => { if (inner.children.length === 0) (BUILD[type] || BUILD.house)(inner); };
-  for (const [n, x, z, ry, fit] of list) loadModel(H + n + '.gltf').then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, 0, z); w.rotation.y = ry; inner.add(w); if (o.onPart) o.onPart(w); }).catch(() => {}).finally(() => { if (--left === 0) fail(); });
+  g.userData.flags = [];
+  for (const [n, x, z, ry, fit, y, tag] of list) loadModel(url(n)).then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, y || 0, z); w.rotation.y = ry; w.userData.ry = ry; if (tag === 'flag') g.userData.flags.push(w); inner.add(w); if (o.onPart) o.onPart(w); }).catch(() => {}).finally(() => { if (--left === 0) fail(); });
   return g;
 }
 // wooden scaffold shown around a building under construction

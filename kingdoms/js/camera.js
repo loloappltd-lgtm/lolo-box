@@ -18,14 +18,16 @@ export class CameraController {
   clampWant() { const b = this.bounds; this.want.x = Math.max(-b, Math.min(b, this.want.x)); this.want.z = Math.max(-b, Math.min(b, this.want.z)); this.wantZoom = Math.max(0.55, Math.min(2.4, this.wantZoom)); }
   bind() {
     const el = this.el; el.style.touchAction = 'none';
-    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
-      if (this.ptrs.size === 1) { this.moved = false; this.boxing = this.boxMode(); this.anchor = this.ground(e.clientX, e.clientY); } else { this.boxing = false; this.hideBox(); this.pinch0 = this.pinchDist(); this.zoom0 = this.wantZoom; } });
+    el.addEventListener("pointerdown", (e) => { try { el.setPointerCapture(e.pointerId); } catch (er) {} this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
+      if (this.ptrs.size === 1) { this.moved = false; this.boxing = this.boxMode(); this.anchor = this.ground(e.clientX, e.clientY); this.dragging = !!(this.dragStart && this.dragStart(e.clientX, e.clientY)); } else { this.boxing = false; this.hideBox(); this.pinch0 = this.pinchDist(); this.zoom0 = this.wantZoom; } });
     el.addEventListener('pointermove', (e) => { const p = this.ptrs.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
       if (Math.hypot(p.x - p.x0, p.y - p.y0) > 8) this.moved = true;
       if (this.ptrs.size >= 2) { const d = this.pinchDist(); if (this.pinch0 > 0) { this.wantZoom = this.zoom0 * d / this.pinch0; this.clampWant(); } return; }
+      if (this.dragging) { this.onDrag && this.onDrag(p.x, p.y); return; }
       if (this.boxing) { if (this.moved) this.drawBox(p.x0, p.y0, p.x, p.y); return; }
       if (this.moved && this.anchor) { this.target.copy(this.want); this.updateCam(); const g = this.ground(p.x, p.y); if (g) { this.want.x += this.anchor.x - g.x; this.want.z += this.anchor.z - g.z; this.clampWant(); this.target.copy(this.want); this.updateCam(); } } });
     const up = (e) => { const p = this.ptrs.get(e.pointerId); if (!p) return; this.ptrs.delete(e.pointerId);
+      if (this.ptrs.size === 0 && this.dragging) { this.dragging = false; if (!this.moved) this.onTap && this.onTap(p.x, p.y); return; }
       if (this.ptrs.size === 0) { if (this.boxing && this.moved) { this.hideBox(); this.onBox && this.onBox(p.x0, p.y0, p.x, p.y); } else if (!this.moved && performance.now() - p.t0 < 450 && !this.wasPinch) { this.onTap && this.onTap(p.x, p.y); } this.wasPinch = false; this.boxing = false; }
       else this.wasPinch = true; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', (e) => { this.ptrs.delete(e.pointerId); this.hideBox(); this.boxing = false; });

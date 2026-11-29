@@ -3,13 +3,13 @@
 // ground: which terrain the whole footprint must be on. near: a terrain that must be within `nearR` tiles.
 export const BUILDINGS = {
   castle: {
-    id: 'castle', n: 'القلعة الرئيسية', en: 'Main Castle', i: '🏰', size: 4, hp: 2000, buildable: false,
+    id: 'castle', n: 'القلعة الرئيسية', en: 'Main Castle', i: '🏰', size: 6, hp: 2000, buildable: false,
     housing: 8, storage: 300, maxLevel: 3,
     desc: 'قلب المملكة: فيها مخزن صغير وبيوت لأول 8 سكان.',
   },
   house: {
     id: 'house', n: 'بيت', en: 'House', i: '🏠', size: 2, hp: 300, cost: { wood: 20 }, time: 8,
-    housing: 6, maxLevel: 3, ground: ['sand', 'grass'],
+    housing: 6, maxLevel: 3, ground: ['sand', 'grass', 'gravel'],
     desc: 'كل بيت بيسكّن 6 أفراد زيادة. السكان بيشتغلوا في المزارع والحطابين.',
   },
   farm: {
@@ -19,12 +19,12 @@ export const BUILDINGS = {
   },
   warehouse: {
     id: 'warehouse', n: 'مخزن', en: 'Warehouse', i: '📦', size: 3, hp: 500, cost: { wood: 30, stone: 10 }, time: 12,
-    storage: 200, maxLevel: 3, ground: ['sand', 'grass'],
+    storage: 200, maxLevel: 3, ground: ['sand', 'grass', 'gravel'],
     desc: 'بيكبّر سعة التخزين لكل الموارد بـ 200.',
   },
   woodcutter: {
     id: 'woodcutter', n: 'كوخ الحطاب', en: 'Woodcutter', i: '🪓', size: 2, hp: 200, cost: { wood: 15, gold: 5 }, time: 8,
-    workers: 2, produces: { wood: 0.4 }, maxLevel: 3, ground: ['sand', 'grass'], near: 'tree', nearR: 6,
+    workers: 2, produces: { wood: 0.4 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], near: 'tree', nearR: 6,
     desc: 'بيقطع خشب من الغابة. لازم يتبني قريب من الشجر.',
   },
 };
