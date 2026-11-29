@@ -13,6 +13,7 @@ import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { buildCoast, COAST_REG, COAST_SITES } from './egyptcoast.js?v=3';
 import { voLoad, voPlay, voStop, voPlaying, voReady, voHas, voClean } from './vo.js?v=2';
 import { scatter } from './decor.js?v=1';
+import { kInst } from './kay.js?v=1';
 
 export const EGY_OFF = 9000;
 
@@ -409,11 +410,13 @@ export function buildEgypt(C) {
   for (const z of [WALK.z1 - 1, WALK.z0 + 1]) { vox([[205.5, 4, z, 1.4, 8, 1.4, '#e8dcc0'], [228.5, 4, z, 1.4, 8, 1.4, '#e8dcc0'], [217, 8.4, z, 24.4, 1.2, 1.6, '#1f6fb8']], root, { shadow: true }); solid(204.8, 206.2, z - 0.7, z + 0.7); solid(227.8, 229.2, z - 0.7, z + 0.7); sign(walkTx, 11, 3, 217, 10.6, z + 0.9); sign(walkTx, 11, 3, 217, 10.6, z - 0.9, Math.PI); }
   // cafés
   const CAFES = [{ z: -110, n: '☕ قهوة النيل', c: '#c8203c' }, { z: -20, n: '🥤 عصير قصب', c: '#2fa64a' }, { z: 70, n: '🍦 جيلاتي لولو', c: '#e33d8c' }];
+  const CHAIRS = [], LANT = [];
   for (const cf of CAFES) { const z = cf.z, L = [];
     L.push([207.6, 1.5, z, 5, 3, 6, '#f3ead6'], [207.6, 3.2, z, 5.4, 0.4, 6.4, '#ffffff'], [210.3, 1, z, 0.4, 1.9, 5, '#8a5a2b']);
     for (let i = 0; i < 6; i++) L.push([210.7, 3.4, z - 2.75 + i * 1.1, 1.4, 0.25, 1.1, i % 2 ? '#ffffff' : cf.c]);
-    for (const [dx, dz] of [[6, -5], [10, -1], [6, 3], [10, 6]]) { const x = 208 + dx, zz = z + dz; L.push([x, 0.75, zz, 1.4, 0.12, 1.4, '#ffffff'], [x, 0.38, zz, 0.15, 0.75, 0.15, '#2b2f48'], [x, 2, zz, 0.1, 2.6, 0.1, '#2b2f48'], [x, 3.25, zz, 3, 0.2, 3, cf.c], [x, 3.4, zz, 1.6, 0.2, 1.6, '#ffffff']); for (const s of [-1, 1]) L.push([x + s * 1.1, 0.4, zz, 0.6, 0.8, 0.6, '#c8925a']); circ(x, zz, 1); }
+    for (const [dx, dz] of [[6, -5], [10, -1], [6, 3], [10, 6]]) { const x = 208 + dx, zz = z + dz; L.push([x, 0.75, zz, 1.4, 0.12, 1.4, '#ffffff'], [x, 0.38, zz, 0.15, 0.75, 0.15, '#2b2f48'], [x, 2, zz, 0.1, 2.6, 0.1, '#2b2f48'], [x, 3.25, zz, 3, 0.2, 3, cf.c], [x, 3.4, zz, 1.6, 0.2, 1.6, '#ffffff']); for (const s of [-1, 1]) CHAIRS.push([x + s * 1.15, 0.07, zz, s > 0 ? -Math.PI / 2 : Math.PI / 2]); circ(x, zz, 1); } LANT.push([210.9, 0.07, z - 3.6, 0], [210.9, 0.07, z + 3.6, 0]);
     vox(L, root, { shadow: true }); solid(205, 210.2, z - 3, z + 3); label(cf.n, 210.6, 4.6, z, Math.PI / 2, 4.4); }
+  kInst(root, 'rest/chair_A', CHAIRS, { h: 1.35 }); kInst(root, 'hal/lantern_standing', LANT, { h: 1.5 });
   // piers + the boats waiting there
   const mkFel = () => { const g = new THREE.Group(); vox([[0, 0.45, 0, 2.2, 0.6, 6, '#8a5a2b'], [0, 0.8, 0, 1.8, 0.2, 5.4, '#c8925a'], [0, 4, 0.4, 0.18, 7, 0.18, '#6b3a07'], [0, 0.95, -1.2, 1.6, 0.3, 0.8, '#1f6fb8'], [0, 0.95, 1.4, 1.6, 0.3, 0.8, '#1f6fb8']], g, { shadow: true }); const sail = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1.2, 2.6), new THREE.Vector3(0, 8, -0.2), new THREE.Vector3(0, 1.2, -2.2)]), new THREE.MeshToonMaterial({ color: '#ffffff', side: THREE.DoubleSide })); sail.geometry.computeVertexNormals(); g.add(sail); return g; };
   const mkTaxi = () => { const g = new THREE.Group(); const L = [[0, 0.5, 0, 2.6, 0.8, 7, '#ffffff'], [0, 0.25, 0, 2.7, 0.3, 7.1, '#e33d8c'], [0, 0.5, 3.8, 1.6, 0.8, 1, '#ffffff'], [0, 2.6, -0.4, 2.8, 0.2, 4.6, '#ffd23f']]; for (const [sx, sz] of [[-1, -2.4], [1, -2.4], [-1, 1.6], [1, 1.6]]) L.push([sx * 1.2, 1.7, sz, 0.15, 1.8, 0.15, '#2b2f48']); for (let i = 0; i < 3; i++) L.push([0, 1.05, -2 + i * 1.4, 2.2, 0.3, 0.6, ['#2fa6e8', '#ff7a3d', '#2fa64a'][i]]); for (let i = 0; i < 5; i++) L.push([0, 2.75, -2.4 + i, 2.9, 0.08, 0.5, i % 2 ? '#ffd23f' : '#e33d8c']); vox(L, g, { shadow: true }); return g; };

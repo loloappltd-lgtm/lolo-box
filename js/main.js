@@ -2,16 +2,18 @@
 // Three.js, no external models yet: every 3D object below is a temporary procedural stand-in
 import * as THREE from 'three';
 import { GLTFLoader } from './jsm/loaders/GLTFLoader.js';
+import { kInst, kPut, kay } from './kay.js?v=1';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { buildPark, PARK_OFF } from './park.js?v=9';
-import { buildHome, HOME_OFF } from './home.js?v=1';
+import { buildHome, HOME_OFF } from './home.js?v=2';
 import { initAvatar, WARD, PRESETS, SKIN, PAL, HAIRC, cloneLook, NEW_CHARS } from './avatar.js?v=4';
 import { initCharSel } from './charsel.js?v=2';
 import { makeLoloMascot } from './mascot.js?v=1';
 import { buildMall, MALL_OFF, BOT_NAMES } from './mall.js?v=10';
-import { buildEgypt, EGY_OFF } from './egypt.js?v=9';
+import { buildEgypt, EGY_OFF } from './egypt.js?v=10';
 import { buildSaudi, SA_OFF } from './saudi.js?v=5';
-import { buildArab, ARAB_OFF, COUNTRIES, CBY as ARAB_CBY } from './arab.js?v=6';
+import { buildSpace, SPACE_OFF } from './space.js?v=1';
+import { buildArab, ARAB_OFF, COUNTRIES, CBY as ARAB_CBY } from './arab.js?v=7';
 import { EffectComposer } from './jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from './jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './jsm/postprocessing/UnrealBloomPass.js';
@@ -321,7 +323,7 @@ for (const arr of [treeSpots, palmSpots, bushSpots]) for (let i = arr.length - 1
   simpleRoads.push(inst(new THREE.CylinderGeometry(0.1, 0.14, 5.5, 6), toon('#5a4cb8'), lampSpots.map(([x, z]) => [x, 2.9, z])));
   simpleRoads.push(inst(new THREE.SphereGeometry(0.55, 10, 8), toon('#fff3b0', { emissive: '#ffe680', emissiveIntensity: 0.4 }), lampSpots.map(([x, z]) => [x, 5.8, z]), false));
   lampSpots.forEach(([x, z]) => circles.push({ x, z, r: 0.25 }));
-  inst(new THREE.BoxGeometry(3, 0.25, 1), toon('#c9844c'), benchSpots.map(([x, z, r]) => [x, 0.75, z, 0, r, 0]));
+  const benchIM = inst(new THREE.BoxGeometry(3, 0.25, 1), toon('#c9844c'), benchSpots.map(([x, z, r]) => [x, 0.75, z, 0, r, 0])); window.__benchIM = benchIM;
   simpleTrees.push(inst(new THREE.IcosahedronGeometry(1.1, 1), toon('#4fc25a'), bushSpots.map(([x, z]) => [x, 0.9, z, 0, 0, 0, 1, 0.8, 1])));
   // traffic lights at the inner crossings
   const tlP = [], tlB = [], tlL = [];
@@ -362,6 +364,17 @@ function instTiles(src, list, sx, sy, y = 0.005, cast = false) { // list: [x,z,r
     list.forEach(([x, z, r], n) => { tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromEuler(tmpE.set(0, r, 0)), tmpS.set(sx, sy, sx)); im.setMatrixAt(n, tmpM.multiply(m.matrixWorld)); });
     im.receiveShadow = true; im.castShadow = cast; im.computeBoundingSphere(); scene.add(im);
   }
+}
+// KayKit street furniture on the sidewalks (LOLO_KAY_CITY_2026): benches, bins, hydrants, potted bushes
+function kayCity() {
+  const B2 = [], T = [], H = [], P = [], OK = ['tower', 'shops', 'police', 'hospital', 'mall', 'school', 'plaza'];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const cx = BC[i], cz = BC[j], t = blockType[i + ',' + j]; if (!OK.includes(t)) continue;
+    for (const s of [-1, 1]) { const z = cz + s * 22.4; B2.push([cx - 8, 0.12, z, 0]); if (s < 0) T.push([cx + 3, 0.12, z, 0]); P.push([cx - 15, 0.12, z, 0], [cx + 15, 0.12, z, 0]); if (s > 0) H.push([cx + 10, 0.12, z, 0]); }
+  }
+  for (const [x, , z] of T) solids.push({ x0: x - 1.4, x1: x + 1.4, z0: z - 0.9, z1: z + 0.9 }); for (const [x, , z] of H) circles.push({ x, z, r: 0.4 }); for (const [x, , z] of P) circles.push({ x, z, r: 0.6 });
+  kInst(scene, 'city/bench', benchSpots.map(([x, z, r]) => [x, 0.12, z, r]).concat(B2), { w: 3.2 }).then((r) => { if (r && window.__benchIM) window.__benchIM.visible = false; });
+  kInst(scene, 'city/dumpster', T, { w: 2.6 }); kInst(scene, 'city/firehydrant', H, { h: 0.95 }); kInst(scene, 'city/bush', P, { h: 1.9 });
 }
 async function loadCity() {
   const B = 'assets/city/bld/', RD = 'assets/city/roads/';
@@ -527,12 +540,31 @@ function makeCar(color, sport = true) {
   return g;
 }
 
+// ================= model cars (LOLO_CARS_2026): real low-poly vehicles for traffic, parking and the garage =================
+// ids sold in the garage -> model file; the procedural LOLO convertible stays for the colour cars (pink/yellow/blue/orange)
+const MODEL_CARS = { sport: 'SportsCar', sport2: 'SportsCar2', suv: 'SUV', taxi: 'Taxi', police: 'Cop', sedan: 'NormalCar1', sedan2: 'NormalCar2' };
+const CAR_LEN = { Bus: 7.6, SchoolBus: 7.6, Ambulance: 5.6, SUV: 4.9 };
+function modelCar(name, len) {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); g.inner = inner; g.wheels = []; g.bodyMat = new THREE.MeshBasicMaterial(); g.model = name;
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.5, (len || CAR_LEN[name] || 4.6) + 0.3), SH_M); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.05; inner.add(sh);
+  kay('cars/' + name).then((r) => {
+    if (!r.userData.wheelsFixed) { r.userData.wheelsFixed = 1; r.traverse((m) => { if (!m.isMesh || !/wheel/i.test(m.name)) return; m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()); m.geometry.translate(-c.x, -c.y, -c.z); m.position.add(c); m.userData.isWheel = 1; }); r.updateMatrixWorld(true); }
+    const k = (len || CAR_LEN[name] || 4.6) / (r.userData.size.z || 1), body = new THREE.Group(); body.scale.setScalar(k); body.position.set(-r.userData.ctr.x * k, -r.userData.min.y * k, -r.userData.ctr.z * k); inner.add(body);
+    const back = [], front = [];
+    r.children.forEach((src) => { const m = src.clone(); m.userData.kay = 1; if (!src.userData.isWheel) { body.add(m); return; }
+      const w = new THREE.Group(); w.position.copy(src.position); m.position.set(0, 0, 0); const spin = new THREE.Group(); spin.rotation.y = Math.PI / 2; m.rotation.y = -Math.PI / 2; spin.add(m); w.add(spin); body.add(w); (/back/i.test(src.name) ? back : front).push(w); });
+    g.wheels.push(...back, ...front);
+  }).catch(() => { const f = makeCar('#ffc21a', true); inner.add(f); g.wheels = f.wheels; });
+  return g;
+}
+const carFor = (id, fallbackColor) => (MODEL_CARS[id] ? modelCar(MODEL_CARS[id], 4.6) : makeCar(CAR_COLORS[id] || fallbackColor || CAR_COLORS.pink, 'conv'));
+
 // ================= player =================
 const PL = { x: -30, y: 0, z: -8, vy: 0, yaw: Math.PI, spd: 0, ground: true, run: false, mode: 'walk' };
 let kid = null;
 function buildPlayer() { if (kid) scene.remove(kid); kid = AV.makeAvatar(curLook()); scene.add(kid); setTimeout(applyEquip, 0); { const th = CS && CS.thumb(S.char); $('#ph').style.backgroundImage = th ? `url(${th})` : S.char < 10 ? `url(assets/ui/sel${S.char + 1}.webp?v=vx1)` : ''; } }
 const CAR = { x: 4, z: -22, yaw: Math.PI, v: 0, steer: 0, mesh: null };
-function buildCar() { if (CAR.mesh) scene.remove(CAR.mesh); CAR.mesh = makeCar(CAR_COLORS[S.car], 'conv'); scene.add(CAR.mesh); syncCar(0); }
+function buildCar() { if (CAR.mesh) scene.remove(CAR.mesh); CAR.mesh = carFor(S.car); scene.add(CAR.mesh); syncCar(0); }
 function syncCar(dt) { const m = CAR.mesh; m.position.set(CAR.x, 0, CAR.z); m.rotation.y = CAR.yaw; const spin = (CAR.v * dt) / 0.44; m.wheels.forEach((w, n) => { w.children.forEach((c) => (c.rotation.z -= spin)); if (n >= 2) w.rotation.y = CAR.steer * 0.5; }); m.inner.rotation.x = clamp(-CAR.steer * CAR.v * 0.004, -0.06, 0.06); }
 
 // ================= NPCs =================
@@ -555,7 +587,7 @@ const walkers = [];
 const traffic = [];
 { const loops = [[[-120, -120], [120, -120], [120, 120], [-120, 120]], [[-60, -60], [60, -60], [60, 60], [-60, 60]]];
   const cols = ['#ffc21a', '#2fc4ff', '#ff8a1f', '#34c759', '#ffffff', '#b45cff', '#ff4b4b'];
-  for (let n = 0; n < (MOBILE ? 6 : 9); n++) { const loop = loops[n % 2]; const m = makeCar(cols[n % cols.length], n % 3 !== 0); scene.add(m); traffic.push({ m, loop, seg: n % 4, t: (n * 0.37) % 1, sp: sr(8, 11), v: 0, x: 0, z: 0, yaw: 0 }); }
+  for (let n = 0; n < (MOBILE ? 7 : 10); n++) { const loop = loops[n % 2]; const TM = ['Taxi', 'NormalCar1', 'SUV', 'Bus', 'SportsCar', 'NormalCar2', 'Cop', 'SchoolBus', 'Ambulance', 'SportsCar2'], m = modelCar(TM[n % TM.length]); scene.add(m); traffic.push({ m, loop, seg: n % 4, t: (n * 0.37) % 1, sp: sr(8, 11), v: 0, x: 0, z: 0, yaw: 0 }); }
 }
 
 // ================= Lolo (real 2D art as a floating sprite) =================
@@ -791,7 +823,7 @@ function interactables() {
   if (ACT) return [{ x: PL.x, z: PL.z, r: 99, label: '🚪 انزل', act: endAct }];
   if (WORLD === 'park') return PL.mode === 'walk' ? PARK.interactables() : [];
   if (WORLD === 'home') return PL.mode === 'walk' && HOME ? HOME.interactables() : [];
-  if (WORLD === 'mall' || WORLD === 'egypt' || WORLD === 'saudi' || WORLD === 'arab') { const xw = XW(); return PL.mode === 'walk' && xw ? xw.interactables() : []; }
+  if (WORLD === 'mall' || WORLD === 'egypt' || WORLD === 'saudi' || WORLD === 'arab' || WORLD === 'space') { const xw = XW(); return PL.mode === 'walk' && xw ? xw.interactables() : []; }
   const L = [];
   if (PL.mode === 'walk') L.push({ x: 90, z: 4, r: 5, label: '🎡 ادخل مدينة الملاهي الكبيرة', act: goPark });
   if (PL.mode === 'walk') {
@@ -1101,7 +1133,7 @@ const NET = {
       const buf = o ? o.buf : []; if (o) this.drop(o);
       const k = AV.makeAvatar(look); k.visible = false; scene.add(k);
       const tag = nameTag(name); tag.visible = false; scene.add(tag);
-      o = { key, name, k, tag, carC: CAR_COLORS[car] || CAR_COLORS.pink, car: null, buf, x: 0, z: 0, vis: false };
+      o = { key, name, k, tag, carC: CAR_COLORS[car] || CAR_COLORS.pink, carId: car, car: null, buf, x: 0, z: 0, vis: false };
       this.others.set(id, o);
     }
     for (const [id, o] of this.others) if (!seen.has(id)) { this.drop(o); this.others.delete(id); }
@@ -1122,7 +1154,7 @@ const NET = {
         x = lerp(p.x, q.x, t); y = lerp(p.y, q.y, t); z = lerp(p.z, q.z, t); a = p.a + da * t; s = lerp(p.s, q.s, t); md = q.m; f = q.f; }
       o.x = x; o.z = z; o.vis = true;
       const drive = md === 1;
-      if (drive) { if (!o.car) { o.car = makeCar(o.carC, 'conv'); scene.add(o.car); } o.car.visible = true; o.car.position.set(x, 0, z); o.car.rotation.y = a; const spin = (s * dt) / 0.44; o.car.wheels.forEach((wh) => wh.children.forEach((c) => (c.rotation.z -= spin))); }
+      if (drive) { if (!o.car) { o.car = carFor(o.carId, o.carC); scene.add(o.car); } o.car.visible = true; o.car.position.set(x, 0, z); o.car.rotation.y = a; const spin = (s * dt) / 0.44; o.car.wheels.forEach((wh) => wh.children.forEach((c) => (c.rotation.z -= spin))); }
       else if (o.car) o.car.visible = false;
       o.k.visible = !drive; if (!drive) { o.k.position.set(x, y, z); o.k.rotation.y = a; animKid(o.k, s, dt, !!f); }
       o.tag.visible = true; o.tag.position.set(x, y + (drive ? 2.6 : 2.55), z);
@@ -1350,7 +1382,7 @@ async function ensureEgypt() {
   try { await renderer.compileAsync(scene, camera); } catch (e) {}
   return EGY;
 }
-function XW() { return WORLD === 'mall' ? MALL : WORLD === 'egypt' ? EGY : WORLD === 'saudi' ? SAU : WORLD === 'arab' ? ARAB : null; }
+function XW() { return WORLD === 'mall' ? MALL : WORLD === 'egypt' ? EGY : WORLD === 'saudi' ? SAU : WORLD === 'arab' ? ARAB : WORLD === 'space' ? SPACE : null; }
 // ---- Arab countries (LOLO_ARAB_2026) ----
 let ARAB = null;
 async function ensureArab() {
@@ -1363,7 +1395,14 @@ async function ensureArab() {
 }
 async function flyArab(cid) { await ensureArab(); const c = ARAB_CBY[cid]; if (!c) return; ARAB.select(cid); unlockMap(c.mapId, 'visit'); teleport('arab', ARAB_OFF, 86, Math.PI, `✈️ طايرين على ${c.n}…`); }
 // ---- Saudi Arabia World (LOLO_SAUDI_2026) ----
-let SAU = null;
+let SAU = null, SPACE = null;
+async function ensureSpace() {
+  if (SPACE) return SPACE;
+  SPACE = buildSpace({ scene, toon, solids, circles, PL, sfx, toast, get S() { return S; }, save, updPills, hemi, getKid: () => kid, goCity, setPanel: (p) => { state.panel = p; } });
+  try { await renderer.compileAsync(scene, camera); } catch (e) {}
+  return SPACE;
+}
+function goSpace() { teleport('space', SPACE.SPAWN ? SPACE.SPAWN.x : SPACE_OFF, 84, Math.PI, '🚀 طايرين على القمر…'); }
 async function ensureSaudi() {
   if (SAU) return SAU;
   SAU = buildSaudi({ scene, toon, ctex, solids, circles, PL, sfx, toast, get S() { return S; }, save, updPills, renderer, PRESETS, cloneLook, animKid,
@@ -1390,6 +1429,7 @@ const AIR_DEST = [
   { w: 'saudi', id: 18, i: '🇸🇦', n: 'السعودية', d: 'الرياض وجدة والعُلا ومكة والمدينة وعسير وتبوك والشرقية', go: () => teleport('saudi', SA_OFF + 60, 82, Math.PI, '✈️ طايرين على السعودية…') },
   { w: 'mall', id: 16, i: '🛍️', n: 'مول العرب', d: 'المحلات والسينما والهايبر ماركت', go: goMall },
   { w: 'park', id: 2, i: '🎡', n: 'مدينة الملاهي', d: 'عجلة وقطار ملاهي وحديقة مائية', go: goPark },
+  { w: 'space', id: 8, i: '🚀', n: 'عالم الفضاء', d: 'قاعدة على القمر وصاروخ ونجوم', go: async () => { await ensureSpace(); goSpace(); } },
   { w: 'arab', i: '🌍', n: 'الدول العربية', d: '20 دولة عربية، كل دولة بأشهر معلم فيها', go: async () => { await ensureArab(); ARAB.picker(); } },
 ];
 function openAirport() {
@@ -1430,7 +1470,7 @@ function startAct(ctrl) {
 function endAct(silent) { if (!ACT) return; const a = ACT; ACT = null; $('#ctl').classList.remove('drive'); $('#pedals').classList.remove('on'); a.ctrl.end(); PL.vy = 0; PL.ground = true; }
 function teleport(world, x, z, yaw, label) {
   $('#fadeTx').textContent = label; $('#fade').classList.add('on');
-  setTimeout(async () => { if (ACT) endAct(true); if (PL.mode === 'drive') exitCarForce(); if (world === 'park') await ensurePark(); if (world === 'home') ensureHome(); if (world === 'mall') await ensureMall(); if (world === 'egypt') await ensureEgypt(); if (world === 'saudi') await ensureSaudi(); if (world === 'arab') await ensureArab(); if (ARAB && WORLD === 'arab' && world !== 'arab') ARAB.onLeave(); if (SAU && WORLD === 'saudi' && world !== 'saudi') SAU.onLeave(); if (SAU && world === 'saudi' && WORLD !== 'saudi') SAU.onEnter(); if (MALL && WORLD === 'mall' && world !== 'mall') MALL.onLeave(); if (MALL && world === 'mall' && WORLD !== 'mall') MALL.onEnter(); if (EGY && WORLD === 'egypt' && world !== 'egypt') EGY.onLeave(); if (EGY && world === 'egypt' && WORLD !== 'egypt') EGY.onEnter(); WORLD = world; if (WORLD_MAP[world]) unlockMap(WORLD_MAP[world], 'visit'); updGoal(); PL.x = x; PL.z = z; PL.y = 0.12; PL.vy = 0; PL.yaw = yaw; camYaw = yaw; kid.visible = true; updCam(0, true); setTimeout(() => $('#fade').classList.remove('on'), 250); }, 450);
+  setTimeout(async () => { if (ACT) endAct(true); if (PL.mode === 'drive') exitCarForce(); if (world === 'park') await ensurePark(); if (world === 'home') ensureHome(); if (world === 'mall') await ensureMall(); if (world === 'egypt') await ensureEgypt(); if (world === 'saudi') await ensureSaudi(); if (world === 'space') await ensureSpace(); if (SPACE && WORLD === 'space' && world !== 'space') SPACE.onLeave(); if (SPACE && world === 'space' && WORLD !== 'space') SPACE.onEnter(); if (world === 'arab') await ensureArab(); if (ARAB && WORLD === 'arab' && world !== 'arab') ARAB.onLeave(); if (SAU && WORLD === 'saudi' && world !== 'saudi') SAU.onLeave(); if (SAU && world === 'saudi' && WORLD !== 'saudi') SAU.onEnter(); if (MALL && WORLD === 'mall' && world !== 'mall') MALL.onLeave(); if (MALL && world === 'mall' && WORLD !== 'mall') MALL.onEnter(); if (EGY && WORLD === 'egypt' && world !== 'egypt') EGY.onLeave(); if (EGY && world === 'egypt' && WORLD !== 'egypt') EGY.onEnter(); WORLD = world; if (WORLD_MAP[world]) unlockMap(WORLD_MAP[world], 'visit'); updGoal(); PL.x = x; PL.z = z; PL.y = 0.12; PL.vy = 0; PL.yaw = yaw; camYaw = yaw; kid.visible = true; updCam(0, true); setTimeout(() => $('#fade').classList.remove('on'), 250); }, 450);
 }
 function goPark() { teleport('park', PARK_OFF, 96, Math.PI, 'جاري تحميل مدينة الملاهي…'); setTimeout(() => toast('🎡 أهلاً بيك في مدينة الملاهي!'), 1400); }
 function goCity() { teleport('city', 90, 2, 0, 'رجوع للمدينة…'); }
@@ -1612,7 +1652,8 @@ function saveName(v) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-nm]'); if (b) saveName(b.dataset.nm); });
 function renderChoose() { if (CS && CS.on) CS.open(); $$('.chars .c').forEach((b) => { const on = +b.dataset.ch === S.char; b.classList.toggle('sel', on); if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }); $('#charName').textContent = myName(); $('#nmBtn').textContent = cleanName(nicks()[S.char]) ? '✏️ غيّر الاسم' : '✏️ سمّي الشخصية'; }
-const CARS_SHOP = [{ id: 'pink', name: 'البينك الرياضية', cost: 0 }, { id: 'yellow', name: 'الصفرا السريعة', cost: 300 }, { id: 'blue', name: 'الزرقا اللامعة', cost: 500 }, { id: 'orange', name: 'البرتقاني', cost: 800 }];
+const CARS_SHOP = [{ id: 'pink', name: 'البينك الرياضية', cost: 0 }, { id: 'yellow', name: 'الصفرا السريعة', cost: 300 }, { id: 'blue', name: 'الزرقا اللامعة', cost: 500 }, { id: 'orange', name: 'البرتقاني', cost: 800 },
+  { id: 'sedan2', name: 'الملاكي اللبني', cost: 400 }, { id: 'sedan', name: 'الملاكي الأزرق', cost: 450 }, { id: 'taxi', name: 'التاكسي الأصفر', cost: 600 }, { id: 'sport2', name: 'الرياضية البيضا', cost: 900 }, { id: 'sport', name: 'الرياضية البرتقاني', cost: 1000 }, { id: 'suv', name: 'الجيب العائلي', cost: 1200 }, { id: 'police', name: 'عربية الشرطة 🚓', cost: 1500 }];
 let gSel = S.car;
 function renderGarage() {
   const c = CARS_SHOP.find((x) => x.id === gSel), own = S.owned.includes(gSel);
@@ -1624,7 +1665,7 @@ function renderGarage() {
 $('#gBtn').onclick = () => {
   const c = CARS_SHOP.find((x) => x.id === gSel);
   if (!S.owned.includes(gSel)) { if (S.coins < c.cost) { toast(`محتاج ${c.cost - S.coins} 🪙 كمان — لِم عملات وخلّص مهام`); return; } S.coins -= c.cost; S.owned.push(gSel); sfx.win(); }
-  S.car = gSel; save(); updPills(); CAR.mesh.bodyMat.color.set(CAR_COLORS[S.car]); renderGarage();
+  const was = !!MODEL_CARS[S.car]; S.car = gSel; save(); updPills(); if (was || MODEL_CARS[S.car]) buildCar(); else CAR.mesh.bodyMat.color.set(CAR_COLORS[S.car]); renderGarage();
 };
 function renderSettings() { $('#sSound').textContent = S.sound ? '🔊 الصوت: شغال' : '🔇 الصوت: مقفول'; $('#sQual').textContent = S.q === 'high' ? '✨ الجرافيك: عالي' : '⚡ الجرافيك: خفيف (أسرع)'; }
 // ================= map registry + selection manager =================
@@ -1641,7 +1682,7 @@ const MAP_DATA = [
   { mapId: 5, price: { c: 100, g: 5 }, ArabicName: 'الشارع', EnglishName: 'Street', SceneName: 'city', Description: 'ابدأ وانت سايق العربية في الشارع الكبير 🚗', spawn: 'street', unlock: () => !!S.drove, hint: 'اركب العربية البينك مرة' },
   { mapId: 6, price: { c: 100, g: 5 }, ArabicName: 'الشاطئ', EnglishName: 'Beach', SceneName: 'city', Description: 'رملة ونخل وشماسي ومنارة، ودوّر على الصدف البينك 🐚', spawn: { x: 0, z: 172, yaw: 0 }, unlock: () => seen('beach'), hint: 'زور الشاطئ في الجولة الحرة' },
   { mapId: 7, ArabicName: 'عالم الثلج', EnglishName: 'Snow World', SceneName: null, Description: 'قلعة التلج والبطاريق… بنجهّزها!' },
-  { mapId: 8, ArabicName: 'عالم الفضاء', EnglishName: 'Space World', SceneName: null, Description: 'صاروخ ومحطة فضاء ونجوم… قريبًا!' },
+  { mapId: 8, price: { c: 300, g: 15 }, ArabicName: 'عالم الفضاء', EnglishName: 'Space World', SceneName: 'space', hint: 'سافر للقمر من مطار لولو', Description: 'قاعدة لولو على القمر: جاذبية خفيفة تنط فيها عالي، 12 نجمة تجمّعها، معلومات عن الفضاء، وصاروخ تركبه وتشوف الأرض من فوق 🚀' },
   { mapId: 9, ArabicName: 'عالم الديناصورات', EnglishName: 'Dinosaur World', SceneName: null, Description: 'ديناصورات طيبة وبركان… قريبًا!' },
   { mapId: 10, ArabicName: 'قصر الأميرات', EnglishName: 'Princess Castle', SceneName: null, Description: 'قصر وردي وقوس قزح… قريبًا!' },
   { mapId: 11, ArabicName: 'المزرعة', EnglishName: 'Farm', SceneName: null, Description: 'بقرة وفراخ وطاحونة… قريبًا!' },
@@ -1651,7 +1692,7 @@ const MAP_DATA = [
   { mapId: 15, ArabicName: 'الغابة السحرية', EnglishName: 'Magic Forest', SceneName: null, Description: 'شجرة سحرية وكريستال… قريبًا!' },
 ].map((m) => Object.assign(m, { Thumbnail: `assets/maps/m${String(m.mapId).padStart(2, '0')}.webp`, IsUnlocked: () => !!m.SceneName && (!m.unlock || (S.unl || []).includes(m.mapId) || m.unlock()) }));
 function unlockMap(id, how) { const m = MAP_DATA.find((x) => x.mapId === id); if (!m || m.IsUnlocked()) return false; S.unl = [...new Set([...(S.unl || []), id])]; save(); if (how !== 'buy') setTimeout(() => toast(`🔓 خريطة جديدة اتفتحت: ${m.ArabicName}! تقدر تدخلها من الخرايط على طول`), 1800); return true; }
-const WORLD_MAP = { egypt: 17, mall: 16, saudi: 18, park: 2 };
+const WORLD_MAP = { egypt: 17, mall: 16, saudi: 18, park: 2, space: 8 };
 function buyMap(cur) { const m = MAP_DATA.find((x) => x.mapId === MapSelectionManager.selected); if (!m || !m.price || m.IsUnlocked()) return; const need = cur === 'g' ? m.price.g : m.price.c, have = cur === 'g' ? S.gems : S.coins; if (have < need) { toast(cur === 'g' ? `💎 محتاج ${need - have} جوهرة كمان — لِمها من الجولة الحرة والتحديات` : `🪙 محتاج ${need - have} عملة كمان — العب التحديات والمهام`); sfx.pop(); return; } if (cur === 'g') S.gems -= need; else S.coins -= need; unlockMap(m.mapId, 'buy'); updPills(); sfx.win(); toast(`🔓 فتحت ${m.ArabicName}!`); MapSelectionManager.render(); MapSelectionManager.select(m.mapId); }
 function seen(z) { return (S.seen || []).includes(z); }
 function zoneOf(x, z) {
@@ -1688,10 +1729,11 @@ const MapSelectionManager = {
     setTimeout(async () => {
       let sp = m.spawn;
       const prevW = WORLD;
-      if (m.SceneName === 'mall') { await ensureMall(); sp = MALL.SPAWN; WORLD = 'mall'; if (prevW !== 'mall') MALL.onEnter(); } else if (m.SceneName === 'egypt') { await ensureEgypt(); sp = EGY.SPAWN; WORLD = 'egypt'; if (prevW !== 'egypt') EGY.onEnter(); } else if (m.SceneName === 'arab') { await ensureArab(); ARAB.select(m.country); sp = ARAB.SPAWN; WORLD = 'arab'; } else if (m.SceneName === 'saudi') { await ensureSaudi(); sp = SAU.SPAWN; WORLD = 'saudi'; if (prevW !== 'saudi') SAU.onEnter(); } else if (m.SceneName === 'park') { await ensurePark(); sp = PARK.SPAWN; WORLD = 'park'; } else { if (WORLD !== 'city' || PL.x > 1000 || PL.x < -1000) { PL.x = 90; PL.z = 2; PL.yaw = 0; } WORLD = 'city'; }
+      if (m.SceneName === 'mall') { await ensureMall(); sp = MALL.SPAWN; WORLD = 'mall'; if (prevW !== 'mall') MALL.onEnter(); } else if (m.SceneName === 'egypt') { await ensureEgypt(); sp = EGY.SPAWN; WORLD = 'egypt'; if (prevW !== 'egypt') EGY.onEnter(); } else if (m.SceneName === 'arab') { await ensureArab(); ARAB.select(m.country); sp = ARAB.SPAWN; WORLD = 'arab'; } else if (m.SceneName === 'saudi') { await ensureSaudi(); sp = SAU.SPAWN; WORLD = 'saudi'; if (prevW !== 'saudi') SAU.onEnter(); } else if (m.SceneName === 'space') { await ensureSpace(); sp = SPACE.SPAWN; WORLD = 'space'; if (prevW !== 'space') SPACE.onEnter(); } else if (m.SceneName === 'park') { await ensurePark(); sp = PARK.SPAWN; WORLD = 'park'; } else { if (WORLD !== 'city' || PL.x > 1000 || PL.x < -1000) { PL.x = 90; PL.z = 2; PL.yaw = 0; } WORLD = 'city'; }
       if (MALL && prevW === 'mall' && WORLD !== 'mall') MALL.onLeave();
       if (EGY && prevW === 'egypt' && WORLD !== 'egypt') EGY.onLeave();
       if (SAU && prevW === 'saudi' && WORLD !== 'saudi') SAU.onLeave();
+      if (SPACE && prevW === 'space' && WORLD !== 'space') SPACE.onLeave();
       if (ARAB && prevW === 'arab' && WORLD !== 'arab') ARAB.onLeave();
       if (ACT) endAct(true);
       if (sp === 'home') { const h = myHouse(); sp = h ? { x: h.x + 2, z: h.z + h.dir * 9, yaw: h.dir > 0 ? Math.PI : 0 } : null; }
@@ -1809,6 +1851,7 @@ function frame(now) {
   if (MALL) { MALL.update(dt, now, WORLD === 'mall'); if (WORLD === 'mall' && (goalT += dt) > 1) { goalT = 0; updGoal(); } }
   if (EGY) { EGY.update(dt, now, WORLD === 'egypt'); if (WORLD === 'egypt' && (goalT += dt) > 1) { goalT = 0; updGoal(); } }
   if (ARAB) { ARAB.update(dt, now, WORLD === 'arab'); if (WORLD === 'arab' && (goalT += dt) > 1) { goalT = 0; updGoal(); } }
+  if (SPACE) { SPACE.update(dt, now, WORLD === 'space'); if (WORLD === 'space' && (goalT += dt) > 1) { goalT = 0; updGoal(); } }
   if (SAU) { SAU.update(dt, now, WORLD === 'saudi'); if (WORLD === 'saudi' && (goalT += dt) > 1) { goalT = 0; updGoal(); } }
   if (PARK) { PARK.update(dt, now); if ((goalT += dt) > 1) { goalT = 0; if (WORLD === 'park') updGoal(); } }
   if (balloonObj && kid) { const rx = Math.cos(PL.yaw) * 0.35, rz = -Math.sin(PL.yaw) * 0.35; balloonObj.position.set(kid.position.x - rx, kid.position.y + 1.0 + Math.sin(now / 500) * 0.1, kid.position.z - rz); balloonObj.rotation.z = Math.sin(now / 700) * 0.1; }
@@ -1829,6 +1872,7 @@ $('#bm').addEventListener('click', (e) => { // tap a friend on the big map -> ye
 });
 requestAnimationFrame(frame);
 let ready = false;
+try { kayCity(); } catch (e) {}
 Promise.allSettled([
   loadCity().catch((e) => { console.warn('city kit failed, using simple city', e); simpleRoads.forEach((m) => (m.visible = true)); KLOTS.forEach((L) => L.fb()); }),
   loadNature().catch((e) => console.warn('nature kit failed', e)),
@@ -1839,5 +1883,5 @@ Promise.allSettled([
   draw(); ready = true; setTimeout(() => $('#load').classList.add('hide'), 150);
 });
 window.LOLO_WORLD = { get HOME() { return HOME; }, enterHouse, HOUSES, PL, get S() { return S; }, get PARK() { return PARK; }, get WORLD() { return WORLD; }, get ACT() { return ACT; }, goPark, goCity, startAct, endAct, MAP_DATA, MapSelectionManager, RIDE, OB, SH: SHELLS, census: () => { const c = {}; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; let p = o, vis = true; while (p) { if (!p.visible) vis = false; p = p.parent; } if (!vis) return; const top = (() => { let q = o; while (q.parent && q.parent !== scene) q = q.parent; return q; })(); const k = (o.isInstancedMesh ? 'I:' : '') + (top === o ? 'direct:' + o.geometry.type + ':' + o.material.type : 'group:' + (top.name || top.type) + ':' + top.children.length); c[k] = (c[k] || 0) + 1; }); return JSON.stringify(Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 25)); }, prof: () => { renderer.info.autoReset = false; renderer.info.reset(); const t = performance.now(); renderer.render(scene, camera); const r = Object.assign({ ms: +(performance.now() - t).toFixed(1) }, renderer.info.render); renderer.info.autoReset = true; let meshes = 0, inst = 0, shadowCasters = 0; scene.traverse((o) => { if (o.isMesh) { meshes++; if (o.isInstancedMesh) inst++; if (o.castShadow && o.visible) shadowCasters++; } }); return Object.assign(r, { meshes, inst, shadowCasters, camBlock: camBlock.length, solids: solids.length, circles: circles.length }); }, dbgInst: () => { const out = []; scene.traverse((o) => { if (o.isInstancedMesh && o.material && o.material.name) { o.geometry.computeBoundingBox(); const m = new THREE.Matrix4(); o.getMatrixAt(0, m); const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); m.decompose(p, q, sc); const bb = o.geometry.boundingBox; out.push([o.material.name, o.count, [bb.min.x, bb.min.y, bb.max.x, bb.max.y].map((v) => +v.toFixed(2)), [p.x, p.y, p.z, sc.x, sc.y, sc.z].map((v) => +v.toFixed(2)), o.visible, o.material.visible, o.material.opacity, o.material.transparent, o.material.alphaTest]); } }); return JSON.stringify(out); }, dbgLeaves: () => { const out = []; scene.traverse((o) => { if (o.isInstancedMesh && o.material && o.material.alphaTest) { const m = o.material; out.push([m.name, o.count, m.alphaTest, m.side, m.map && m.map.image && m.map.image.width, m.color && m.color.getHexString(), o.geometry.attributes.color ? 'vc' : '', o.geometry.attributes.position.count]); } }); return JSON.stringify(out); }, info: () => JSON.stringify(renderer.info.render), setCam: (y, p) => { camYaw = y; camPitch = p; lastDrag = performance.now() + 1e5; }, S, PL, CAR, MIS, begin, enterCar, exitCar, completeMission, get state() { return state; }, LAND };
-window.__LW = { NET, PL, S, curLook, VS, GUIDE, get MALL() { return MALL; }, get SAU() { return SAU; }, get ARAB() { return ARAB; }, flyArab, get state() { return state; } };
+window.__LW = { NET, PL, S, curLook, VS, GUIDE, ensureHome, teleport, buildCar, enterCar, CAR, traffic, get HOME() { return HOME; }, get MALL() { return MALL; }, get SAU() { return SAU; }, get SPACE() { return SPACE; }, ensureSpace, goSpace, get ARAB() { return ARAB; }, flyArab, get state() { return state; } };
 Object.defineProperty(window, "__EGY", { get: () => EGY }); window.__MSM = MapSelectionManager;

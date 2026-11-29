@@ -2,6 +2,7 @@
 // One reusable room placed far from the city at HOME_OFF, sharing the same player, camera, input and UI.
 // Decoration state lives in S.house.in = { wall, floor, f: { slotId: variantIndex } }.
 
+import { kPut } from './kay.js?v=1';
 export const HOME_OFF = -3000;
 
 export function buildHome(C) {
@@ -107,13 +108,25 @@ export function buildHome(C) {
     },
   };
 
+  // KayKit furniture as extra choices for each slot (LOLO_KAY_HOME_2026)
+  const KX = {
+    bed: [['سرير خشب أزرق', 'furn/bed_double_A', { w: 4.4 }, 0], ['سرير خشب كلاسيك', 'furn/bed_double_B', { w: 4.4 }, 0]],
+    sofa: [['كنبة بالمخدات', 'furn/couch_pillows', { w: 4.2 }, -Math.PI / 2], ['فوتيه مريح', 'furn/armchair_pillows', { w: 2.2 }, -Math.PI / 2]],
+    rug: [['سجادة بيضاوي', 'furn/rug_oval_A', { w: 5 }, 0, 0.05], ['سجادة مقلمة', 'furn/rug_rectangle_stripes_A', { w: 5.2 }, 0, 0.05]],
+    shelf: [['دولاب ديكور', 'furn/cabinet_medium_decorated', { w: 3.2 }, 0], ['رف كتب', 'furn/shelf_B_large_decorated', { w: 3.2 }, 0]],
+    lamp: [['أباجورة خشب', 'furn/lamp_standing', { h: 2.5 }, 0]],
+    plant: [['صبار كبير', 'furn/cactus_medium_A', { h: 1.3 }, 0], ['صبار صغير', 'furn/cactus_small_A', { h: 0.9 }, 0]],
+    table: [['ترابيزة خشب', 'furn/table_low', { w: 2.2 }, 0]],
+  };
+  for (const sl of SLOTS) { const X = KX[sl.id]; if (!X) continue; const n0 = sl.names.length, f = BUILD[sl.id]; sl.names = sl.names.concat(X.map((x) => x[0])); BUILD[sl.id] = (g, v) => { if (v >= n0) { const [, p, o, ry, y] = X[v - n0]; kPut(g, p, 0, y || 0, 0, ry || 0, o); return; } f(g, v); }; }
+
   // ---------------- state -> scene ----------------
   const live = {}; let cur = null, editable = false, exitFn = null;
   const state = () => { const H = cur; if (!H.in) H.in = { wall: 0, floor: 0, f: {} }; if (!H.in.f) H.in.f = {}; return H.in; };
   const DEF = { bed: 0, sofa: 1, rug: 0, shelf: 0, lamp: 3, art: 0, plant: 0, table: 0 };
   const val = (id) => { const f = state().f; return f[id] === undefined ? DEF[id] : f[id]; };
   function buildSlot(sl) {
-    if (live[sl.id]) { root.remove(live[sl.id]); live[sl.id].traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    if (live[sl.id]) { root.remove(live[sl.id]); live[sl.id].traverse((o) => { if (o.geometry && !o.userData.kay) o.geometry.dispose(); }); }
     const g = new THREE.Group(); g.position.set(sl.x, 0, sl.z); BUILD[sl.id](g, val(sl.id)); root.add(g); live[sl.id] = g;
   }
   function apply() { const st = state(); wallMat.color.set(WALLS[st.wall || 0]); floorMat.map = floorTexAt(st.floor || 0); floorMat.needsUpdate = true; SLOTS.forEach(buildSlot); }

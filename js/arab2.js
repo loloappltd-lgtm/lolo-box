@@ -2,6 +2,7 @@
 // (one country has one). EXTRA holds the data (same shape as arab.js `sites`), makeLB2 builds them.
 // Builders get (x, z) = centre of the site (inside a ~24 x 24 area) and return the info point in front of it.
 import * as THREE from 'three';
+import { kPut } from './kay.js?v=1';
 
 const A = [-50, 4], B = [50, 4]; // where the 2nd and 3rd site of every country stand
 const S = (id, n, en, i, f, q, at, o = {}) => Object.assign({ id, b: id, n, en, i, f, q, at }, o);
@@ -90,7 +91,7 @@ export function makeLB2(h) {
   const { vox, mesh, solid, circ, colm, hgt, palm, tree, cedar, add, block, anim, holy, toon, mergeGeometries } = h;
   const dome = (x, y, z, r, c, o) => { const d = mesh(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, x, y, z, o); return d; };
   const minaret = (L, x, z, hgt2, c = '#ffffff', top = '#f2c234') => { for (let i = 0; i < hgt2; i += 2) L.push([x, i + 1, z, i % 6 === 4 ? 2.2 : 1.6, 2, i % 6 === 4 ? 2.2 : 1.6, c]); L.push([x, hgt2 + 1, z, 1, 2, 1, top]); circ(x, z, 1.2); };
-  const stall = (L, x, z, c) => { L.push([x, 1, z, 3, 2, 2.4, '#8a5a2b'], [x, 2.7, z, 3.6, 0.3, 3, c], [x, 1.2, z + 1.25, 2.6, 0.5, 0.2, '#ffd23f']); solid(x - 1.6, x + 1.6, z - 1.3, z + 1.3); };
+  const stall = (L, x, z, c) => { L.push([x, 1, z, 3, 2, 2.4, '#8a5a2b'], [x, 2.7, z, 3.6, 0.3, 3, c], [x, 1.2, z + 1.25, 2.6, 0.5, 0.2, '#ffd23f']); solid(x - 1.6, x + 1.6, z - 1.3, z + 2.4); const g = new THREE.Group(); add(g); const CR = ['crate_tomatoes', 'crate_carrots', 'crate_onions', 'crate_potatoes', 'crate_lettuce', 'crate_buns'], k = Math.abs(Math.round(x * 3 + z)) % 6; kPut(g, 'rest/' + CR[k], x - 0.75, 0.1, z + 1.85, 0, { w: 1.25 }); kPut(g, 'rest/' + CR[(k + 2) % 6], x + 0.75, 0.1, z + 1.85, 0, { w: 1.25 }); };
   const water = (geo, col, x, y, z, rx = -Math.PI / 2) => { const m = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color: col, emissive: col, emissiveIntensity: 0.15 })); m.rotation.x = rx; m.position.set(x, y, z); add(m); return m; };
   return {
     // ---- UAE ----

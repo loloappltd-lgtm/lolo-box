@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { voLoad, voPlay, voStop, voPlaying, voReady, voClean } from './vo.js?v=2';
-import { EXTRA, makeLB2 } from './arab2.js?v=1';
+import { EXTRA, makeLB2 } from './arab2.js?v=2';
 
 export const ARAB_OFF = 15000;
 const TH = { // ground themes
@@ -133,7 +133,7 @@ export function buildArab(C) {
   Object.assign(LB, makeLB2({ vox, mesh, solid, circ, colm, hgt, palm, tree, cedar, toon, mergeGeometries, add: (o) => G.add(o), block: (m) => camBlock.push(m), anim: (f) => ANIM.push(f), holy: (x, z, r) => HOLY.push([x, z, r]) }));
 
   // ---------- country scene ----------
-  function clear() { if (G) { C.scene.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } unpush(C.solids, OWN_S); unpush(C.circles, OWN_C); camBlock.length = 0; NPC.forEach((n) => C.scene.remove(n.k)); NPC = []; COINS = []; CHEST = null; SITES_AT = []; ANIM = []; HOLY = []; }
+  function clear() { if (G) { C.scene.remove(G); G.traverse((o) => { if (o.geometry && !o.userData.kay) o.geometry.dispose(); }); } unpush(C.solids, OWN_S); unpush(C.circles, OWN_C); camBlock.length = 0; NPC.forEach((n) => C.scene.remove(n.k)); NPC = []; COINS = []; CHEST = null; SITES_AT = []; ANIM = []; HOLY = []; }
   function build(cid) {
     clear(); cur = CBY[cid]; const T = TH[cur.th];
     G = new THREE.Group(); G.position.x = OFF; C.scene.add(G);
