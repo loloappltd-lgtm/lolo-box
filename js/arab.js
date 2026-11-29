@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { voLoad, voPlay, voStop, voPlaying, voReady, voClean } from './vo.js?v=2';
+import { EXTRA, makeLB2 } from './arab2.js?v=1';
 
 export const ARAB_OFF = 15000;
 const TH = { // ground themes
@@ -56,6 +57,7 @@ export const COUNTRIES = [
   { id: 'comoros', mapId: 38, n: 'جزر القمر', en: 'Comoros', i: '🇰🇲', th: 'green', guide: 'المرشدة عائشة', hello: 'أهلًا بك! حياك في جزر القمر',
     sites: [{ id: 'karthala', b: 'karthala', n: 'بركان كارتالا', en: 'Mount Karthala', i: '🌋', f: ['بركان نشط على جزيرة القمر الكبرى، ارتفاعه تقريبًا 2361 متر.', 'جزر القمر جزر جميلة في المحيط الهندي، مشهورة بالزهور والفانيلا.'], q: ['وش يكون كارتالا؟', ['بركان', 'نهر', 'برج'], 0] }] },
 ];
+for (const c of COUNTRIES) if (EXTRA[c.id]) c.sites.push(...EXTRA[c.id]);
 export const CBY = Object.fromEntries(COUNTRIES.map((c) => [c.id, c]));
 const CSS = `
 .arUI{position:fixed;inset:0;z-index:25;display:none;font-family:Cairo,Tajawal,"Segoe UI",sans-serif;color:#2a1c5a}
@@ -126,6 +128,7 @@ export function buildArab(C) {
     assal: (x, z) => { const lake = new THREE.Mesh(new THREE.CircleGeometry(24, 40), new THREE.MeshToonMaterial({ color: '#36c6d8', emissive: '#138a9c', emissiveIntensity: 0.3 })); lake.rotation.x = -Math.PI / 2; lake.position.set(x, 0.08, z - 8); G.add(lake); const salt = new THREE.Mesh(new THREE.RingGeometry(24, 31, 40), toon('#ffffff')); salt.rotation.x = -Math.PI / 2; salt.position.set(x, 0.07, z - 8); G.add(salt); circ(x, z - 8, 26); const L = []; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; L.push([x + Math.cos(a) * 28, 0.5, z - 8 + Math.sin(a) * 28, 1.2 + (i % 3) * 0.4, 1, 1.2, '#f4f4f0']); } for (let i = 0; i < 7; i++) { const a = Math.PI + i * 0.45; L.push([x + Math.cos(a) * 44, 6, z - 8 + Math.sin(a) * 44 - 6, 14, 12, 10, i % 2 ? '#6b5a4a' : '#7d6a58']); } vox(L); return [x, z + 25]; },
     karthala: (x, z) => { const L = []; for (let i = 0; i < 14; i++) { const r = 34 - i * 2.1; L.push([x, i * 2 + 1, z - 10, r * 2, 2, r * 2, i < 5 ? (i % 2 ? '#3e9a3a' : '#48aa44') : i % 2 ? '#5a4a44' : '#4a3d38']); } L.push([x, 29, z - 10, 10, 1, 10, '#ff5a1f']); vox(L, { block: true }); solid(x - 30, x + 30, z - 40, z + 20); const smoke = []; for (let i = 0; i < 6; i++) { const s = mesh(new THREE.SphereGeometry(2.2, 10, 8), '#d8d8d8', x, 31 + i * 3, z - 10, { mat: new THREE.MeshBasicMaterial({ color: '#e6e6e6', transparent: true, opacity: 0.6, toneMapped: false }) }); smoke.push(s); } ANIM.push((t) => smoke.forEach((s, i) => { const k = (t * 0.25 + i / 6) % 1; s.position.y = 30 + k * 20; s.position.x = OFF * 0 + x + Math.sin(t + i) * 2; s.material.opacity = 0.7 * (1 - k); s.scale.setScalar(0.6 + k * 1.6); })); for (const [dx, dz] of [[-30, 22], [-22, 26], [22, 26], [30, 22], [-36, 12], [36, 12]]) palm(x + dx, z + dz); return [x, z + 24]; },
   };
+  Object.assign(LB, makeLB2({ vox, mesh, solid, circ, colm, hgt, palm, tree, cedar, toon, mergeGeometries, add: (o) => G.add(o), block: (m) => camBlock.push(m), anim: (f) => ANIM.push(f), holy: (x, z, r) => HOLY.push([x, z, r]) }));
 
   // ---------- country scene ----------
   function clear() { if (G) { C.scene.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } unpush(C.solids, OWN_S); unpush(C.circles, OWN_C); camBlock.length = 0; NPC.forEach((n) => C.scene.remove(n.k)); NPC = []; COINS = []; CHEST = null; SITES_AT = []; ANIM = []; HOLY = []; }
@@ -146,12 +149,12 @@ export function buildArab(C) {
     for (let i = 1; i < cur.sites.length; i++) { const s = cur.sites[i], [px, pz] = s.at || [40 * (i % 2 ? 1 : -1), 10]; const [ix, iz] = LB[s.b](px, pz); SITES_AT.push({ s, x: ix, z: iz }); label(s.n, ix, 2.4, iz - 1.5, 0, 5); }
     // decoration around the island
     let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = 50 + r() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 10 && z > 0) continue; if (Math.hypot(x, z + 26) < 46) continue; if (T.deco === 'palm') palm(x, z, 4 + r() * 2); else if (T.deco === 'olive') (cur.id === 'lebanon' ? cedar : (a, b) => tree(a, b, '#7aa84a'))(x, z); else if (T.deco === 'tree') tree(x, z); else vox([[x, 0.6, z, 2 + r() * 2, 1.2, 2, '#d8d2c4']]); }
+    for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = 50 + r() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 10 && z > 0) continue; if (Math.hypot(x, z + 26) < 46) continue; if (SITES_AT.some((p) => Math.hypot(x - p.x, z - p.z + 12) < 22)) continue; if (T.deco === 'palm') palm(x, z, 4 + r() * 2); else if (T.deco === 'olive') (cur.id === 'lebanon' ? cedar : (a, b) => tree(a, b, '#7aa84a'))(x, z); else if (T.deco === 'tree') tree(x, z); else vox([[x, 0.6, z, 2 + r() * 2, 1.2, 2, '#d8d2c4']]); }
     // houses in a local palette near the entrance
     { const L = []; const pal = T.deco === 'tree' ? ['#ffffff', '#ffd7a0', '#9fe0ff'] : T.deco === 'olive' ? ['#f3ead6', '#ffffff', '#e8d6b0'] : ['#d9b07a', '#e8c48e', '#c99a64']; [[-26, 40], [-26, 54], [26, 40], [26, 54]].forEach(([hx, hz], i) => { hgt(L, hx, hz, 10, 8, 5 + (i % 2) * 2, pal[i % 3]); L.push([hx + (hx < 0 ? 5.05 : -5.05), 1.4, hz, 0.1, 2.8, 1.4, '#6b3a1a']); }); vox(L, { block: true }); }
     // coins on the path and around, one hidden chest (never in holy places)
     const m = st(), coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.14, 18), coinMat = toon('#ffc21a', { emissive: '#ffb300', emissiveIntensity: 0.5 });
-    const spots = [[0, 56], [0, 48], [0, 40], [0, 32], [0, 24], [-14, 16], [14, 16], [-36, 30], [36, 30], [-44, -6]];
+    const spots = [[0, 56], [0, 48], [0, 40], [0, 32], [0, 24], [-14, 16], [14, 16], [-36, 30], [36, 30], [-70, -30]];
     spots.forEach(([x, z], i) => { const id = `${cur.id}${i}`; if (m.coins.includes(id) || HOLY.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)) return; const c = new THREE.Mesh(coinGeo, coinMat); c.rotation.x = Math.PI / 2; c.position.set(x, 1, z); G.add(c); COINS.push({ id, m: c, x, z }); });
     { const id = `${cur.id}_chest`; if (!m.coins.includes(id)) { const g = new THREE.Group(); const L2 = [[0, 0.5, 0, 1.6, 1, 1.1, '#8a4b1c'], [0, 1.15, 0, 1.7, 0.4, 1.2, '#a05a24'], [0, 0.8, 0.57, 0.3, 0.4, 0.06, '#ffd23f']]; const geos = L2.map(([a, b, c, w, h, d]) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(a, b, c); return gg; }); g.add(new THREE.Mesh(mergeGeometries(geos), toon('#9a5522'))); const [cx, cz] = [52, -40]; g.position.set(cx, 0, cz); G.add(g); CHEST = { id, g, x: cx, z: cz }; } }
     // the guide
@@ -215,8 +218,8 @@ export function buildArab(C) {
     for (const c of COINS) { if (!c.m.visible) continue; c.m.rotation.z = t * 3; if (Math.hypot(c.x - px, c.z - pz) < 1.4) { c.m.visible = false; m.coins.push(c.id); reward(2); C.sfx.coin(); } }
     for (const n of NPC) { const dx = C.PL.x - n.k.position.x, dz = C.PL.z - n.k.position.z, d = Math.hypot(dx, dz); n.k.rotation.y = angLerp(n.k.rotation.y, d < 6.5 ? Math.atan2(dx, dz) : n.yaw, dt * 4); if (d < 5 && !n.seen) { n.seen = true; n.k.emo = { k: 'wave', t: 1.4 }; if (n.bub) n.k.remove(n.bub); n.bub = bubbleSprite(cur.hello + ' ' + cur.i); n.bub.position.set(0, 3.1, 0); n.k.add(n.bub); n.bubT = 3.2; C.sfx.pop(); if (m.voice) speak(cur.hello, true); } if (d > 14) n.seen = false; C.animKid(n.k, 0, dt, false); if (n.bub) { n.bubT -= dt; n.bub.material.opacity = Math.min(1, n.bubT); if (n.bubT <= 0) { n.k.remove(n.bub); n.bub = null; } } }
   }
-  function drawMap(g, s) { g.fillStyle = TH[cur.th].sea; g.fillRect(-400 * s, -400 * s, 800 * s, 800 * s); g.fillStyle = TH[cur.th].g; g.beginPath(); g.arc(0, 0, (B + 8) * s, 0, 7); g.fill(); g.fillStyle = '#efe3cc'; g.fillRect(-4 * s, 5 * s, 8 * s, 70 * s); g.fillStyle = '#7a5cff'; g.beginPath(); g.arc(0, -26 * s, 14 * s, 0, 7); g.fill(); }
-  function goal() { const m = st(), s = cur.sites[0], key = cur.id + ':' + s.id; return `${cur.i} ${cur.n}<small>${!m.stamps.includes(key) ? `المهمة: اكتشف «${s.n}»` : !m.right.includes(key) ? 'المهمة: جاوب سؤال المعلم' : 'المهمة: سافر لبلد عربي تاني ✈️'} · 🌍 ${new Set(m.stamps.map((k) => k.split(':')[0])).size}/${COUNTRIES.length}</small>`; }
+  function drawMap(g, s) { g.fillStyle = TH[cur.th].sea; g.fillRect(-400 * s, -400 * s, 800 * s, 800 * s); g.fillStyle = TH[cur.th].g; g.beginPath(); g.arc(0, 0, (B + 8) * s, 0, 7); g.fill(); g.fillStyle = '#efe3cc'; g.fillRect(-4 * s, 5 * s, 8 * s, 70 * s); g.fillStyle = '#7a5cff'; g.beginPath(); g.arc(0, -26 * s, 14 * s, 0, 7); g.fill(); g.fillStyle = '#ff7ab8'; for (const p of SITES_AT.slice(1)) { g.beginPath(); g.arc(p.x * s, (p.z - 12) * s, 10 * s, 0, 7); g.fill(); } }
+  function goal() { const m = st(), s = cur.sites.find((x) => !m.stamps.includes(cur.id + ':' + x.id) || !m.right.includes(cur.id + ':' + x.id)) || cur.sites[0], key = cur.id + ':' + s.id; return `${cur.i} ${cur.n}<small>${!m.stamps.includes(key) ? `المهمة: اكتشف «${s.n}»` : !m.right.includes(key) ? 'المهمة: جاوب سؤال المعلم' : 'المهمة: سافر لبلد عربي تاني ✈️'} · 🌍 ${new Set(m.stamps.map((k) => k.split(':')[0])).size}/${COUNTRIES.length}</small>`; }
   return {
     select(cid) { if (!cur || cur.id !== cid) build(cid); if (!st().visited.includes(cid)) { st().visited.push(cid); C.save(); } },
     get cur() { return cur; }, set onFly(f) { onFly = f; }, picker: openPicker,
