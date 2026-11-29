@@ -57,12 +57,15 @@ export class WorldManager {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (this.ter[this.idx(i, j)] === 'rock') R.push([i, j]);
     const rim = new THREE.InstancedMesh(rockG, rockM, R.length), m4 = new THREE.Matrix4(), cc = new THREE.Color();
     R.forEach(([i, j], n) => { const [x, z] = tileToWorld(i, j), h = 1.2 + r() * 3.8; m4.makeScale(1, h, 1); m4.setPosition(x, h / 2, z); rim.setMatrixAt(n, m4); cc.set(n % 3 ? '#a8a39a' : '#97918a'); rim.setColorAt(n, cc); });
-    rim.castShadow = rim.receiveShadow = true; this.root.add(rim);
+    rim.castShadow = rim.receiveShadow = true; rim.visible = false; this.root.add(rim); this.rockBoxes = rim;
+    // KayKit mountains and rocks on the stone area (falls back to the boxes above if the models fail)
+    { const MT = [], RK = []; R.forEach(([i, j], n) => { const [x, z] = tileToWorld(i, j); if ((i + j * 3) % 4 === 0) MT.push([x, 0, z, r() * 6, 0.9 + r() * 0.5]); else RK.push([x + (r() - 0.5), 0, z + (r() - 0.5), r() * 6, 0.7 + r() * 0.6]); });
+      Promise.all(['mountain_A', 'mountain_B', 'mountain_C', 'rock_single_A', 'rock_single_C'].map((n) => loadModel('assets/hex/' + n + '.gltf'))).then(([a, b, c, ra, rc]) => { const third = Math.ceil(MT.length / 3); instanceModel(this.root, a, MT.slice(0, third), { w: T * 2.4 }); instanceModel(this.root, b, MT.slice(third, third * 2), { w: T * 2.4 }); instanceModel(this.root, c, MT.slice(third * 2), { w: T * 2.4 }); instanceModel(this.root, ra, RK.filter((_, k) => k % 2), { w: T * 0.9 }); instanceModel(this.root, rc, RK.filter((_, k) => !(k % 2)), { w: T * 0.9 }); }).catch(() => { rim.visible = true; }); }
     // trees (forest tiles) and palms around the oasis — loaded models, instanced
     const TR = [], PALM = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = this.ter[this.idx(i, j)], [x, z] = tileToWorld(i, j); if (t === 'tree') TR.push([x + (r() - 0.5), 0, z + (r() - 0.5), r() * 6, 0.8 + r() * 0.5]); else if (t === 'grass' && r() < 0.05 && Math.hypot(i - 11, j - 36) < 7) PALM.push([x, z]); }
     const half = Math.ceil(TR.length / 2);
-    Promise.all([loadModel('assets/nature/CommonTree_1.gltf'), loadModel('assets/nature/Pine_2.gltf')]).then(([a, b]) => { instanceModel(this.root, a, TR.slice(0, half), { h: 4.2 }); instanceModel(this.root, b, TR.slice(half), { h: 4.6 }); }).catch(() => {});
+    Promise.all([loadModel('assets/hex/trees_A_medium.gltf'), loadModel('assets/hex/trees_B_medium.gltf')]).then(([a, b]) => { instanceModel(this.root, a, TR.slice(0, half), { w: T * 1.25 }); instanceModel(this.root, b, TR.slice(half), { w: T * 1.25 }); }).catch(() => Promise.all([loadModel('assets/nature/CommonTree_1.gltf'), loadModel('assets/nature/Pine_2.gltf')]).then(([a, b]) => { instanceModel(this.root, a, TR.slice(0, half), { h: 4.2 }); instanceModel(this.root, b, TR.slice(half), { h: 4.6 }); }));
     this.palms(PALM.concat([[-36, 20], [-40, 30], [-24, 30], [-30, 44]]).filter(([x, z]) => { const [i, j] = worldToTile(x, z); return this.terrain(i, j) === 'grass'; }));
   }
   palms(list) { // simple low-poly date palms (original), merged per material

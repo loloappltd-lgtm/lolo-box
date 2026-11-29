@@ -9,7 +9,7 @@ const lam = (() => { const C = {}; return (c, e) => C[c + (e || '')] || (C[c + (
 // instance every mesh of a loaded glTF at many positions: list = [x, y, z, ry, scaleMul]
 export function instanceModel(parent, gltf, list, o = {}) {
   if (!list.length) return; const r = gltf.scene; r.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(r), sz = b.getSize(new THREE.Vector3());
-  const k = o.h ? o.h / sz.y : 1, base = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  const k = o.h ? o.h / sz.y : o.w ? o.w / Math.max(sz.x, sz.z) : 1, base = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
   r.traverse((mesh) => { if (!mesh.isMesh) return; const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
     list.forEach(([x, y, z, ry, sm], n) => { m.compose(p.set(x, y, z), q.setFromEuler(e.set(0, ry || 0, 0)), s.setScalar(k * (sm || 1))); im.setMatrixAt(n, m.multiply(base).multiply(mesh.matrixWorld)); });
@@ -51,6 +51,27 @@ const BUILD = {
     cyl(g, 0.4, 0.45, 0.5, '#8a5a2b', -1.2, 0, 1.2); box(g, 0.08, 0.6, 0.08, '#5a3a1a', -1.2, 0.5, 1.2); box(g, 0.3, 0.18, 0.06, '#c9ced8', -1.08, 0.95, 1.2);
   },
 };
-export function buildingMesh(type) { const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); (BUILD[type] || BUILD.house)(inner); g.userData.inner = inner; return g; }
+// ---------------- real models (KayKit Medieval Hexagon, CC0) — each building is a small composition ----------------
+// [model, x, z, rotY, fit] ; fit: {w: longest ground side} or {h: height}; positions are relative to the footprint centre
+const H = 'assets/hex/';
+const COMPOSE = {
+  castle: (c) => [['building_dirt', 0, 0, 0, { w: 8.4 }], [`building_castle_${c}`, 0, 0, Math.PI / 6, { w: 6.6 }], [`flag_${c}`, -3.2, 3.2, 0, { h: 2.6 }], [`flag_${c}`, 3.2, 3.2, 0, { h: 2.6 }]],
+  house: (c, v) => [[v % 2 ? `building_home_B_${c}` : `building_home_A_${c}`, 0, 0, Math.PI / 6, { w: 3.7 }]],
+  farm: () => [['building_grain', 0, 0, 0, { w: 6.2 }], ['sack', -2.2, 2.3, 0.4, { w: 0.9 }], ['wheelbarrow', 2.3, -2.2, 0.8, { w: 1.1 }]],
+  warehouse: () => [['building_dirt', 0, 0, 0, { w: 6.2 }], ['tent', 0, -0.6, 0, { w: 3.2 }], ['crate_A_big', -0.6, -0.8, 0.3, { w: 1 }], ['barrel', 0.7, -0.3, 0, { h: 0.9 }], ['resource_lumber', -2, 1.9, 0.2, { w: 1.9 }], ['resource_stone', 1.9, 1.8, -0.3, { w: 1.8 }], ['crate_long_A', 2.1, -1.9, 1.2, { w: 1.6 }], ['sack', -2.2, -1.9, 0.5, { w: 0.9 }], ['crate_B_small', 0.4, 2.1, 0.7, { w: 0.7 }]],
+  woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
+};
+export const STAGES = ['building_stage_A', 'building_stage_B', 'building_stage_C'];
+function fitModel(src, fit) { const o = src.clone(true); const b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), k = fit.h ? fit.h / (sz.y || 1) : fit.w / (Math.max(sz.x, sz.z) || 1), c = b.getCenter(new THREE.Vector3()); o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); const w = new THREE.Group(); w.add(o); return w; }
+export function putModel(parent, name, x, z, ry, fit, done) { loadModel(H + name + '.gltf').then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, 0, z); w.rotation.y = ry || 0; parent.add(w); if (done) done(w); }).catch(() => {}); }
+// colour: 'blue' = the player, 'red' = rival kingdoms (next phase)
+export function buildingMesh(type, o = {}) {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); g.userData.inner = inner;
+  const list = COMPOSE[type] ? COMPOSE[type](o.color || 'blue', o.variant || 0) : null;
+  if (!list) { (BUILD[type] || BUILD.house)(inner); return g; }
+  let left = list.length; const fail = () => { if (inner.children.length === 0) (BUILD[type] || BUILD.house)(inner); };
+  for (const [n, x, z, ry, fit] of list) loadModel(H + n + '.gltf').then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, 0, z); w.rotation.y = ry; inner.add(w); if (o.onPart) o.onPart(w); }).catch(() => {}).finally(() => { if (--left === 0) fail(); });
+  return g;
+}
 // wooden scaffold shown around a building under construction
 export function scaffold(w) { const g = new THREE.Group(), h = w * 0.7; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(g, 0.15, h, 0.15, '#a0683a', x * w / 2, 0, z * w / 2); for (const y of [h * 0.45, h]) { box(g, w, 0.12, 0.12, '#a0683a', 0, y, -w / 2); box(g, w, 0.12, 0.12, '#a0683a', 0, y, w / 2); box(g, 0.12, 0.12, w, '#a0683a', -w / 2, y, 0); box(g, 0.12, 0.12, w, '#a0683a', w / 2, y, 0); } return g; }

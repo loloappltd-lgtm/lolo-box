@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BUILDINGS, upgradeCost } from './data/buildings.js';
 import { N, T, tileToWorld, worldToTile } from './world.js';
-import { buildingMesh, scaffold } from './models.js';
+import { buildingMesh, scaffold, putModel, STAGES } from './models.js';
 
 export class BuildingManager {
   constructor(scene, world, state, eco) {
@@ -26,14 +26,15 @@ export class BuildingManager {
   upgrade(b) { const d = BUILDINGS[b.type]; if (b.level >= d.maxLevel) return { ok: false, why: 'ده أعلى مستوى' }; if (b.progress < 1 || b.up) return { ok: false, why: 'استنى لما البنا يخلص' }; const c = upgradeCost(d, b.level); if (!this.eco.spend(c)) return { ok: false, why: 'محتاج: ' + this.eco.missing(c) }; b.up = 0.0001; this.mesh(b); return { ok: true }; }
   mesh(b) {
     const old = this.view.get(b.uid); if (old) this.root.remove(old.g);
-    const d = BUILDINGS[b.type], g = buildingMesh(b.type), [x, z] = this.center(b); g.position.set(x, 0, z); g.userData.uid = b.uid;
-    const sc = (b.progress < 1 || b.up) ? scaffold(d.size * T * 0.9) : null; if (sc) g.add(sc);
-    const bar = new THREE.Group(), bg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.3), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })), fg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.2), new THREE.MeshBasicMaterial({ color: '#36e07a', depthTest: false })); fg.position.z = 0.01; bar.add(bg, fg); bar.renderOrder = 10; bg.renderOrder = 10; fg.renderOrder = 11; bar.position.y = d.size * T * 0.75 + 1.2; bar.visible = !!sc; g.add(bar);
+    const d = BUILDINGS[b.type], building = b.progress < 1, g = building ? new THREE.Group() : buildingMesh(b.type, { variant: b.uid }), [x, z] = this.center(b); g.position.set(x, 0, z); g.userData.uid = b.uid;
+    if (building) { g.userData.inner = new THREE.Group(); g.add(g.userData.inner); g.userData.stages = STAGES.map((n, k) => { const s = new THREE.Group(); s.visible = false; g.add(s); putModel(s, n, 0, 0, Math.PI / 6, { w: d.size * T * 0.85 }); return s; }); }
+    const sc = b.up ? scaffold(d.size * T * 0.9) : null; if (sc) g.add(sc);
+    const bar = new THREE.Group(), bg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.3), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })), fg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.2), new THREE.MeshBasicMaterial({ color: '#36e07a', depthTest: false })); fg.position.z = 0.01; bar.add(bg, fg); bar.renderOrder = 10; bg.renderOrder = 10; fg.renderOrder = 11; bar.position.y = d.size * T * 0.75 + 1.2; bar.visible = !!sc || building; g.add(bar);
     const lv = new THREE.Group(); g.add(lv);
     this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv }); this.decorLevel(b); this.apply(b);
   }
   decorLevel(b) { const v = this.view.get(b.uid); v.lv.clear(); for (let k = 1; k < b.level; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#ffb800', emissiveIntensity: 0.5 })); s.position.set(-0.5 + (k - 1) * 1, BUILDINGS[b.type].size * T * 0.7 + 0.4, 0); s.scale.z = 0.4; v.lv.add(s); } }
-  apply(b) { const v = this.view.get(b.uid); if (!v) return; const p = b.up ? b.up : b.progress; const inner = v.g.userData.inner; inner.scale.y = b.progress < 1 ? 0.12 + 0.88 * b.progress : 1; v.fg.scale.x = Math.max(0.01, p); v.fg.position.x = -1.15 * (1 - p); }
+  apply(b) { const v = this.view.get(b.uid); if (!v) return; const p = b.up ? b.up : b.progress; const st = v.g.userData.stages; if (st) { const k = Math.min(2, Math.floor(b.progress * 3)); st.forEach((s, n) => (s.visible = n === k)); } v.fg.scale.x = Math.max(0.01, p); v.fg.position.x = -1.15 * (1 - p); }
   remove(b) { this.occupy(b, false); const v = this.view.get(b.uid); if (v) this.root.remove(v.g); this.view.delete(b.uid); this.s.buildings.splice(this.s.buildings.indexOf(b), 1); }
   // advance construction and upgrades; returns the list of buildings that finished this step
   tick(dt, t, cam) {
@@ -51,7 +52,7 @@ export class BuildingManager {
   // placement ghost
   showGhost(type, i, j) {
     const d = BUILDINGS[type];
-    if (!this.ghost || this.ghost.type !== type) { this.hideGhost(); const g = buildingMesh(type); g.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.65; m.castShadow = false; } });
+    if (!this.ghost || this.ghost.type !== type) { this.hideGhost(); const ghostify = (o) => o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.65; m.castShadow = false; } }); const g = buildingMesh(type, { onPart: ghostify }); ghostify(g);
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(d.size * T, d.size * T), new THREE.MeshBasicMaterial({ color: '#36e07a', transparent: true, opacity: 0.45, depthWrite: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.06; g.add(pad); g.userData.pad = pad; this.root.add(g); this.ghost = { type, g }; }
     i = Math.max(0, Math.min(N - d.size, i)); j = Math.max(0, Math.min(N - d.size, j));
     const [x, z] = tileToWorld(i, j); this.ghost.g.position.set(x - T / 2 + d.size * T / 2, 0, z - T / 2 + d.size * T / 2); this.ghost.i = i; this.ghost.j = j;
