@@ -23,5 +23,11 @@ Served as a static folder: `/home/backend/public/games/lolo-kingdoms/` → `http
 - Trees: stylized nature kit already used in LOLO BOX (CC0) — `assets/nature/`.
 - Buildings, palms, map: original, generated in code. Font: Baloo Bhaijaan 2 (OFL).
 
-## Not in phase 1
-Enemies, combat, training, stone/gold/iron production, campaign, AI kingdoms, walls/gates/towers.
+## Docs and tools
+- `DEPLOY.md` — staging / production steps (staging first, production only after approval).
+- `assets/manifest.json` + `assets/ASSETS.md` — replaceable assets and their specs.
+- `asset-check.html` — renders every asset inside the game renderer and flags budget problems.
+- `tools/gen-terrain.py` — regenerates the terrain textures.
+
+## Not built yet
+Enemies, combat, training, stone/gold/iron production, campaign, AI kingdoms, walls/gates/towers (next phase).
