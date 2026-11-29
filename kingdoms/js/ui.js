@@ -7,6 +7,7 @@ import { MISSIONS } from './data/missions.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { UNITS, UNIT_ORDER, isReady } from './data/units.js';
 import { BUILDINGS as BD } from './data/buildings.js';
+import { NAME_A, NAME_B, EMOTES, GIFT_RES, kingdomName } from './data/social.js';
 import { N, T } from './world.js';
 import { TERRITORIES, CAMP } from './data/campaign.js';
 import { t, L, lang, setLang } from './i18n.js';
@@ -35,7 +36,9 @@ export class UIManager {
       <div id="cap"></div>
       <div id="side"><button id="bArmy" class="act-btn">⚔️<small>${t('army')}</small></button><button id="bMap" class="act-btn on">🗺️<small>${t('map')}</small></button><button id="bMis" class="act-btn">📜<small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>${t('castle')}</small></button><button id="bAch" class="act-btn">🏆<small>${t('achievements')}</small></button></div>
       <button id="bBuild">🏗️<span>${t('build')}</span></button>
-      <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button>
+      <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}">🌍<small>${t('online')}</small><em id="netBadge"></em></button>
+      <div id="net" class="panel"><div class="hd">${t('onlineTitle')}<button class="x" data-x="net">✕</button></div><div class="ntabs"><button data-nt="board" class="on">🏆 ${t('ntBoard')}</button><button data-nt="inbox">📬 ${t('ntInbox')}</button><button data-nt="name">🏰 ${t('ntName')}</button></div><div class="list"></div></div>
+      <div id="visit"></div>
       <div id="camp" class="panel"><div class="hd">${t('campTitle')}<button class="x" data-x="camp">✕</button></div><div class="inc"></div><div class="list"></div></div>
       <div id="menu"><div class="tabs">${BUILD_CATS.map((c, k) => `<button class="tab${k ? '' : ' on'}" data-cat="${c.id}"><i>${c.i}</i><span>${L(c)}</span></button>`).join('')}</div><div class="cards"></div><button class="x mx" data-x="menu">✕</button></div>
       <div id="place"><button id="pNo" class="pbtn no"><b>✕</b><span>${t('cancel')}</span></button><div class="why"></div><button id="pOk" class="pbtn yes"><b>✓</b><span>${t('confirm')}</span></button></div>
@@ -53,7 +56,7 @@ export class UIManager {
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
     document.body.appendChild(root); this.bind(); if (this.g.playing) this.update();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
@@ -64,6 +67,14 @@ export class UIManager {
     $('#bAch').onclick = () => this.toggle('ach', () => this.renderAch());
     $('#bSet').onclick = () => this.toggle('set', () => this.renderSettings());
     $('#bCamp').onclick = () => this.toggle('camp', () => this.renderCamp());
+    $('#bNet').onclick = () => this.toggle('net', () => this.renderNet(this.nt || 'board'));
+    document.querySelectorAll('[data-nt]').forEach((b) => (b.onclick = () => { this.renderNet(b.dataset.nt); sfx('click'); }));
+    $('#net').addEventListener('click', (e) => { const v = e.target.closest('[data-visit]'); if (v) { g.visit(v.dataset.visit); return; }
+      const c = e.target.closest('[data-claim-n]'); if (c) { g.claimInbox([+c.dataset.claimN]).then(() => this.renderNet('inbox')); return; }
+      const all = e.target.closest('[data-claim-all]'); if (all) { g.claimInbox(this.inboxOpen || []).then(() => this.renderNet('inbox')); return; }
+      const w = e.target.closest('[data-wa]'); if (w) { this.pick = Object.assign(this.pick || {}, { a: +w.dataset.wa }); this.renderNet('name'); sfx('click'); return; }
+      const w2 = e.target.closest('[data-wb]'); if (w2) { this.pick = Object.assign(this.pick || {}, { b: +w2.dataset.wb }); this.renderNet('name'); sfx('click'); return; }
+      if (e.target.closest('#nameOk')) { const p = this.pick || {}; g.net.setName(p.a, p.b).then((nm) => { this.toast(t('nameSaved', { n: kingdomName(nm, lang()) })); sfx('coin'); g.save(); this.renderNet('name'); }).catch(() => this.toast(t('netFail'))); } });
     $('#camp').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { $('#camp').classList.remove('on'); g.enemy.goTo(b.dataset.go); sfx('click'); } });
     $('#sCamp').onclick = () => { $('#start').classList.add('off'); g.begin(false).then(() => { $('#camp').classList.add('on'); this.renderCamp(); }); };
     const mini = $('#mini'), setMini = (on, big) => { mini.classList.toggle('on', on); if (big !== undefined) mini.classList.toggle('big', big); $('#bMap').classList.toggle('on', on); if (on) this.drawMap(); };
@@ -178,6 +189,27 @@ export class UIManager {
     const html = ACHIEVEMENTS.map((a) => { const [c, tt] = a.check(this.g), done = got.includes(a.id); return `<div class="mi ${done ? 'ready' : ''}"><span class="ic">${done ? a.i : '🔒'}</span><div class="tx"><b>${L(a)}</b><small>${costTxt(a.reward)} · ⭐ ${a.xp} XP</small><div class="pr"><i style="width:${done ? 100 : Math.min(100, (c / tt) * 100)}%"></i></div></div><div class="rw">${done ? '🏆' : `<span>${Math.min(c, tt)}/${tt}</span>`}</div></div>`; }).join('');
     if (this.lastAch === html) return; this.lastAch = html; $('#ach .list').innerHTML = html;
   }
+  // ---------- online ----------
+  netState() { const N = this.g.net, me = N.me, b = $('#netBadge'); $('#bNet').classList.toggle('off', !me); const n = me ? me.unread || 0 : 0; b.textContent = n || ''; b.style.display = n ? 'grid' : 'none'; if ($('#net').classList.contains('on')) this.renderNet(this.nt); }
+  async renderNet(tab) {
+    this.nt = tab; document.querySelectorAll('[data-nt]').forEach((b) => b.classList.toggle('on', b.dataset.nt === tab)); const N = this.g.net, L0 = $('#net .list');
+    if (!N.canLogin) { L0.innerHTML = `<div class="nmsg">${t('needLolo')}</div>`; return; }
+    if (!N.me) { await N.hello(); if (!N.me) { L0.innerHTML = `<div class="nmsg">${t('offline')}</div>`; return; } }
+    if (tab === 'name' || !N.me.name) { if (tab !== 'name') { this.nt = 'name'; document.querySelectorAll('[data-nt]').forEach((b) => b.classList.toggle('on', b.dataset.nt === 'name')); }
+      const p = this.pick || (N.me.name ? { a: N.me.name.a, b: N.me.name.b } : { a: 0, b: 0 }); this.pick = p; const en = lang() === 'en';
+      L0.innerHTML = `<div class="nmsg">${N.me.name ? t('yourName') + ' <b>' + kingdomName(N.me.name, lang()) + '</b>' : t('pickName')}</div><div class="words">${NAME_A.map((w, k) => `<button data-wa="${k}" class="${p.a === k ? 'on' : ''}">${en ? w[1] : w[0]}</button>`).join('')}</div><div class="words">${NAME_B.map((w, k) => `<button data-wb="${k}" class="${p.b === k ? 'on' : ''}">${en ? w[1] : w[0]}</button>`).join('')}</div><div class="nprev">${kingdomName({ a: p.a, b: p.b, n: '…' }, lang())}</div><button id="nameOk" class="ok">${t('nameSave')}</button>`; return; }
+    if (tab === 'board') { let B; try { B = await N.board(); } catch (e) { L0.innerHTML = `<div class="nmsg">${t('offline')}</div>`; return; }
+      const row = (x, mine) => `<div class="mi lb${mine ? ' me' : ''}"><span class="ic">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span><div class="tx"><b>${kingdomName(x.name, lang())}</b><small>${t('lvShort')} ${x.level} · ⚡ ${x.power} · 🏳️ ${x.freed}</small></div><div class="rw">${mine ? `<small>${t('you')}</small>` : `<button class="ok" data-visit="${x.id}">👀 ${t('visitBtn')}</button>`}</div></div>`;
+      L0.innerHTML = B.top.map((x) => row(x, x.id === N.me.id)).join('') + (B.me && B.me.rank > B.top.length ? row(B.me, true) : '') + (B.top.length ? '' : `<div class="nmsg">${t('boardEmpty')}</div>`); return; }
+    if (tab === 'inbox') { let I; try { I = await N.inbox(); } catch (e) { L0.innerHTML = `<div class="nmsg">${t('offline')}</div>`; return; }
+      this.inboxOpen = I.filter((x) => !x.done).map((x) => x.n);
+      const line = (x) => x.kind === 'gift' ? t('gotGift', { f: kingdomName(x.fromName, lang()), n: x.amount, r: RESOURCES.find((r) => r.id === x.res).i }) : (() => { const e = EMOTES.find((m) => m.id === x.e) || EMOTES[0]; return `${e.i} ${kingdomName(x.fromName, lang())}: «${L(e)}»`; })();
+      L0.innerHTML = (this.inboxOpen.length ? `<button class="ok wide" data-claim-all="1">${t('claimAll')}</button>` : '') + (I.length ? I.map((x) => `<div class="mi${x.done ? ' done' : ''}"><div class="tx"><b>${line(x)}</b></div><div class="rw">${x.done ? '✅' : `<button class="ok" data-claim-n="${x.n}">${x.kind === 'gift' ? t('take') : t('ok')}</button>`}</div></div>`).join('') : `<div class="nmsg">${t('inboxEmpty')}</div>`); }
+  }
+  // the bar shown while visiting another kingdom: its name, preset messages, gifts, and the way home
+  visitBar(k) { const el = $('#visit'), id = k.id;
+    el.innerHTML = `<div class="vh"><b>🏰 ${kingdomName(k.name, lang())}</b><small>${t('lvShort')} ${k.level} · ⚡ ${k.power} · 🏳️ ${k.freed}</small></div><div class="vrow">${EMOTES.map((e) => `<button data-emo="${e.id}" title="${L(e)}">${e.i}</button>`).join('')}</div><div class="vrow">${GIFT_RES.map((r) => `<button data-gift="${r}" class="g">🎁${RESOURCES.find((x) => x.id === r).i}</button>`).join('')}</div><button class="home" id="vHome">🏠 ${t('myKingdom')}</button>`;
+    el.classList.add('on'); el.onclick = (e) => { const m = e.target.closest('[data-emo]'); if (m) return this.g.sendEmote(id, m.dataset.emo); const gb = e.target.closest('[data-gift]'); if (gb) return this.g.sendGift(id, gb.dataset.gift); if (e.target.closest('#vHome')) this.g.goHome(); }; }
   // campaign: every territory with its enemy army, a hint, the reward and the income it gives once free
   renderCamp() {
     const E = this.g.enemy; if (!E) return; const inc = E.incomeTotal(), incTxt = Object.keys(inc).length ? Object.entries(inc).map(([k, v]) => `${RESOURCES.find((r) => r.id === k).i} +${v}`).join('  ') + t('perMin') : '—';
