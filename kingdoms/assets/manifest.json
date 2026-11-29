@@ -126,6 +126,16 @@
       "use": "Spearman (army)",
       "file": "assets/units/Barbarian.glb",
       "status": "placeholder"
+    },
+    "unit.catapult": {
+      "use": "Catapult (army, siege). Wheels must be child nodes named 'wheel*' so they roll; front faces +X",
+      "file": "assets/castle/siege-catapult.glb",
+      "status": "placeholder (Kenney Castle Kit, CC0)"
+    },
+    "unit.horse": {
+      "use": "Cavalry horse. Today a code-built low-poly horse (js/army.js makeHorse); a rigged horse model can replace it later",
+      "file": "",
+      "status": "placeholder (code-built)"
     }
   }
 }

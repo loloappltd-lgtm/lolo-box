@@ -16,7 +16,7 @@ import { t, L } from './i18n.js';
 import { settings, sfx, music } from './audio.js';
 import { BUILDINGS } from './data/buildings.js';
 import { START } from './data/resources.js';
-import { START_ARMY } from './data/units.js';
+import { START_ARMY, ARMY_V2_GIFT } from './data/units.js';
 import { nearestFree } from './path.js';
 import { loadManifest } from './models.js';
 import { createPost } from './post.js';
@@ -44,7 +44,7 @@ class GameManager {
   // start (continue the saved kingdom, or a fresh one)
   async begin(fresh) {
     if (fresh) this.saver.clear(); const saved = fresh ? null : this.saver.load();
-    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [] } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1 };
+    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1 } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2 };
     if (!this.state.missions) this.state.missions = { claimed: [] }; if (!this.state.stats) this.state.stats = { moves: 0 }; for (const k of ['built', 'foodMade', 'woodMade', 'missionsDone', 'wins', 'maxPop']) if (this.state.stats[k] == null) this.state.stats[k] = 0;
     this.progress = new ProgressManager(this.state);
     this.eco = new EconomyManager(this.state); this.pop = new PopulationManager(this.state, this.eco);
@@ -56,12 +56,15 @@ class GameManager {
     this.army = new ArmyManager(this.scene, this.world, this.state);
     try { await this.army.ready; } catch (e) { console.warn('units failed', e); }
     this.vill = new VillagerManager(this.scene, this.world, this.state, this.bm, this.army); this.vill.ready.catch((e) => console.warn('villagers failed', e));
-    if (saved && saved.units) for (const u of saved.units) this.army.spawn(u.type, u.x, u.z, u.hp);
-    else { const [cx, cz] = this.bm.center(this.castle), [i0, j0] = worldToTile(cx, cz + 9); START_ARMY.forEach((t, k) => { const f = nearestFree(this.world, i0 - 2 + (k % 3) * 2, j0 + ((k / 3) | 0) * 2) || [i0, j0], [x, z] = tileToWorld(...f); this.army.spawn(t, x, z); }); }
+    if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) if (s.st === 'move' && s.g) { const u = this.army.units.find((o) => o.uid === s.uid); if (u) this.army.moveGroup([u], s.g[0], s.g[1]); } }
+    else this.spawnNear(START_ARMY);
+    if (this.state.armyV < 2) { this.spawnNear(ARMY_V2_GIFT, 3); this.state.armyV = 2; } // kingdoms saved before cavalry/catapult get one of each, once
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(saved ? t('welcomeBack') : t('welcome')); music(true);
     this.save();
   }
+  // place new units in rows in front of the castle gate (skips tiles that are not walkable)
+  spawnNear(types, row0 = 0) { const [cx, cz] = this.bm.center(this.castle), [i0, j0] = worldToTile(cx, cz + 9); types.forEach((t, k) => { const f = nearestFree(this.world, i0 - 2 + (k % 3) * 2, j0 + (row0 + ((k / 3) | 0)) * 2) || [i0, j0], [x, z] = tileToWorld(...f); this.army.spawn(t, x, z); }); }
   focusCastle(snap) { if (!this.castle) return; const [x, z] = this.bm.center(this.castle); this.cam.focus(x, z + 2, snap); }
   // ---------- input ----------
   tap(sx, sy) {
@@ -89,7 +92,7 @@ class GameManager {
   victory() { this.state.stats.wins++; this.progress.add(XP.victory, 'victory'); }
   applyQuality(first) { const hi = settings.quality === 'high'; this.post = null; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
   toMenu() { this.save(); music(false); location.reload(); }
-  save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
+  save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
   // ---------- loop ----------
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;

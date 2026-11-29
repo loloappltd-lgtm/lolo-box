@@ -15,7 +15,7 @@ const AR = {
   levelUp: 'مستوى جديد!', levelUpMsg: 'وصلت للمستوى {l} 🎉', unlocked: 'اتفتح:', reward: 'المكافأة:', ok: 'تمام', lockedPhase: '🔒 المبنى ده هيتفتح في مرحلة جاية', lockedLevel: '🔒 المبنى ده بيتفتح في المستوى {l}',
   achDone: '🏆 إنجاز جديد: {n}', mapHint: 'اضغط على أي مكان في الخريطة عشان تروحله',
   info_build: '🔨 بيتبني… {p}%', info_up: '⬆️ بيتطوّر… {p}%', info_house: '🏠 بيسكّن {n} فرد', info_store: '📦 سعة تخزين +{n}', info_prod: '{i} الإنتاج: {n} {r} في الدقيقة', info_workers: '👷 العمال: {a}/{b}', info_moreHouses: ' — ابني بيوت عشان سكان أكتر', info_hp: '❤️ الصحة: {a}/{b}', upTo: '⬆️ طوّر لمستوى {l} · {c}', maxLv: '⭐ أعلى مستوى', lvShort: 'مستوى',
-  armyTitle: 'الجيش', selAll: 'الكل', stop: 'إيقاف', toCastle: 'للقلعة', deselect: 'إلغاء التحديد', stopped: '✋ {n} جندي وقفوا', goingHome: '🏰 {n} جندي راجعين للقلعة',
+  armyTitle: 'الجيش', selAll: 'الكل', stop: 'إيقاف', toCastle: 'للقلعة', deselect: 'إلغاء التحديد', selTotal: 'المحدد / كل الجيش', stopped: '✋ {n} جندي وقفوا', goingHome: '🏰 {n} جندي راجعين للقلعة',
   why_out: 'برّه الخريطة', why_busy: 'المكان مشغول', why_farm: 'المزرعة لازم على أرض خضرا 🌱', why_water: 'مينفعش تبني على المية', why_ground: 'الأرض دي مينفعش يتبني عليها', why_tree: 'لازم يكون قريب من الشجر 🌳', why_plaza: 'خلّي مساحة حوالين القلعة 🏰', why_road: 'ده طريق بوابة القلعة 🛣️', why_need: 'محتاج: {m}', why_max: 'ده أعلى مستوى', why_wait: 'استنى لما البنا يخلص', why_level: 'محتاج المستوى {l}',
 };
 const EN = {
@@ -34,7 +34,7 @@ const EN = {
   levelUp: 'Level up!', levelUpMsg: 'You reached level {l} 🎉', unlocked: 'Unlocked:', reward: 'Reward:', ok: 'OK', lockedPhase: '🔒 This building comes in a later phase', lockedLevel: '🔒 This building unlocks at level {l}',
   achDone: '🏆 New achievement: {n}', mapHint: 'Tap anywhere on the map to go there',
   info_build: '🔨 Building… {p}%', info_up: '⬆️ Upgrading… {p}%', info_house: '🏠 Homes {n} people', info_store: '📦 Storage +{n}', info_prod: '{i} Makes {n} {r} per minute', info_workers: '👷 Workers: {a}/{b}', info_moreHouses: ' — build houses for more people', info_hp: '❤️ Health: {a}/{b}', upTo: '⬆️ Upgrade to level {l} · {c}', maxLv: '⭐ Max level', lvShort: 'Level',
-  armyTitle: 'Army', selAll: 'All', stop: 'Stop', toCastle: 'Castle', deselect: 'Deselect', stopped: '✋ {n} soldiers stopped', goingHome: '🏰 {n} soldiers heading to the castle',
+  armyTitle: 'Army', selAll: 'All', stop: 'Stop', toCastle: 'Castle', deselect: 'Deselect', selTotal: 'Selected / whole army', stopped: '✋ {n} soldiers stopped', goingHome: '🏰 {n} soldiers heading to the castle',
   why_out: 'Outside the map', why_busy: 'This spot is taken', why_farm: 'Farms need green land 🌱', why_water: 'You can’t build on water', why_ground: 'You can’t build on this ground', why_tree: 'Must be near trees 🌳', why_plaza: 'Keep space around the castle 🏰', why_road: 'That’s the castle road 🛣️', why_need: 'Need: {m}', why_max: 'Already max level', why_wait: 'Wait for construction to finish', why_level: 'Needs level {l}',
 };
 let LANG = 'ar'; try { LANG = localStorage.getItem('lolo_kingdoms_lang') || 'ar'; } catch (e) {}

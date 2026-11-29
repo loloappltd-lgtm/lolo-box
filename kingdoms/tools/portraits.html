@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOLO KINGDOMS — unit portraits</title>
+<style>body{margin:0;background:#2a1f5c;color:#fff;font:13px system-ui,sans-serif}#o{display:flex;gap:10px;padding:10px;flex-wrap:wrap}figure{margin:0;text-align:center}img{width:128px;height:128px;background:#ffd98a;border-radius:12px}</style>
+<script type="importmap">{"imports":{"three":"./js/lib/three.module.js"}}</script>
+</head>
+<body>
+<div id="o"></div>
+<script type="module">
+// Renders one 256×256 transparent portrait per unit type with the same models the game uses.
+// Open kingdoms/tools/portraits.html through a local web server (paths resolve from kingdoms/ via <base>); window.__P holds { id: dataURL } when done.
+// Save them as assets/units/portraits/<id>.png (the army panel shows them).
+import * as THREE from 'three';
+import { loadManifest } from './js/models.js';
+import { ArmyManager } from './js/army.js';
+import { UNIT_ORDER } from './js/data/units.js';
+await loadManifest();
+const S = 256, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(S, S); r.setClearColor(0, 0); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#dff0ff', '#c98a4a', 1.6)); const sun = new THREE.DirectionalLight('#fff1d6', 2.6); sun.position.set(-3, 6, 5); sc.add(sun);
+const world = { walkable: () => true }, state = {}, army = new ArmyManager(sc, world, state); await army.ready;
+const out = {}, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+for (const id of UNIT_ORDER) {
+  const u = army.spawn(id, 0, 0); if (!u) continue; u.yaw = 0.55; u.g.rotation.y = u.yaw; u.hb.visible = false; u.ring.visible = false; if (u.mixer) u.mixer.update(0.4);
+  const b = new THREE.Box3().setFromObject(u.body), c = b.getCenter(new THREE.Vector3()), h = b.max.y - b.min.y, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), veh = u.d.body !== 'character', f = veh ? Math.max(h * 0.62, w * 0.5) * 1.12 : h * 0.44, ly = veh ? c.y : b.min.y + h * 0.66, d = f / Math.tan(THREE.MathUtils.degToRad(15)); // soldiers: head and chest; horse and catapult: whole
+  cam.position.set(c.x, ly + d * 0.3, c.z + d); cam.lookAt(c.x, ly, c.z);
+  r.render(sc, cam); out[id] = r.domElement.toDataURL('image/png'); u.g.visible = false;
+  document.getElementById('o').insertAdjacentHTML('beforeend', `<figure><img src="${out[id]}"><figcaption>${id}</figcaption></figure>`);
+}
+window.__P = out; document.title = 'done';
+</script>
+</body>
+</html>

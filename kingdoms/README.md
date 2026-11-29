@@ -12,7 +12,8 @@ Served as a static folder: `/home/backend/public/games/lolo-kingdoms/` → `http
 | `js/buildings.js` | BuildingManager — placement rules, construction time, upgrades, scaffolds, picking, ghost |
 | `js/economy.js` | EconomyManager — balances, storage cap, production, food upkeep (never negative) |
 | `js/population.js` | PopulationManager — housing, growth, workers assignment, happiness |
-| `js/army.js` + `js/path.js` | ArmyManager — animated soldiers, tap/drag selection, group moves, A* pathfinding, separation |
+| `js/army.js` + `js/path.js` | ArmyManager — 5 unit types (swordsman, spearman, archer, cavalry, catapult), tap/drag/type selection, group moves with formations, per-type speed and size, A* pathfinding, separation, stable unit ids in the save |
+| `tools/portraits.html` | renders the unit portraits shown in the army panel (`assets/units/portraits/*.png`) |
 | `js/save.js` | SaveManager — localStorage save per Lolo account (id read from the app's ?token=) |
 | `js/ui.js` + `css/ui.css` | UIManager — resource bar, build menu, placement confirm, panels, toasts (Arabic, RTL) |
 | `js/models.js` | glTF instancing + original low-poly building meshes |
@@ -20,6 +21,7 @@ Served as a static folder: `/home/backend/public/games/lolo-kingdoms/` → `http
 
 ## Assets
 - Soldiers and weapons: KayKit Adventurers 2.0 (CC0, Kay Lousberg) — `assets/units/`.
+- Catapult: Kenney Castle Kit (CC0) — `assets/castle/siege-catapult.glb`. Cavalry horse and spear: built in code (placeholders).
 - Trees: stylized nature kit already used in LOLO BOX (CC0) — `assets/nature/`.
 - Buildings, palms, map: original, generated in code. Font: Baloo Bhaijaan 2 (OFL).
 

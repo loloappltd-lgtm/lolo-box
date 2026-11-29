@@ -5,7 +5,7 @@ import { RESOURCES } from './data/resources.js';
 import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.js';
 import { MISSIONS } from './data/missions.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
-import { UNITS } from './data/units.js';
+import { UNITS, UNIT_ORDER, isReady } from './data/units.js';
 import { N, T } from './world.js';
 import { t, L, lang, setLang } from './i18n.js';
 import { settings, saveSettings, sfx, music } from './audio.js';
@@ -41,7 +41,7 @@ export class UIManager {
       <div id="ach" class="panel"><div class="hd">${t('achTitle')}<button class="x" data-x="ach">✕</button></div><div class="list"></div></div>
       <div id="set" class="panel"><div class="hd">${t('setTitle')}<button class="x" data-x="set">✕</button></div><div class="list"></div></div>
       <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig">⤢</button><button id="mHide">✕</button></div>
-      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aHome">🏰<span>${t('toCastle')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
+      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><em class="tot"></em><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aHome">🏰<span>${t('toCastle')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
       <div id="toast"></div>
       <div id="lvUp" class="modal"><div class="box"><div class="kav">${KING_SVG}</div><h2>${t('levelUp')}</h2><p class="m"></p><div class="rw"></div><button class="ok" id="lvOk">${t('ok')}</button></div></div>
       <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button class="ghost dis">${t('campaignSoon')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
@@ -118,7 +118,9 @@ export class UIManager {
     $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); document.body.classList.toggle('armymode', on); if (!on || !this.g.army) return;
     const a = this.g.army, n = a.sel.size, c = a.counts(), total = a.units.length;
     $('#armyBar .t').textContent = n ? t('armySel', { n }) : t('armyHint');
-    const html = Object.keys(UNITS).filter((k) => UNITS[k].ready).map((k) => { const u = UNITS[k], x = c[k] || { all: 0, sel: 0 }; return `<button class="ut${x.sel ? ' on' : ''}" data-ut="${k}" ${x.all ? '' : 'disabled'}><i>${u.i}</i><span>${L(u)}</span><b>${x.sel ? x.sel + '/' : ''}${x.all}</b></button>`; }).join('') + `<span class="tot">👥 ${total}</span>`;
+    // one chip per unit type (portrait, icon, name, selected/all); locked types show a lock and can't be tapped
+    const html = UNIT_ORDER.map((k) => { const u = UNITS[k], x = c[k] || { all: 0, sel: 0 }, lock = !isReady(k); return `<button class="ut${x.sel ? ' on' : ''}${lock ? ' lock' : ''}" data-ut="${k}" title="${L(u)}" ${x.all && !lock ? '' : 'disabled'}><span class="pf"><img src="assets/units/portraits/${k}.png" alt="" onerror="this.remove()"><i>${lock ? '🔒' : u.i}</i></span><span class="nm">${L(u)}</span><b>${x.sel ? x.sel + '/' : ''}${x.all}</b></button>`; }).join('');
+    $('#armyBar .tot').innerHTML = `👥 <b>${n}</b>/${total}`; $('#armyBar .tot').title = t('selTotal');
     if (this.lastArmy !== html) { this.lastArmy = html; $('#armyBar .types').innerHTML = html; }
     $('#aStop').disabled = $('#aClear').disabled = !n; $('#aHome').disabled = !total;
   }
