@@ -18,7 +18,7 @@
 // guard       metres: how far a defending unit walks from its post to hit an enemy, before walking back
 // vsBuilding  stored for the siege phase (NOT used now: buildings can't be damaged in this phase)
 export const COMBAT = {
-  swordsman: { maxHp: 120, defense: 7, attack: 11, range: 0.6, attackSpeed: 0.9, windup: 0.3, projectile: null,
+  swordsman: { maxHp: 108, defense: 7, attack: 11, range: 0.6, attackSpeed: 0.9, windup: 0.3, projectile: null,
     bonus: { spearman: 1.4, archer: 1.2 }, sight: 18, guard: 4, vsBuilding: 1 },
   spearman: { maxHp: 110, defense: 5, attack: 11, range: 1.2, attackSpeed: 0.9, windup: 0.3, projectile: null,
     bonus: { cavalry: 2.6, catapult: 1.3 }, sight: 18, guard: 4, vsBuilding: 1 },
