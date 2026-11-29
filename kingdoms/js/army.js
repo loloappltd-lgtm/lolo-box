@@ -3,12 +3,13 @@
 // health bars, selection rings. (Combat, enemies and training come in the next phase.)
 import * as THREE from 'three';
 import { clone as skClone } from './lib/utils/SkeletonUtils.js';
-import { loadModel } from './models.js';
+import { loadModel, assetFile } from './models.js';
 import { UNITS } from './data/units.js';
 import { tileToWorld, worldToTile } from './world.js';
 import { findPath, formation, nearestFree } from './path.js';
 
-const H = 1.6; // unit height in world units
+const H = 1.6;
+const CHAR = { Knight: 'char.soldier', Ranger: 'char.archer', Barbarian: 'char.spearman' }; // model -> manifest id // unit height in world units
 export class ArmyManager {
   constructor(scene, world, state) { this.scene = scene; this.world = world; this.s = state; this.units = []; this.sel = new Set(); this.ready = this.load(); this.root = new THREE.Group(); scene.add(this.root); }
   async load() {
@@ -17,7 +18,7 @@ export class ArmyManager {
     this.clips = {}; for (const c of [...gen.animations, ...mov.animations]) this.clips[c.name] = c;
     this.models = {}; this.weapons = {};
     const models = [...new Set(Object.values(UNITS).filter((u) => u.ready).map((u) => u.model))], weps = [...new Set(Object.values(UNITS).filter((u) => u.ready).flatMap((u) => [u.right, u.left]).filter(Boolean))];
-    await Promise.all([...models.map(async (m) => { this.models[m] = await loadModel(U + m + '.glb'); }), ...weps.map(async (w) => { this.weapons[w] = await loadModel(U + w + '.gltf'); })]);
+    await Promise.all([...models.map(async (m) => { this.models[m] = await loadModel(assetFile(CHAR[m], U + m + '.glb')); }), ...weps.map(async (w) => { this.weapons[w] = await loadModel(U + w + '.gltf'); })]);
   }
   spawn(type, x, z, hp) {
     const d = UNITS[type], src = this.models[d.model]; if (!src) return null;

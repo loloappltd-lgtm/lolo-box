@@ -4,14 +4,15 @@
 // The number of visible people follows the population (capped for phone performance).
 import * as THREE from 'three';
 import { clone as skClone } from './lib/utils/SkeletonUtils.js';
-import { loadModel, putModel } from './models.js';
+import { loadModel, putModel, assetFile } from './models.js';
 import { BUILDINGS } from './data/buildings.js';
 import { T, tileToWorld, worldToTile } from './world.js';
 import { findPath, nearestFree } from './path.js';
 
 const MOBILE = matchMedia('(pointer: coarse)').matches;
 const MAX = MOBILE ? 10 : 14, H = 1.45, SPEED = 2.4;
-const LOOK = { farm: 'Rogue_Hooded', wood: 'Rogue', build: 'Barbarian', idle: 'Mage', guard: 'Knight' };
+const LOOK = { farm: 'char.farmer', wood: 'char.worker', build: 'char.builder', idle: 'char.resident', guard: 'char.soldier' }; // role -> manifest id
+const DEF = { 'char.farmer': 'Rogue_Hooded', 'char.worker': 'Rogue', 'char.builder': 'Barbarian', 'char.resident': 'Mage', 'char.soldier': 'Knight' };
 
 export class VillagerManager {
   constructor(scene, world, state, bm, army) {
@@ -20,7 +21,7 @@ export class VillagerManager {
   }
   async load() {
     await this.army.ready; const clips = this.army.clips; this.models = {};
-    await Promise.all([...new Set(Object.values(LOOK))].map(async (m) => { this.models[m] = this.army.models[m] || await loadModel('assets/units/' + m + '.glb'); }));
+    await Promise.all([...new Set(Object.values(LOOK))].map(async (m) => { this.models[m] = await loadModel(assetFile(m, 'assets/units/' + DEF[m] + '.glb')); }));
     this.log = await loadModel('assets/hex/resource_lumber.gltf').catch(() => null);
     this.clips = clips;
     const [cx, cz] = this.bm.center(this.castle()), E = 7.2; // two guards walking around the walls

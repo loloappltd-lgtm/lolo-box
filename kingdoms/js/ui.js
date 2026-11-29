@@ -1,96 +1,143 @@
-// LOLO KINGDOMS — UIManager: resource bar, action buttons (build / army / map / missions / castle), build sheet,
-// placement confirm, building panel, missions panel, map overlay, toasts, start screen.
+// LOLO KINGDOMS — UIManager: king + level bar, resource bar, mini map, side buttons (army / map / missions / castle /
+// achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
+// level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
 import { RESOURCES } from './data/resources.js';
 import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.js';
 import { MISSIONS } from './data/missions.js';
+import { ACHIEVEMENTS } from './data/achievements.js';
 import { N, T } from './world.js';
+import { t, L, lang, setLang } from './i18n.js';
+import { settings, saveSettings, sfx, music } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const costTxt = (c) => Object.entries(c || {}).map(([k, v]) => `${RESOURCES.find((r) => r.id === k).i} ${v}`).join('  ');
 const MAPC = { sand: '#f0d49a', grass: '#8fcf5a', water: '#3fb6e8', rock: '#8f8a82', tree: '#3f8f3f', gravel: '#cdb796' };
+// original cartoon king (kid with a crown), drawn as SVG so it stays sharp on every screen
+export const KING_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="kg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f2a900"/></linearGradient></defs>
+<circle cx="50" cy="54" r="44" fill="#7a3fe0"/><path d="M14 92c6-18 20-26 36-26s30 8 36 26z" fill="#2f6fd6"/><path d="M38 70l12 10 12-10" fill="#fff"/>
+<ellipse cx="50" cy="52" rx="22" ry="23" fill="#f6c7a1"/><path d="M28 46c2-12 12-18 22-18s20 6 22 18c-6-4-14-6-22-6s-16 2-22 6z" fill="#5a3418"/>
+<circle cx="41" cy="54" r="3.4" fill="#2a1f5c"/><circle cx="59" cy="54" r="3.4" fill="#2a1f5c"/><circle cx="42.2" cy="52.8" r="1.1" fill="#fff"/><circle cx="60.2" cy="52.8" r="1.1" fill="#fff"/>
+<path d="M42 64q8 7 16 0" stroke="#b5462f" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="35" cy="61" r="3.5" fill="#ff9aa8" opacity=".6"/><circle cx="65" cy="61" r="3.5" fill="#ff9aa8" opacity=".6"/>
+<path d="M27 36l7-20 9 12 7-16 7 16 9-12 7 20z" fill="url(#kg)" stroke="#c98f12" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="28" r="4" fill="#ff5fa8"/><circle cx="36" cy="31" r="2.6" fill="#2fc4ff"/><circle cx="64" cy="31" r="2.6" fill="#36e07a"/></svg>`;
+
 export class UIManager {
-  constructor(game) {
-    this.g = game; const root = document.createElement('div'); root.id = 'ui'; root.setAttribute('dir', 'rtl');
+  constructor(game) { this.g = game; this.build(); }
+  build() {
+    const old = $('#ui'); if (old) old.remove(); this.lastInfo = this.lastMis = this.lastAch = null; this.mapBg = null;
+    const root = document.createElement('div'); root.id = 'ui'; root.setAttribute('dir', lang() === 'ar' ? 'rtl' : 'ltr');
     root.innerHTML = `
       <div id="top"><div id="res">${RESOURCES.map((r) => `<div class="res" data-r="${r.id}"><i>${r.i}</i><div><b>0</b><small></small></div></div>`).join('')}</div>
-        <div id="kstat"><div class="res" data-r="pop"><i>👥</i><div><b>0</b><small>السكان</small></div></div><div class="res" data-r="happy"><i>😊</i><div><b>0</b><small>السعادة</small></div></div></div></div>
+        <div id="kstat"><div class="res" data-r="pop"><i>👥</i><div><b>0</b><small>${t('pop')}</small></div></div><div class="res" data-r="happy"><i>😊</i><div><b>0</b><small>${t('happy')}</small></div></div></div>
+        <div id="king"><div class="av">${KING_SVG}</div><div class="lv"><b id="lvT">${t('level')} 1</b><div class="xb"><i id="xpB"></i></div><small id="xpT">0/0</small></div></div></div>
       <div id="cap"></div>
-      <div id="side"><button id="bArmy" class="act-btn">⚔️<small>الجيش</small></button><button id="bMap" class="act-btn">🗺️<small>الخريطة</small></button><button id="bMis" class="act-btn">📜<small>المهام</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>القلعة</small></button></div>
-      <button id="bBuild">🏗️<span>بناء</span></button>
-      <div id="menu"><div class="tabs">${BUILD_CATS.map((c, k) => `<button class="tab${k ? '' : ' on'}" data-cat="${c.id}"><i>${c.i}</i><span>${c.n}</span></button>`).join('')}</div><div class="cards"></div><button class="x mx" data-x="menu">✕</button></div>
-      <div id="place"><button id="pNo" class="pbtn no"><b>✕</b><span>إلغاء</span></button><div class="why"></div><button id="pOk" class="pbtn yes"><b>✓</b><span>تأكيد</span></button></div>
+      <div id="side"><button id="bArmy" class="act-btn">⚔️<small>${t('army')}</small></button><button id="bMap" class="act-btn on">🗺️<small>${t('map')}</small></button><button id="bMis" class="act-btn">📜<small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>${t('castle')}</small></button><button id="bAch" class="act-btn">🏆<small>${t('achievements')}</small></button></div>
+      <button id="bBuild">🏗️<span>${t('build')}</span></button>
+      <button id="bSet" aria-label="${t('settings')}">⚙️</button>
+      <div id="menu"><div class="tabs">${BUILD_CATS.map((c, k) => `<button class="tab${k ? '' : ' on'}" data-cat="${c.id}"><i>${c.i}</i><span>${L(c)}</span></button>`).join('')}</div><div class="cards"></div><button class="x mx" data-x="menu">✕</button></div>
+      <div id="place"><button id="pNo" class="pbtn no"><b>✕</b><span>${t('cancel')}</span></button><div class="why"></div><button id="pOk" class="pbtn yes"><b>✓</b><span>${t('confirm')}</span></button></div>
       <div id="info" class="sheet"></div>
-      <div id="mis" class="panel"><div class="hd">📜 المهام<button class="x" data-x="mis">✕</button></div><div class="list"></div></div>
-      <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig" title="كبّر">⤢</button><button id="mHide" title="اقفل">✕</button></div>
-      <div id="armyBar"><span class="t"></span><button id="aAll">👥 الكل</button><button id="aNone">✕</button></div>
+      <div id="mis" class="panel"><div class="hd">${t('missionsTitle')}<button class="x" data-x="mis">✕</button></div><div class="list"></div></div>
+      <div id="ach" class="panel"><div class="hd">${t('achTitle')}<button class="x" data-x="ach">✕</button></div><div class="list"></div></div>
+      <div id="set" class="panel"><div class="hd">${t('setTitle')}<button class="x" data-x="set">✕</button></div><div class="list"></div></div>
+      <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig">⤢</button><button id="mHide">✕</button></div>
+      <div id="armyBar"><span class="t"></span><button id="aAll">${t('all')}</button><button id="aNone">✕</button></div>
       <div id="toast"></div>
-      <div id="start"><div class="box"><div class="logo">🏰</div><h1>ممالك لولو</h1><p>ابني مملكتك في الصحرا: بيوت ومزارع ومخازن، وجيش يحمي القلعة.</p><button id="sPlay" class="ok">▶ العب</button><button id="sNew" class="ghost">🆕 مملكة جديدة</button><button class="ghost dis">📜 الحملة — قريبًا</button></div></div>
-      <div id="confirm" class="modal"><div class="box"><p></p><button class="ok" data-c="1">أيوه</button><button class="ghost" data-c="0">لأ</button></div></div>
-      <div id="rot"><div>📱↻<p>لف الموبايل بالعرض عشان تلعب</p></div></div>`;
-    document.body.appendChild(root); this.bind();
+      <div id="lvUp" class="modal"><div class="box"><div class="kav">${KING_SVG}</div><h2>${t('levelUp')}</h2><p class="m"></p><div class="rw"></div><button class="ok" id="lvOk">${t('ok')}</button></div></div>
+      <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button class="ghost dis">${t('campaignSoon')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
+      <div id="confirm" class="modal"><div class="box"><p></p><button class="ok" data-c="1">${t('yes')}</button><button class="ghost" data-c="0">${t('no')}</button></div></div>
+      <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
+    document.body.appendChild(root); this.bind(); if (this.g.playing) this.update();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
-    $('#bBuild').onclick = () => { g.setArmyMode(false); g.cancelPlace(); const on = !$('#menu').classList.contains('on'); this.closeAll(); $('#menu').classList.toggle('on', on); if (on) this.showCat(this.cat || 'homes'); };
-    $('#bArmy').onclick = () => { this.closeAll(); g.cancelPlace(); g.setArmyMode(!g.armyMode); };
-    $('#bHome').onclick = () => g.focusCastle();
-    $('#bMis').onclick = () => { const on = !$('#mis').classList.contains('on'); this.closeAll(); $('#mis').classList.toggle('on', on); if (on) this.renderMissions(); };
-    // mini map (top-right): the map button shows/hides it, ⤢ makes it bigger, tapping it moves the camera there
+    $('#bBuild').onclick = () => { g.setArmyMode(false); g.cancelPlace(); this.toggle('menu', () => this.showCat(this.cat || 'homes')); };
+    $('#bArmy').onclick = () => { this.closeAll(); g.cancelPlace(); g.setArmyMode(!g.armyMode); sfx('click'); };
+    $('#bHome').onclick = () => { g.focusCastle(); sfx('click'); };
+    $('#bMis').onclick = () => this.toggle('mis', () => this.renderMissions());
+    $('#bAch').onclick = () => this.toggle('ach', () => this.renderAch());
+    $('#bSet').onclick = () => this.toggle('set', () => this.renderSettings());
     const mini = $('#mini'), setMini = (on, big) => { mini.classList.toggle('on', on); if (big !== undefined) mini.classList.toggle('big', big); $('#bMap').classList.toggle('on', on); if (on) this.drawMap(); };
     $('#bMap').onclick = () => setMini(!mini.classList.contains('on'), false); $('#mHide').onclick = () => setMini(false, false); $('#mBig').onclick = () => setMini(true, !mini.classList.contains('big'));
-    $('#mapC').addEventListener('pointerdown', (e) => { const r = e.target.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * N * T, z = ((e.clientY - r.top) / r.height - 0.5) * N * T; g.cam.focus(x, z); if (mini.classList.contains('big')) setMini(true, false); });
-    document.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => this.showCat(b.dataset.cat)));
-    $('#menu .cards').addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (b) { $('#menu').classList.remove('on'); g.startPlace(b.dataset.b); return; } if (e.target.closest('.soon')) this.toast('🔒 المبنى ده هيتفتح في مرحلة جاية'); });
-    this.showCat('homes'); $('#bMap').classList.add('on');
+    $('#mapC').addEventListener('pointerdown', (e) => { const r = e.target.getBoundingClientRect(), dir = lang() === 'ar' ? 1 : 1, x = ((e.clientX - r.left) / r.width - 0.5) * N * T * dir, z = ((e.clientY - r.top) / r.height - 0.5) * N * T; g.cam.focus(x, z); if (mini.classList.contains('big')) setMini(true, false); });
+    document.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => { this.showCat(b.dataset.cat); sfx('click'); }));
+    $('#menu .cards').addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (b) { if (b.classList.contains('lock')) { this.toast(t('lockedLevel', { l: BUILDINGS[b.dataset.b].lvl })); sfx('error'); return; } $('#menu').classList.remove('on'); g.startPlace(b.dataset.b); return; } if (e.target.closest('.soon')) { this.toast(t('lockedPhase')); sfx('error'); } });
+    this.showCat(this.cat || 'homes');
     document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { $('#' + b.dataset.x).classList.remove('on'); if (b.dataset.x === 'info') this.infoB = null; }));
     $('#pOk').onclick = () => g.confirmPlace(); $('#pNo').onclick = () => g.cancelPlace();
     $('#aAll').onclick = () => g.selectAll(); $('#aNone').onclick = () => g.setArmyMode(false);
     $('#sPlay').onclick = () => { $('#start').classList.add('off'); g.begin(false); };
-    $('#sNew').onclick = () => this.ask('تمسح المملكة اللي عندك وتبدأ من الأول؟', (y) => { if (y) { $('#start').classList.add('off'); g.begin(true); } });
+    $('#sNew').onclick = () => this.ask(t('newQ'), (y) => { if (y) { $('#start').classList.add('off'); g.begin(true); } });
+    document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang); this.build(); }));
     $('#confirm').onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; $('#confirm').classList.remove('on'); this.cb && this.cb(b.dataset.c === '1'); };
     $('#mis').addEventListener('click', (e) => { const b = e.target.closest('[data-claim]'); if (b) { g.claim(b.dataset.claim); this.renderMissions(); } });
+    $('#lvOk').onclick = () => { $('#lvUp').classList.remove('on'); sfx('click'); };
+    $('#set').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s, v = b.dataset.v; sfx('click');
+      if (k === 'sound') { settings.sound = v === '1'; saveSettings(); }
+      else if (k === 'music') { settings.music = v === '1'; saveSettings(); music(settings.music && g.playing); }
+      else if (k === 'quality') { settings.quality = v; saveSettings(); g.applyQuality(); }
+      else if (k === 'lang') { setLang(v); this.build(); $('#set').classList.add('on'); this.renderSettings(); return; }
+      else if (k === 'save') { g.save(); this.toast(t('saved')); }
+      else if (k === 'menu') { this.ask(t('toMenuQ'), (y) => { if (y) g.toMenu(); }); return; }
+      this.renderSettings(); });
   }
   showCat(id) {
     const c = BUILD_CATS.find((x) => x.id === id); document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === id));
-    const eco = this.g.eco;
-    $('#menu .cards').innerHTML = c.items.map((bid) => { const d = BUILDINGS[bid], ok = !eco || eco.can(d.cost); return `<button class="card${ok ? '' : ' poor'}" data-b="${bid}"><span class="ic">${d.i}</span><b>${d.n}</b><small>${costTxt(d.cost)}</small><em>⏱️ ${d.time} ث</em></button>`; }).join('') + (c.soon || []).map(([i, n]) => `<div class="card soon"><span class="ic">${i}</span><b>${n}</b><small>🔒 قريبًا</small></div>`).join('');
+    const eco = this.g.eco, lvl = this.g.state ? this.g.state.level || 1 : 1;
+    $('#menu .cards').innerHTML = c.items.map((bid) => { const d = BUILDINGS[bid], ok = !eco || eco.can(d.cost), lock = d.lvl && lvl < d.lvl; return `<button class="card${ok ? '' : ' poor'}${lock ? ' lock' : ''}" data-b="${bid}"><span class="ic">${d.i}</span><b>${L(d)}</b><small>${lock ? t('needLevel', { n: d.lvl }) : costTxt(d.cost)}</small><em>⏱️ ${d.time} ${t('sec')}</em></button>`; }).join('') + (c.soon || []).map(([i, n, en]) => `<div class="card soon"><span class="ic">${i}</span><b>${lang() === 'en' ? en : n}</b><small>${t('soon')}</small></div>`).join('');
     $('#menu .cards').scrollLeft = 0; this.cat = id;
   }
   ask(txt, cb) { $('#confirm p').textContent = txt; this.cb = cb; $('#confirm').classList.add('on'); }
-  toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => el.classList.remove('on'), 2600); }
+  toast(s) { const el = $('#toast'); el.textContent = s; el.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => el.classList.remove('on'), 2600); }
+  levelUp(e) {
+    $('#lvUp .m').textContent = t('levelUpMsg', { l: e.level });
+    $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(e.reward)}</div>` + (e.unlocks.length ? `<div>${t('unlocked')} ${e.unlocks.map((d) => d.i + ' ' + L(d)).join('، ')}</div>` : '');
+    $('#lvUp').classList.add('on'); sfx('level');
+  }
   update() {
     const s = this.g.state, eco = this.g.eco, pop = this.g.pop, cap = eco.capacity();
-    for (const r of RESOURCES) { const el = document.querySelector(`[data-r="${r.id}"]`), v = Math.floor(s.res[r.id] || 0), rate = (eco.rate[r.id] || 0) * 60; el.querySelector('b').textContent = v; const sm = el.querySelector('small'); sm.textContent = Math.abs(rate) >= 0.5 ? `${rate > 0 ? '+' : ''}${Math.round(rate)}/د` : r.n; sm.className = rate > 0.5 ? 'up' : rate < -0.5 ? 'dn' : ''; el.classList.toggle('full', r.id !== 'gold' && v >= cap); el.classList.toggle('low', r.id === 'food' && eco.hungry); }
+    for (const r of RESOURCES) { const el = document.querySelector(`[data-r="${r.id}"]`), v = Math.floor(s.res[r.id] || 0), rate = (eco.rate[r.id] || 0) * 60; el.querySelector('b').textContent = v; const sm = el.querySelector('small'); sm.textContent = Math.abs(rate) >= 0.5 ? `${rate > 0 ? '+' : ''}${Math.round(rate)}${t('perMin')}` : L(r); sm.className = rate > 0.5 ? 'up' : rate < -0.5 ? 'dn' : ''; el.classList.toggle('full', r.id !== 'gold' && v >= cap); el.classList.toggle('low', r.id === 'food' && eco.hungry); }
     document.querySelector('[data-r="pop"] b').textContent = `${s.pop}/${pop.housing()}`;
     document.querySelector('[data-r="happy"] i').textContent = s.happy > 65 ? '😊' : s.happy > 40 ? '🙂' : s.happy > 20 ? '😟' : '😢';
     document.querySelector('[data-r="happy"] b').textContent = Math.round(s.happy) + '%';
-    $('#cap').textContent = `📦 السعة ${cap} · 👷 عمال فاضيين ${pop.available()}`;
+    const pr = this.g.progress; $('#lvT').textContent = `${t('level')} ${s.level}`; $('#xpB').style.width = Math.min(100, (s.xp / pr.need()) * 100) + '%'; $('#xpT').textContent = `${Math.floor(s.xp)}/${pr.need()} XP`;
+    $('#cap').textContent = t('capLine', { cap, free: pop.available() });
     const ready = this.g.missionsReady(); $('#misBadge').textContent = ready || ''; $('#misBadge').style.display = ready ? 'grid' : 'none';
     if (this.infoB) this.renderInfo(this.infoB, true);
     if ($('#mis').classList.contains('on')) this.renderMissions();
+    if ($('#ach').classList.contains('on')) this.renderAch();
     if ($('#mini').classList.contains('on')) this.drawMap();
   }
-  placeState(on, why) { $('#place').classList.toggle('on', on); $('#bBuild').classList.toggle('hide', on); document.body.classList.toggle('placing', on); $('#place .why').textContent = why || '✋ اسحب المبنى أو اضغط على الأرض عشان تحركه'; $('#place').classList.toggle('bad', !!why); $('#pOk').disabled = !!why; }
-  armyState(on, n) { $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); $('#armyBar .t').textContent = n ? `⚔️ ${n} جندي — اضغط على الأرض عشان يتحركوا` : '⚔️ اسحب بصباعك عشان تحدد الجنود'; }
-  openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); }
+  placeState(on, why) { $('#place').classList.toggle('on', on); $('#bBuild').classList.toggle('hide', on); document.body.classList.toggle('placing', on); $('#place .why').textContent = why || t('dragHint'); $('#place').classList.toggle('bad', !!why); $('#pOk').disabled = !!why; }
+  armyState(on, n) { $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); $('#armyBar .t').textContent = n ? t('armySel', { n }) : t('armyHint'); }
+  openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); sfx('click'); }
   closeInfo() { this.infoB = null; $('#info').classList.remove('on'); }
   renderInfo(b, soft) {
     const d = BUILDINGS[b.type], m = levelMul(b.level), rows = [];
-    if (b.progress < 1) rows.push(`🔨 بيتبني… ${Math.round(b.progress * 100)}%`); else if (b.up) rows.push(`⬆️ بيتطوّر… ${Math.round(b.up * 100)}%`);
-    if (d.housing) rows.push(`🏠 بيسكّن ${Math.round(d.housing * m)} فرد`);
-    if (d.storage) rows.push(`📦 سعة تخزين +${Math.round(d.storage * m)}`);
-    if (d.produces) { const k = Object.keys(d.produces)[0], r = RESOURCES.find((x) => x.id === k); rows.push(`${r.i} الإنتاج: ${(d.produces[k] * m * 60 * (b.workers || 0) / d.workers).toFixed(0)} ${r.n} في الدقيقة`); rows.push(`👷 العمال: ${b.workers || 0}/${d.workers}${(b.workers || 0) < d.workers ? ' — ابني بيوت عشان سكان أكتر' : ''}`); }
-    rows.push(`❤️ الصحة: ${b.hp}/${d.hp}`);
+    if (b.progress < 1) rows.push(t('info_build', { p: Math.round(b.progress * 100) })); else if (b.up) rows.push(t('info_up', { p: Math.round(b.up * 100) }));
+    if (d.housing) rows.push(t('info_house', { n: Math.round(d.housing * m) }));
+    if (d.storage) rows.push(t('info_store', { n: Math.round(d.storage * m) }));
+    if (d.produces) { const k = Object.keys(d.produces)[0], r = RESOURCES.find((x) => x.id === k); rows.push(t('info_prod', { i: r.i, n: (d.produces[k] * m * 60 * (b.workers || 0) / d.workers).toFixed(0), r: L(r) })); rows.push(t('info_workers', { a: b.workers || 0, b: d.workers }) + ((b.workers || 0) < d.workers ? t('info_moreHouses') : '')); }
+    rows.push(t('info_hp', { a: b.hp, b: d.hp }));
     const can = b.progress >= 1 && !b.up && b.level < d.maxLevel, uc = upgradeCost(d, b.level);
-    const html = `<div class="hd">${d.i} ${d.n} · مستوى ${b.level}<button class="x" id="iX">✕</button></div><p class="d">${d.desc}</p><div class="rows">${rows.map((r) => `<div>${r}</div>`).join('')}</div>${b.level < d.maxLevel ? `<button id="iUp" class="ok" ${can ? '' : 'disabled'}>⬆️ طوّر لمستوى ${b.level + 1} · ${costTxt(uc)}</button>` : '<div class="max">⭐ أعلى مستوى</div>'}`;
+    const html = `<div class="hd">${d.i} ${L(d)} · ${t('lvShort')} ${b.level}<button class="x" id="iX">✕</button></div><p class="d">${L(d, 'desc')}</p><div class="rows">${rows.map((r) => `<div>${r}</div>`).join('')}</div>${b.level < d.maxLevel ? `<button id="iUp" class="ok" ${can ? '' : 'disabled'}>${t('upTo', { l: b.level + 1, c: costTxt(uc) })}</button>` : `<div class="max">${t('maxLv')}</div>`}`;
     if (soft && this.lastInfo === html) return; this.lastInfo = html; $('#info').innerHTML = html;
     $('#iX').onclick = () => this.closeInfo(); const up = $('#iUp'); if (up) up.onclick = () => this.g.upgrade(b);
   }
   renderMissions() {
     const st = this.g.state.missions;
-    const html = MISSIONS.map((m) => { const [c, t] = m.check(this.g), done = st.claimed.includes(m.id), ok = c >= t; return `<div class="mi ${done ? 'done' : ok ? 'ready' : ''}"><span class="ic">${m.i}</span><div class="tx"><b>${m.n}</b><small>${m.d}</small><div class="pr"><i style="width:${Math.min(100, (c / t) * 100)}%"></i></div></div><div class="rw">${done ? '✅' : ok ? `<button class="ok" data-claim="${m.id}">خد ${costTxt(m.reward)}</button>` : `<span>${Math.min(c, t)}/${t}</span><small>${costTxt(m.reward)}</small>`}</div></div>`; }).join('');
+    const html = MISSIONS.map((m) => { const [c, tt] = m.check(this.g), done = st.claimed.includes(m.id), ok = c >= tt; return `<div class="mi ${done ? 'done' : ok ? 'ready' : ''}"><span class="ic">${m.i}</span><div class="tx"><b>${L(m)}</b><small>${L(m, 'd')}</small><div class="pr"><i style="width:${Math.min(100, (c / tt) * 100)}%"></i></div></div><div class="rw">${done ? t('done') : ok ? `<button class="ok" data-claim="${m.id}">${t('take')} ${costTxt(m.reward)}</button>` : `<span>${Math.min(c, tt)}/${tt}</span><small>${costTxt(m.reward)}</small>`}</div></div>`; }).join('');
     if (this.lastMis === html) return; this.lastMis = html; $('#mis .list').innerHTML = html;
+  }
+  renderAch() {
+    const got = this.g.state.ach;
+    const html = ACHIEVEMENTS.map((a) => { const [c, tt] = a.check(this.g), done = got.includes(a.id); return `<div class="mi ${done ? 'ready' : ''}"><span class="ic">${done ? a.i : '🔒'}</span><div class="tx"><b>${L(a)}</b><small>${costTxt(a.reward)} · ⭐ ${a.xp} XP</small><div class="pr"><i style="width:${done ? 100 : Math.min(100, (c / tt) * 100)}%"></i></div></div><div class="rw">${done ? '🏆' : `<span>${Math.min(c, tt)}/${tt}</span>`}</div></div>`; }).join('');
+    if (this.lastAch === html) return; this.lastAch = html; $('#ach .list').innerHTML = html;
+  }
+  renderSettings() {
+    const row = (label, key, opts) => `<div class="srow"><b>${label}</b><div class="seg">${opts.map(([v, txt, on]) => `<button data-s="${key}" data-v="${v}" class="${on ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
+    $('#set .list').innerHTML = row(t('sound'), 'sound', [['1', t('on'), settings.sound], ['0', t('off'), !settings.sound]]) + row(t('music'), 'music', [['1', t('on'), settings.music], ['0', t('off'), !settings.music]]) + row(t('quality'), 'quality', [['high', t('qHigh'), settings.quality === 'high'], ['low', t('qLow'), settings.quality === 'low']]) + row(t('lang'), 'lang', [['ar', 'عربي', lang() === 'ar'], ['en', 'English', lang() === 'en']]) + `<div class="sbtns"><button class="ok" data-s="save">${t('saveGame')}</button><button class="ghost" data-s="menu">${t('toMenu')}</button></div>`;
   }
   drawMap() {
     const c = $('#mapC'), g = c.getContext('2d'), w = this.g.world, s = c.width / N;

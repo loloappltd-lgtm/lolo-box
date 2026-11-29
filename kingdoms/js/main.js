@@ -11,14 +11,18 @@ import { SaveManager } from './save.js';
 import { UIManager } from './ui.js';
 import { VillagerManager } from './villagers.js';
 import { MISSIONS } from './data/missions.js';
+import { ProgressManager, XP } from './progress.js';
+import { t, L } from './i18n.js';
+import { settings, sfx, music } from './audio.js';
 import { BUILDINGS } from './data/buildings.js';
 import { START } from './data/resources.js';
 import { START_ARMY } from './data/units.js';
 import { nearestFree } from './path.js';
+import { loadManifest } from './models.js';
 
 class GameManager {
   constructor() {
-    const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+    const r = new THREE.WebGLRenderer({ antialias: settings.quality === 'high' }); r.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
     document.body.appendChild(r.domElement); this.renderer = r;
     const sc = new THREE.Scene(); sc.background = new THREE.Color('#f7dcaa'); sc.fog = new THREE.Fog('#f7dcaa', 150, 320); this.scene = sc;
     sc.add(new THREE.HemisphereLight('#fff4e0', '#c9a06a', 1.6));
@@ -31,17 +35,19 @@ class GameManager {
     this.cam.dragStart = (x, y) => { const gh = this.bm && this.bm.ghost; if (!this.placing || !gh) return false; const p = this.cam.ground(x, y); if (!p) return false; const half = BUILDINGS[this.placing].size * T / 2 + T; if (Math.abs(p.x - gh.g.position.x) > half || Math.abs(p.z - gh.g.position.z) > half) return false; this.dragOff = [gh.g.position.x - p.x, gh.g.position.z - p.z]; return true; };
     this.cam.onDrag = (x, y) => { const p = this.cam.ground(x, y); if (!p || !this.placing) return; const d = BUILDINGS[this.placing], [i, j] = worldToTile(p.x + this.dragOff[0], p.z + this.dragOff[1]); this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); };
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.cam.resize(); });
-    this.ui = new UIManager(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
+    this.applyQuality(true); this.ui = new UIManager(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
     this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
     addEventListener('pagehide', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
   // start (continue the saved kingdom, or a fresh one)
   async begin(fresh) {
     if (fresh) this.saver.clear(); const saved = fresh ? null : this.saver.load();
-    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1 };
-    if (!this.state.missions) this.state.missions = { claimed: [] }; if (!this.state.stats) this.state.stats = { moves: 0 };
+    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [] } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1 };
+    if (!this.state.missions) this.state.missions = { claimed: [] }; if (!this.state.stats) this.state.stats = { moves: 0 }; for (const k of ['built', 'foodMade', 'woodMade', 'missionsDone', 'wins', 'maxPop']) if (this.state.stats[k] == null) this.state.stats[k] = 0;
+    this.progress = new ProgressManager(this.state);
     this.eco = new EconomyManager(this.state); this.pop = new PopulationManager(this.state, this.eco);
-    this.bm = new BuildingManager(this.scene, this.world, this.state, this.eco); this.eco.onProduce = (b, k, v) => this.bm.produced(b, k, v);
+    this.bm = new BuildingManager(this.scene, this.world, this.state, this.eco); this.eco.onProduce = (b, k, v) => { this.bm.produced(b, k, v); const st = this.state.stats; if (k === 'food') st.foodMade += v; if (k === 'wood') st.woodMade += v; };
+    this.bm.onPop = () => this.progress.add(XP.produce5, 'produce');
     if (saved) for (const b of saved.buildings) this.bm.add(b.type, b.i, b.j, { uid: b.uid, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 });
     else { const [ci, cj] = this.world.CASTLE; this.bm.add('castle', ci, cj, { progress: 1 }); }
     this.castle = this.state.buildings.find((b) => b.type === 'castle');
@@ -51,7 +57,7 @@ class GameManager {
     if (saved && saved.units) for (const u of saved.units) this.army.spawn(u.type, u.x, u.z, u.hp);
     else { const [cx, cz] = this.bm.center(this.castle), [i0, j0] = worldToTile(cx, cz + 9); START_ARMY.forEach((t, k) => { const f = nearestFree(this.world, i0 - 2 + (k % 3) * 2, j0 + ((k / 3) | 0) * 2) || [i0, j0], [x, z] = tileToWorld(...f); this.army.spawn(t, x, z); }); }
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
-    this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(saved ? '👑 أهلاً بيك تاني في مملكتك!' : '👑 دي مملكتك! ابني بيوت ومزارع وكوخ حطاب');
+    this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(saved ? t('welcomeBack') : t('welcome')); music(true);
     this.save();
   }
   focusCastle(snap) { if (!this.castle) return; const [x, z] = this.bm.center(this.castle); this.cam.focus(x, z + 2, snap); }
@@ -60,30 +66,37 @@ class GameManager {
     if (!this.playing) return; const p = this.cam.ground(sx, sy); if (!p) return;
     if (this.placing) { const [i, j] = worldToTile(p.x, p.z), d = BUILDINGS[this.placing]; this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); return; }
     const u = this.army.pick(this.cam, sx, sy);
-    if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true, this.army.sel.size); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; } else this.ui.toast('🚫 مينفعش يروحوا هناك'); } return; }
+    if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true, this.army.sel.size); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; sfx('click'); } else { this.ui.toast(t('cantGo')); sfx('error'); } } return; }
     if (u) { this.setArmyMode(true); this.army.select([u], false); this.ui.armyState(true, 1); return; }
     const b = this.bm.at(p.x, p.z); if (b) this.ui.openInfo(b); else this.ui.closeInfo();
   }
-  box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); this.ui.armyState(true, list.length); if (!list.length) this.ui.toast('مفيش جنود في المربع ده'); }
+  box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); this.ui.armyState(true, list.length); if (!list.length) this.ui.toast(t('noUnits')); }
   marker(x, z) { const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.6, 20), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); this.scene.add(m); this.marks = (this.marks || []).concat({ m, t: 0 }); }
   setArmyMode(on) { this.armyMode = on; if (!on) this.army && this.army.clear(); this.ui.armyState(on, this.army ? this.army.sel.size : 0); }
   selectAll() { this.army.select(this.army.units, false); this.ui.armyState(true, this.army.sel.size); }
-  startPlace(type) { this.placing = type; const c = this.cam.target, [i, j] = worldToTile(c.x, c.z), d = BUILDINGS[type]; this.ui.placeState(true, this.bm.showGhost(type, i - (d.size >> 1), j - (d.size >> 1))); this.ui.toast(`${d.i} اضغط على الأرض عشان تختار مكان ${d.n}`); }
-  confirmPlace() { const g = this.bm.ghost; if (!g) return; const res = this.bm.place(this.placing, g.i, g.j); if (!res.ok) { this.ui.toast('🚫 ' + res.why); return; } this.ui.toast(`🔨 بدأ بنا ${BUILDINGS[this.placing].n}`); this.cancelPlace(); this.save(); }
+  startPlace(type) { if (!this.progress.canBuild(type)) { this.ui.toast(t('lockedLevel', { l: BUILDINGS[type].lvl })); sfx('error'); return; } this.placing = type; const c = this.cam.target, [i, j] = worldToTile(c.x, c.z), d = BUILDINGS[type]; this.ui.placeState(true, this.bm.showGhost(type, i - (d.size >> 1), j - (d.size >> 1))); this.ui.toast(t('pickSpot', { i: d.i, n: L(d) })); sfx('click'); }
+  confirmPlace() { const g = this.bm.ghost; if (!g) return; const res = this.bm.place(this.placing, g.i, g.j); if (!res.ok) { this.ui.toast('🚫 ' + res.why); sfx('error'); return; } this.ui.toast(t('started', { n: L(BUILDINGS[this.placing]) })); sfx('build'); this.cancelPlace(); this.save(); }
   cancelPlace() { this.placing = null; this.bm && this.bm.hideGhost(); this.ui.placeState(false); }
   missionsReady() { const c = this.state.missions.claimed; return MISSIONS.filter((m) => !c.includes(m.id) && (([a, t]) => a >= t)(m.check(this))).length; }
-  claim(id) { const m = MISSIONS.find((x) => x.id === id), c = this.state.missions.claimed; if (!m || c.includes(id)) return; const [a, t] = m.check(this); if (a < t) return; c.push(id); for (const k in m.reward) this.state.res[k] = (this.state.res[k] || 0) + m.reward[k]; this.ui.toast(`🎁 ${m.n} — خدت المكافأة!`); this.ui.update(); this.save(); }
-  upgrade(b) { const r = this.bm.upgrade(b); this.ui.toast(r.ok ? '⬆️ التطوير بدأ' : '🚫 ' + r.why); if (r.ok) this.save(); }
-  save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 })), units: this.army.serialize(), missions: s.missions, stats: s.stats, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
+  claim(id) { const m = MISSIONS.find((x) => x.id === id), c = this.state.missions.claimed; if (!m || c.includes(id)) return; const [a, tt] = m.check(this); if (a < tt) return; c.push(id); for (const k in m.reward) this.state.res[k] = (this.state.res[k] || 0) + m.reward[k]; this.state.stats.missionsDone++; this.progress.add(XP.mission, 'mission'); this.ui.toast(t('claimed', { n: L(m) })); sfx('coin'); this.ui.update(); this.save(); }
+  upgrade(b) { if (b.type === 'castle' && b.level + 1 > Math.max(2, this.state.level - 1)) { this.ui.toast('🚫 ' + t('why_level', { l: b.level + 2 })); sfx('error'); return; } const r = this.bm.upgrade(b); this.ui.toast(r.ok ? t('upStart') : '🚫 ' + r.why); sfx(r.ok ? 'build' : 'error'); if (r.ok) this.save(); }
+  // victories will come from the battle phase; this is the hook that gives XP and the achievement
+  victory() { this.state.stats.wins++; this.progress.add(XP.victory, 'victory'); }
+  applyQuality(first) { const hi = settings.quality === 'high'; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
+  toMenu() { this.save(); music(false); location.reload(); }
+  save() { if (!this.playing) return; const s = this.state; this.saver.save({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0 })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); }
   // ---------- loop ----------
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;
     this.cam.update(dt); this.world.tick(this.t);
     if (this.playing) {
       this.eco.tick(dt); this.pop.tick(dt);
-      for (const b of this.bm.tick(dt, this.t, this.cam.cam)) this.ui.toast(b.upgraded ? `⭐ ${BUILDINGS[b.type].n} بقى مستوى ${b.level + 1}` : `✅ ${BUILDINGS[b.type].n} خلص!`);
-      for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast('😢 واحد من السكان مشي — المملكة محتاجة أكل وبيوت');
-      if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast('🍞 الأكل خلص! ابني مزرعة على الأرض الخضرا'); } if (!this.eco.hungry) this.warnHungry = false;
+      for (const b of this.bm.tick(dt, this.t, this.cam.cam)) { this.ui.toast(b.upgraded ? t('upgraded', { n: L(BUILDINGS[b.type]), l: b.level + 1 }) : t('built', { n: L(BUILDINGS[b.type]) })); sfx('done'); if (b.upgraded) this.progress.add(XP.upgrade, 'upgrade'); else { this.state.stats.built++; this.progress.add(XP.build + XP.perSize * BUILDINGS[b.type].size, 'build'); } }
+      this.state.stats.maxPop = Math.max(this.state.stats.maxPop, this.state.pop);
+      if ((this.achT = (this.achT || 0) + dt) > 1) { this.achT = 0; this.progress.checkAchievements(this); }
+      for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
+      for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
+      if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
       this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t);
       if (this.marks) this.marks = this.marks.filter((k) => { k.t += dt; k.m.scale.setScalar(1 + k.t * 2); k.m.material.opacity = 1 - k.t / 0.8; if (k.t > 0.8) { this.scene.remove(k.m); return false; } return true; });
       if ((this.uiT += dt) > 0.4) { this.uiT = 0; this.ui.update(); }
@@ -93,4 +106,5 @@ class GameManager {
     this.renderer.render(this.scene, this.cam.cam);
   }
 }
+await loadManifest();
 window.__KG = new GameManager();

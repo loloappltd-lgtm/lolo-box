@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { BUILDINGS, upgradeCost } from './data/buildings.js';
 import { N, T, tileToWorld, worldToTile } from './world.js';
-import { buildingMesh, scaffold, putModel, STAGES } from './models.js';
+import { t } from './i18n.js';
+import { buildingMesh, scaffold, putModel, STAGES, assetFile } from './models.js';
 
 export class BuildingManager {
   constructor(scene, world, state, eco) {
@@ -14,18 +15,18 @@ export class BuildingManager {
   check(type, i, j) {
     const d = BUILDINGS[type], w = this.world;
     for (let jj = j; jj < j + d.size; jj++) for (let ii = i; ii < i + d.size; ii++) {
-      if (!w.inside(ii, jj)) return 'برّه الخريطة'; if (w.occ[w.idx(ii, jj)]) return 'المكان مشغول';
-      const t = w.terrain(ii, jj); if (d.ground && !d.ground.includes(t)) return type === 'farm' ? 'المزرعة لازم على أرض خضرا 🌱' : t === 'water' ? 'مينفعش تبني على المية' : 'الأرض دي مينفعش يتبني عليها';
+      if (!w.inside(ii, jj)) return t('why_out'); if (w.occ[w.idx(ii, jj)]) return t('why_busy');
+      const tt = w.terrain(ii, jj); if (d.ground && !d.ground.includes(tt)) return type === 'farm' ? t('why_farm') : tt === 'water' ? t('why_water') : t('why_ground');
     }
-    if (d.near && !w.near(i, j, d.size, d.near, d.nearR)) return 'لازم يكون قريب من الشجر 🌳';
-    const c = this.s.buildings.find((b) => b.type === 'castle'); if (c && type !== 'castle') { const cs = BUILDINGS.castle.size, M = 2; if (i < c.i + cs + M && i + d.size > c.i - M && j < c.j + cs + M + 3 && j + d.size > c.j - M) return 'خلّي مساحة حوالين القلعة 🏰';
-      const gx = c.i + cs / 2; if (j >= c.j + cs && j < c.j + cs + 9 && i < gx + 1 && i + d.size > gx - 1) return 'ده طريق بوابة القلعة 🛣️'; }
+    if (d.near && !w.near(i, j, d.size, d.near, d.nearR)) return t('why_tree');
+    const c = this.s.buildings.find((b) => b.type === 'castle'); if (c && type !== 'castle') { const cs = BUILDINGS.castle.size, M = 2; if (i < c.i + cs + M && i + d.size > c.i - M && j < c.j + cs + M + 3 && j + d.size > c.j - M) return t('why_plaza');
+      const gx = c.i + cs / 2; if (j >= c.j + cs && j < c.j + cs + 9 && i < gx + 1 && i + d.size > gx - 1) return t('why_road'); }
     return '';
   }
   occupy(b, v) { const d = BUILDINGS[b.type], w = this.world; for (let jj = b.j; jj < b.j + d.size; jj++) for (let ii = b.i; ii < b.i + d.size; ii++) w.occ[w.idx(ii, jj)] = v ? b.uid : 0; }
   add(type, i, j, o = {}) { const b = Object.assign({ uid: this.s.nextId++, type, i, j, level: 1, progress: 0, hp: BUILDINGS[type].hp, workers: 0 }, o); this.s.buildings.push(b); this.occupy(b, true); this.mesh(b); return b; }
-  place(type, i, j) { const d = BUILDINGS[type], why = this.check(type, i, j); if (why) return { ok: false, why }; if (!this.eco.spend(d.cost)) return { ok: false, why: 'محتاج: ' + this.eco.missing(d.cost) }; return { ok: true, b: this.add(type, i, j) }; }
-  upgrade(b) { const d = BUILDINGS[b.type]; if (b.level >= d.maxLevel) return { ok: false, why: 'ده أعلى مستوى' }; if (b.progress < 1 || b.up) return { ok: false, why: 'استنى لما البنا يخلص' }; const c = upgradeCost(d, b.level); if (!this.eco.spend(c)) return { ok: false, why: 'محتاج: ' + this.eco.missing(c) }; b.up = 0.0001; this.mesh(b); return { ok: true }; }
+  place(type, i, j) { const d = BUILDINGS[type], why = this.check(type, i, j); if (why) return { ok: false, why }; if (!this.eco.spend(d.cost)) return { ok: false, why: t('why_need', { m: this.eco.missing(d.cost) }) }; return { ok: true, b: this.add(type, i, j) }; }
+  upgrade(b) { const d = BUILDINGS[b.type]; if (b.level >= d.maxLevel) return { ok: false, why: t('why_max') }; if (b.progress < 1 || b.up) return { ok: false, why: t('why_wait') }; const c = upgradeCost(d, b.level); if (!this.eco.spend(c)) return { ok: false, why: t('why_need', { m: this.eco.missing(c) }) }; b.up = 0.0001; this.mesh(b); return { ok: true }; }
   mesh(b) {
     const old = this.view.get(b.uid); if (old) this.root.remove(old.g);
     const d = BUILDINGS[b.type], building = b.progress < 1, g = building ? new THREE.Group() : buildingMesh(b.type, { variant: b.uid }), [x, z] = this.center(b); g.position.set(x, 0, z); g.userData.uid = b.uid;
@@ -36,8 +37,9 @@ export class BuildingManager {
     // production bar (gold) for working buildings: fills up, then a "+5" pops out
     let pbar = null, pfg = null; if (d.produces && !building) { pbar = new THREE.Group(); const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.26), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })); pfg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.16), new THREE.MeshBasicMaterial({ color: '#ffc21a', depthTest: false })); pfg.position.z = 0.01; pb.renderOrder = 10; pfg.renderOrder = 11; pbar.add(pb, pfg); pbar.position.y = d.size * T * 0.75 + 0.7; g.add(pbar); }
     if (b.type === 'castle') { // open stone plaza around the castle and a road out of the gate
-      const pz = new THREE.Mesh(new THREE.PlaneGeometry((d.size + 4) * T, (d.size + 4) * T), new THREE.MeshLambertMaterial({ color: '#e9d6ae' })); pz.rotation.x = -Math.PI / 2; pz.position.y = 0.025; pz.receiveShadow = true; g.add(pz);
-      const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9 * T), new THREE.MeshLambertMaterial({ color: '#dcc296' })); rd.rotation.x = -Math.PI / 2; rd.position.set(0, 0.03, d.size * T / 2 + 4.5 * T); rd.receiveShadow = true; g.add(rd);
+      const roadTex = (w, h) => { const f = assetFile('terrain.road', null); if (!f) return null; const tx = new THREE.TextureLoader().load(f); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(w / 4, h / 4); return tx; };
+      const pz = new THREE.Mesh(new THREE.PlaneGeometry((d.size + 4) * T, (d.size + 4) * T), new THREE.MeshLambertMaterial({ color: '#ffffff', map: roadTex((d.size + 4) * T, (d.size + 4) * T) })); pz.rotation.x = -Math.PI / 2; pz.position.y = 0.025; pz.receiveShadow = true; g.add(pz);
+      const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9 * T), new THREE.MeshLambertMaterial({ color: '#ffffff', map: roadTex(2.6, 9 * T) })); rd.rotation.x = -Math.PI / 2; rd.position.set(0, 0.03, d.size * T / 2 + 4.5 * T); rd.receiveShadow = true; g.add(rd);
       for (let k = 0; k < 9; k++) for (const sx of [-1.55, 1.55]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.9), new THREE.MeshLambertMaterial({ color: '#cbb48a' })); st.position.set(sx, 0.06, d.size * T / 2 + 1 + k * 2); g.add(st); } }
     this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg }); this.decorLevel(b); this.apply(b);
   }
@@ -60,7 +62,7 @@ export class BuildingManager {
     return done;
   }
   // called by the economy for every unit produced by a building; every 5 units a floating "+5" appears
-  produced(b, k, amount) { b.acc = (b.acc || 0) + amount; if (b.acc < 5) return; b.acc -= 5; const [x, z] = this.center(b), icon = { food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' }[k]; this.pop(`+5 ${icon}`, x, BUILDINGS[b.type].size * T * 0.75 + 1.2, z); }
+  produced(b, k, amount) { b.acc = (b.acc || 0) + amount; if (b.acc < 5) return; b.acc -= 5; if (this.onPop) this.onPop(b, k); const [x, z] = this.center(b), icon = { food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' }[k]; this.pop(`+5 ${icon}`, x, BUILDINGS[b.type].size * T * 0.75 + 1.2, z); }
   pop(text, x, y, z) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 54px Baloo, Cairo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#2a1f5c'; g.strokeText(text, 128, 50); g.fillStyle = '#ffd23f'; g.fillText(text, 128, 50); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); sp.scale.set(2.6, 1, 1); sp.position.set(x, y, z); sp.renderOrder = 20; this.root.add(sp); this.pops = (this.pops || []).concat({ s: sp, t: 0, y }); }
   at(x, z) { const [i, j] = worldToTile(x, z); const w = this.world; if (!w.inside(i, j)) return null; const uid = w.occ[w.idx(i, j)]; return uid ? this.s.buildings.find((b) => b.uid === uid) : null; }
   // placement ghost
@@ -70,7 +72,7 @@ export class BuildingManager {
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(d.size * T, d.size * T), new THREE.MeshBasicMaterial({ color: '#36e07a', transparent: true, opacity: 0.45, depthWrite: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.06; g.add(pad); g.userData.pad = pad; this.root.add(g); this.ghost = { type, g }; }
     i = Math.max(0, Math.min(N - d.size, i)); j = Math.max(0, Math.min(N - d.size, j));
     const [x, z] = tileToWorld(i, j); this.ghost.g.position.set(x - T / 2 + d.size * T / 2, 0, z - T / 2 + d.size * T / 2); this.ghost.i = i; this.ghost.j = j;
-    const why = this.check(type, i, j) || (this.eco.can(d.cost) ? '' : 'محتاج: ' + this.eco.missing(d.cost)); this.ghost.why = why; this.ghost.g.userData.pad.material.color.set(why ? '#ff4b4b' : '#36e07a'); this.tintGhost(why ? '#ff2a2a' : '#22d65a'); return why;
+    const why = this.check(type, i, j) || (this.eco.can(d.cost) ? '' : t('why_need', { m: this.eco.missing(d.cost) })); this.ghost.why = why; this.ghost.g.userData.pad.material.color.set(why ? '#ff4b4b' : '#36e07a'); this.tintGhost(why ? '#ff2a2a' : '#22d65a'); return why;
   }
   tintGhost(col) { if (!this.ghost) return; this.ghost.col = col; this.ghost.g.traverse((m) => { if (m.isMesh && m !== this.ghost.g.userData.pad && m.material.emissive) { m.material.emissive.set(col); m.material.emissiveIntensity = 0.45; } });
   }

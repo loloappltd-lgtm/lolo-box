@@ -1,7 +1,7 @@
 // LOLO KINGDOMS — WorldManager: the isometric desert map as a tile grid (terrain, blocking, rendering).
 // Terrain: sand, grass (oasis fields), water (oasis lake + river), rock (mountains), tree (forest).
 import * as THREE from 'three';
-import { loadModel, instanceModel } from './models.js';
+import { loadModel, instanceModel, ASSETS } from './models.js';
 import { mergeGeometries as mergeGeo } from './lib/utils/BufferGeometryUtils.js';
 
 export const N = 56, T = 2; // tiles per side, tile size in world units
@@ -53,8 +53,16 @@ export class WorldManager {
       pos.push(x - h, y, z - h, x - h, y, z + h, x + h, y, z + h, x - h, y, z - h, x + h, y, z + h, x + h, y, z - h);
       for (const q of [c00, c01, c11, c00, c11, c10]) col.push(q.r, q.g, q.b);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-    const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; this.root.add(ground); this.ground = ground;
+    // hand-painted terrain textures (manifest: terrain.sand / terrain.grass). Vertex colours are divided by each texture's
+    // average colour, so inside a tile the texture shows as painted and at borders the colours still blend softly.
+    const tex = (id) => { const A = ASSETS[id]; if (!A || !A.file) return null; const tx = new THREE.TextureLoader().load(A.file); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return { tx, avg: new THREE.Color(...A.avg.map((v) => v / 255)), rep: A.repeat || 4 }; };
+    const TX = { grass: tex('terrain.grass'), other: tex('terrain.sand'), water: null };
+    const parts = { grass: { pos: [], col: [], uv: [] }, other: { pos: [], col: [], uv: [] }, water: { pos: [], col: [], uv: [] } };
+    for (let q = 0; q < pos.length / 18; q++) { const i = q % N, j = (q / N) | 0, tq = this.ter[this.idx(i, j)], key = tq === 'grass' ? 'grass' : tq === 'water' ? 'water' : 'other', P = parts[key], T2 = TX[key];
+      for (let v = 0; v < 6; v++) { const x = pos[q * 18 + v * 3], y = pos[q * 18 + v * 3 + 1], z = pos[q * 18 + v * 3 + 2]; P.pos.push(x, y, z); let r0 = col[q * 18 + v * 3], g0 = col[q * 18 + v * 3 + 1], b0 = col[q * 18 + v * 3 + 2]; if (T2 && y > -0.1) { const a2 = new THREE.Color(T2.avg.r, T2.avg.g, T2.avg.b).convertSRGBToLinear(); r0 = Math.min(1.25, r0 / a2.r); g0 = Math.min(1.25, g0 / a2.g); b0 = Math.min(1.25, b0 / a2.b); } P.col.push(r0, g0, b0); P.uv.push(x / (T2 ? T2.rep : 4), z / (T2 ? T2.rep : 4)); } }
+    this.ground = new THREE.Group(); this.root.add(this.ground);
+    for (const key in parts) { const P = parts[key]; if (!P.pos.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(P.uv, 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: TX[key] ? TX[key].tx : null })); m.receiveShadow = true; this.ground.add(m); }
     // desert beyond the map edge + a water sheet under the lake
     const out = new THREE.Mesh(new THREE.PlaneGeometry(N * T * 4, N * T * 4), new THREE.MeshLambertMaterial({ color: '#e6c487' })); out.rotation.x = -Math.PI / 2; out.position.y = -0.05; this.root.add(out);
     const wat = new THREE.Mesh(new THREE.PlaneGeometry(N * T, N * T), new THREE.MeshLambertMaterial({ color: '#2fa8e0', emissive: '#0b5f8a', emissiveIntensity: 0.25, transparent: true, opacity: 0.85 })); wat.rotation.x = -Math.PI / 2; wat.position.y = -0.12; this.root.add(wat); this.water = wat;

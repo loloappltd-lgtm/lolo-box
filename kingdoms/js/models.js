@@ -4,6 +4,10 @@ import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader(), CACHE = {};
 export const loadModel = (url) => CACHE[url] || (CACHE[url] = loader.loadAsync(url));
+// ---------------- asset manifest: every replaceable asset is looked up by id (assets/manifest.json) ----------------
+export let ASSETS = {};
+export async function loadManifest() { try { const r = await fetch('assets/manifest.json?v=' + Date.now()); ASSETS = (await r.json()).assets || {}; } catch (e) { ASSETS = {}; } return ASSETS; }
+export const assetFile = (id, fallback) => (ASSETS[id] && ASSETS[id].file) || fallback;
 const lam = (() => { const C = {}; return (c, e) => C[c + (e || '')] || (C[c + (e || '')] = new THREE.MeshLambertMaterial(e ? { color: c, emissive: e, emissiveIntensity: 0.6 } : { color: c })); })();
 
 // instance every mesh of a loaded glTF at many positions: list = [x, y, z, ry, scaleMul]
@@ -77,6 +81,8 @@ export function putModel(parent, name, x, z, ry, fit, done) { loadModel(url(name
 // colour: 'blue' = the player, 'red' = rival kingdoms (next phase)
 export function buildingMesh(type, o = {}) {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); g.userData.inner = inner;
+  // a real model set in the manifest replaces the placeholder composition
+  const A = ASSETS['building.' + type]; if (A && A.file) { g.userData.flags = []; loadModel(A.file).then((gl) => { const w = fitModel(gl.scene, A.fit || { w: 4 }); w.rotation.y = A.ry || 0; inner.add(w); if (o.onPart) o.onPart(w); }).catch(() => { (BUILD[type] || BUILD.house)(inner); }); return g; }
   const list = COMPOSE[type] ? COMPOSE[type](o.color || 'blue', o.variant || 0) : null;
   if (!list) { (BUILD[type] || BUILD.house)(inner); return g; }
   let left = list.length; const fail = () => { if (inner.children.length === 0) (BUILD[type] || BUILD.house)(inner); };
