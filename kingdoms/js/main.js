@@ -66,14 +66,17 @@ class GameManager {
     if (!this.playing) return; const p = this.cam.ground(sx, sy); if (!p) return;
     if (this.placing) { const [i, j] = worldToTile(p.x, p.z), d = BUILDINGS[this.placing]; this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); return; }
     const u = this.army.pick(this.cam, sx, sy);
-    if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true, this.army.sel.size); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; sfx('click'); } else { this.ui.toast(t('cantGo')); sfx('error'); } } return; }
-    if (u) { this.setArmyMode(true); this.army.select([u], false); this.ui.armyState(true, 1); return; }
+    if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true); sfx('click'); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; sfx('click'); } else { this.ui.toast(t('cantGo')); sfx('error'); } } return; }
+    if (u) { this.ui.closeAll(); this.setArmyMode(true); this.army.select([u], false); this.ui.armyState(true); sfx('click'); return; }
     const b = this.bm.at(p.x, p.z); if (b) this.ui.openInfo(b); else this.ui.closeInfo();
   }
-  box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); this.ui.armyState(true, list.length); if (!list.length) this.ui.toast(t('noUnits')); }
+  box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); this.ui.armyState(true); if (!list.length) this.ui.toast(t('noUnits')); }
   marker(x, z) { const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.6, 20), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); this.scene.add(m); this.marks = (this.marks || []).concat({ m, t: 0 }); }
-  setArmyMode(on) { this.armyMode = on; if (!on) this.army && this.army.clear(); this.ui.armyState(on, this.army ? this.army.sel.size : 0); }
-  selectAll() { this.army.select(this.army.units, false); this.ui.armyState(true, this.army.sel.size); }
+  setArmyMode(on) { const was = this.armyMode; this.armyMode = on; if (!on) this.army && this.army.clear(); this.ui.armyState(on); if (on && !was && this.army && this.army.units.length) { let x = 0, z = 0; for (const u of this.army.units) { x += u.g.position.x; z += u.g.position.z; } const n = this.army.units.length; this.cam.focus(x / n, z / n + 3); } } // bring the army into view, above the army panel
+  selectAll() { this.army.select(this.army.units, false); this.ui.armyState(true); }
+  armyStop() { const n = this.army.sel.size; if (!n) return; this.army.stop(); this.ui.toast(t('stopped', { n })); sfx('click'); }
+  // send the selected soldiers (or the whole army if none is selected) to the plaza in front of the castle gate
+  armyHome() { if (!this.castle) return; const list = this.army.sel.size ? [...this.army.sel] : this.army.units; const [cx, cz] = this.bm.center(this.castle), z = cz + BUILDINGS.castle.size * T / 2 + 5; if (this.army.moveGroup(list, cx, z)) { this.marker(cx, z); this.state.stats.moves++; this.ui.toast(t('goingHome', { n: list.length })); sfx('click'); } }
   startPlace(type) { if (!this.progress.canBuild(type)) { this.ui.toast(t('lockedLevel', { l: BUILDINGS[type].lvl })); sfx('error'); return; } this.placing = type; const c = this.cam.target, [i, j] = worldToTile(c.x, c.z), d = BUILDINGS[type]; this.ui.placeState(true, this.bm.showGhost(type, i - (d.size >> 1), j - (d.size >> 1))); this.ui.toast(t('pickSpot', { i: d.i, n: L(d) })); sfx('click'); }
   confirmPlace() { const g = this.bm.ghost; if (!g) return; const res = this.bm.place(this.placing, g.i, g.j); if (!res.ok) { this.ui.toast('🚫 ' + res.why); sfx('error'); return; } this.ui.toast(t('started', { n: L(BUILDINGS[this.placing]) })); sfx('build'); this.cancelPlace(); this.save(); }
   cancelPlace() { this.placing = null; this.bm && this.bm.hideGhost(); this.ui.placeState(false); }

@@ -1,7 +1,7 @@
 // LOLO KINGDOMS — unit definitions. model = KayKit Adventurers character (CC0); weapons are attached to the hand slots.
 // Phase 1 uses swordsman, spearman and archer; cavalry and catapult are defined for later phases (ready: false).
 export const UNITS = {
-  swordsman: { id: 'swordsman', n: 'سيّاف', en: 'Swordsman', i: '🗡️', type: 'infantry', model: 'Knight', right: 'sword_1handed', left: 'shield_badge_color',
+  swordsman: { id: 'swordsman', n: 'سيّاف',  en: 'Swordsman', i: '🗡️', type: 'infantry', model: 'Knight', right: 'sword_1handed', left: 'shield_badge_color',
     hp: 120, dmg: 12, range: 1.6, speed: 4.2, cooldown: 1.0, cost: { food: 10, gold: 15, iron: 5 }, time: 10, ready: true },
   spearman: { id: 'spearman', n: 'رمّاح', en: 'Spearman', i: '🔱', type: 'infantry', model: 'Barbarian', right: 'sword_1handed', left: null,
     hp: 100, dmg: 10, range: 2.2, speed: 4.4, cooldown: 1.1, cost: { food: 10, wood: 10, gold: 10 }, time: 9, ready: true },

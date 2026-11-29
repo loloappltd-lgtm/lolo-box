@@ -5,6 +5,7 @@ import { RESOURCES } from './data/resources.js';
 import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.js';
 import { MISSIONS } from './data/missions.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
+import { UNITS } from './data/units.js';
 import { N, T } from './world.js';
 import { t, L, lang, setLang } from './i18n.js';
 import { settings, saveSettings, sfx, music } from './audio.js';
@@ -40,7 +41,7 @@ export class UIManager {
       <div id="ach" class="panel"><div class="hd">${t('achTitle')}<button class="x" data-x="ach">✕</button></div><div class="list"></div></div>
       <div id="set" class="panel"><div class="hd">${t('setTitle')}<button class="x" data-x="set">✕</button></div><div class="list"></div></div>
       <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig">⤢</button><button id="mHide">✕</button></div>
-      <div id="armyBar"><span class="t"></span><button id="aAll">${t('all')}</button><button id="aNone">✕</button></div>
+      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aHome">🏰<span>${t('toCastle')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
       <div id="toast"></div>
       <div id="lvUp" class="modal"><div class="box"><div class="kav">${KING_SVG}</div><h2>${t('levelUp')}</h2><p class="m"></p><div class="rw"></div><button class="ok" id="lvOk">${t('ok')}</button></div></div>
       <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button class="ghost dis">${t('campaignSoon')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
@@ -66,7 +67,9 @@ export class UIManager {
     this.showCat(this.cat || 'homes');
     document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { $('#' + b.dataset.x).classList.remove('on'); if (b.dataset.x === 'info') this.infoB = null; }));
     $('#pOk').onclick = () => g.confirmPlace(); $('#pNo').onclick = () => g.cancelPlace();
-    $('#aAll').onclick = () => g.selectAll(); $('#aNone').onclick = () => g.setArmyMode(false);
+    $('#aAll').onclick = () => { g.selectAll(); sfx('click'); }; $('#aNone').onclick = () => { g.setArmyMode(false); sfx('click'); };
+    $('#aStop').onclick = () => g.armyStop(); $('#aHome').onclick = () => g.armyHome(); $('#aClear').onclick = () => { g.army.clear(); this.armyState(true); sfx('click'); };
+    $('#armyBar .types').addEventListener('click', (e) => { const b = e.target.closest('[data-ut]'); if (b) { g.army.selectType(b.dataset.ut); this.armyState(true); sfx('click'); } });
     $('#sPlay').onclick = () => { $('#start').classList.add('off'); g.begin(false); };
     $('#sNew').onclick = () => this.ask(t('newQ'), (y) => { if (y) { $('#start').classList.add('off'); g.begin(true); } });
     document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang); this.build(); }));
@@ -108,9 +111,17 @@ export class UIManager {
     if ($('#mis').classList.contains('on')) this.renderMissions();
     if ($('#ach').classList.contains('on')) this.renderAch();
     if ($('#mini').classList.contains('on')) this.drawMap();
+    if (this.g.armyMode) this.armyState(true);
   }
   placeState(on, why) { $('#place').classList.toggle('on', on); $('#bBuild').classList.toggle('hide', on); document.body.classList.toggle('placing', on); $('#place .why').textContent = why || t('dragHint'); $('#place').classList.toggle('bad', !!why); $('#pOk').disabled = !!why; }
-  armyState(on, n) { $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); $('#armyBar .t').textContent = n ? t('armySel', { n }) : t('armyHint'); }
+  armyState(on) {
+    $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); document.body.classList.toggle('armymode', on); if (!on || !this.g.army) return;
+    const a = this.g.army, n = a.sel.size, c = a.counts(), total = a.units.length;
+    $('#armyBar .t').textContent = n ? t('armySel', { n }) : t('armyHint');
+    const html = Object.keys(UNITS).filter((k) => UNITS[k].ready).map((k) => { const u = UNITS[k], x = c[k] || { all: 0, sel: 0 }; return `<button class="ut${x.sel ? ' on' : ''}" data-ut="${k}" ${x.all ? '' : 'disabled'}><i>${u.i}</i><span>${L(u)}</span><b>${x.sel ? x.sel + '/' : ''}${x.all}</b></button>`; }).join('') + `<span class="tot">👥 ${total}</span>`;
+    if (this.lastArmy !== html) { this.lastArmy = html; $('#armyBar .types').innerHTML = html; }
+    $('#aStop').disabled = $('#aClear').disabled = !n; $('#aHome').disabled = !total;
+  }
   openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); sfx('click'); }
   closeInfo() { this.infoB = null; $('#info').classList.remove('on'); }
   renderInfo(b, soft) {
