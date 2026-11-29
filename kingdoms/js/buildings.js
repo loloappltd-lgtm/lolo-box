@@ -18,6 +18,8 @@ export class BuildingManager {
       const t = w.terrain(ii, jj); if (d.ground && !d.ground.includes(t)) return type === 'farm' ? 'المزرعة لازم على أرض خضرا 🌱' : t === 'water' ? 'مينفعش تبني على المية' : 'الأرض دي مينفعش يتبني عليها';
     }
     if (d.near && !w.near(i, j, d.size, d.near, d.nearR)) return 'لازم يكون قريب من الشجر 🌳';
+    const c = this.s.buildings.find((b) => b.type === 'castle'); if (c && type !== 'castle') { const cs = BUILDINGS.castle.size, M = 2; if (i < c.i + cs + M && i + d.size > c.i - M && j < c.j + cs + M + 3 && j + d.size > c.j - M) return 'خلّي مساحة حوالين القلعة 🏰';
+      const gx = c.i + cs / 2; if (j >= c.j + cs && j < c.j + cs + 9 && i < gx + 1 && i + d.size > gx - 1) return 'ده طريق بوابة القلعة 🛣️'; }
     return '';
   }
   occupy(b, v) { const d = BUILDINGS[b.type], w = this.world; for (let jj = b.j; jj < b.j + d.size; jj++) for (let ii = b.i; ii < b.i + d.size; ii++) w.occ[w.idx(ii, jj)] = v ? b.uid : 0; }
@@ -33,6 +35,10 @@ export class BuildingManager {
     const lv = new THREE.Group(); g.add(lv);
     // production bar (gold) for working buildings: fills up, then a "+5" pops out
     let pbar = null, pfg = null; if (d.produces && !building) { pbar = new THREE.Group(); const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.26), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })); pfg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.16), new THREE.MeshBasicMaterial({ color: '#ffc21a', depthTest: false })); pfg.position.z = 0.01; pb.renderOrder = 10; pfg.renderOrder = 11; pbar.add(pb, pfg); pbar.position.y = d.size * T * 0.75 + 0.7; g.add(pbar); }
+    if (b.type === 'castle') { // open stone plaza around the castle and a road out of the gate
+      const pz = new THREE.Mesh(new THREE.PlaneGeometry((d.size + 4) * T, (d.size + 4) * T), new THREE.MeshLambertMaterial({ color: '#e9d6ae' })); pz.rotation.x = -Math.PI / 2; pz.position.y = 0.025; pz.receiveShadow = true; g.add(pz);
+      const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9 * T), new THREE.MeshLambertMaterial({ color: '#dcc296' })); rd.rotation.x = -Math.PI / 2; rd.position.set(0, 0.03, d.size * T / 2 + 4.5 * T); rd.receiveShadow = true; g.add(rd);
+      for (let k = 0; k < 9; k++) for (const sx of [-1.55, 1.55]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.9), new THREE.MeshLambertMaterial({ color: '#cbb48a' })); st.position.set(sx, 0.06, d.size * T / 2 + 1 + k * 2); g.add(st); } }
     this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg }); this.decorLevel(b); this.apply(b);
   }
   decorLevel(b) { const v = this.view.get(b.uid); v.lv.clear(); for (let k = 1; k < b.level; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#ffb800', emissiveIntensity: 0.5 })); s.position.set(-0.5 + (k - 1) * 1, BUILDINGS[b.type].size * T * 0.7 + 0.4, 0); s.scale.z = 0.4; v.lv.add(s); } }

@@ -54,7 +54,7 @@ class GameManager {
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(saved ? '👑 أهلاً بيك تاني في مملكتك!' : '👑 دي مملكتك! ابني بيوت ومزارع وكوخ حطاب');
     this.save();
   }
-  focusCastle(snap) { if (!this.castle) return; const [x, z] = this.bm.center(this.castle); this.cam.focus(x, z + 4, snap); }
+  focusCastle(snap) { if (!this.castle) return; const [x, z] = this.bm.center(this.castle); this.cam.focus(x, z + 2, snap); }
   // ---------- input ----------
   tap(sx, sy) {
     if (!this.playing) return; const p = this.cam.ground(sx, sy); if (!p) return;

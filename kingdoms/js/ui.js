@@ -1,7 +1,7 @@
 // LOLO KINGDOMS — UIManager: resource bar, action buttons (build / army / map / missions / castle), build sheet,
 // placement confirm, building panel, missions panel, map overlay, toasts, start screen.
 import { RESOURCES } from './data/resources.js';
-import { BUILDINGS, BUILD_MENU, upgradeCost, levelMul } from './data/buildings.js';
+import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.js';
 import { MISSIONS } from './data/missions.js';
 import { N, T } from './world.js';
 
@@ -17,11 +17,11 @@ export class UIManager {
       <div id="cap"></div>
       <div id="side"><button id="bArmy" class="act-btn">⚔️<small>الجيش</small></button><button id="bMap" class="act-btn">🗺️<small>الخريطة</small></button><button id="bMis" class="act-btn">📜<small>المهام</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>القلعة</small></button></div>
       <button id="bBuild">🏗️<span>بناء</span></button>
-      <div id="menu" class="sheet"><div class="hd">🏗️ اختار مبنى<button class="x" data-x="menu">✕</button></div><div class="cards">${BUILD_MENU.map((id) => { const d = BUILDINGS[id]; return `<button class="card" data-b="${id}"><span class="ic">${d.i}</span><b>${d.n}</b><small>${costTxt(d.cost)}</small><em>⏱️ ${d.time} ث</em></button>`; }).join('')}</div></div>
-      <div id="place"><div class="why"></div><button id="pOk" class="ok">✓ تأكيد</button><button id="pNo" class="no">✕</button></div>
+      <div id="menu"><div class="tabs">${BUILD_CATS.map((c, k) => `<button class="tab${k ? '' : ' on'}" data-cat="${c.id}"><i>${c.i}</i><span>${c.n}</span></button>`).join('')}</div><div class="cards"></div><button class="x mx" data-x="menu">✕</button></div>
+      <div id="place"><button id="pNo" class="pbtn no"><b>✕</b><span>إلغاء</span></button><div class="why"></div><button id="pOk" class="pbtn yes"><b>✓</b><span>تأكيد</span></button></div>
       <div id="info" class="sheet"></div>
       <div id="mis" class="panel"><div class="hd">📜 المهام<button class="x" data-x="mis">✕</button></div><div class="list"></div></div>
-      <div id="map" class="panel"><div class="hd">🗺️ خريطة المملكة<button class="x" data-x="map">✕</button></div><canvas id="mapC" width="280" height="280"></canvas><p class="hint">اضغط على أي مكان في الخريطة عشان تروحله</p></div>
+      <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig" title="كبّر">⤢</button><button id="mHide" title="اقفل">✕</button></div>
       <div id="armyBar"><span class="t"></span><button id="aAll">👥 الكل</button><button id="aNone">✕</button></div>
       <div id="toast"></div>
       <div id="start"><div class="box"><div class="logo">🏰</div><h1>ممالك لولو</h1><p>ابني مملكتك في الصحرا: بيوت ومزارع ومخازن، وجيش يحمي القلعة.</p><button id="sPlay" class="ok">▶ العب</button><button id="sNew" class="ghost">🆕 مملكة جديدة</button><button class="ghost dis">📜 الحملة — قريبًا</button></div></div>
@@ -29,16 +29,20 @@ export class UIManager {
       <div id="rot"><div>📱↻<p>لف الموبايل بالعرض عشان تلعب</p></div></div>`;
     document.body.appendChild(root); this.bind();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'map']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis']) if (id !== keep) $('#' + id).classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   bind() {
     const g = this.g;
-    $('#bBuild').onclick = () => { g.setArmyMode(false); g.cancelPlace(); const on = !$('#menu').classList.contains('on'); this.closeAll(); $('#menu').classList.toggle('on', on); };
+    $('#bBuild').onclick = () => { g.setArmyMode(false); g.cancelPlace(); const on = !$('#menu').classList.contains('on'); this.closeAll(); $('#menu').classList.toggle('on', on); if (on) this.showCat(this.cat || 'homes'); };
     $('#bArmy').onclick = () => { this.closeAll(); g.cancelPlace(); g.setArmyMode(!g.armyMode); };
     $('#bHome').onclick = () => g.focusCastle();
     $('#bMis').onclick = () => { const on = !$('#mis').classList.contains('on'); this.closeAll(); $('#mis').classList.toggle('on', on); if (on) this.renderMissions(); };
-    $('#bMap').onclick = () => { const on = !$('#map').classList.contains('on'); this.closeAll(); $('#map').classList.toggle('on', on); if (on) this.drawMap(); };
-    $('#mapC').addEventListener('pointerdown', (e) => { const r = e.target.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * N * T, z = ((e.clientY - r.top) / r.height - 0.5) * N * T; g.cam.focus(x, z); $('#map').classList.remove('on'); });
-    document.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { $('#menu').classList.remove('on'); g.startPlace(b.dataset.b); }));
+    // mini map (top-right): the map button shows/hides it, ⤢ makes it bigger, tapping it moves the camera there
+    const mini = $('#mini'), setMini = (on, big) => { mini.classList.toggle('on', on); if (big !== undefined) mini.classList.toggle('big', big); $('#bMap').classList.toggle('on', on); if (on) this.drawMap(); };
+    $('#bMap').onclick = () => setMini(!mini.classList.contains('on'), false); $('#mHide').onclick = () => setMini(false, false); $('#mBig').onclick = () => setMini(true, !mini.classList.contains('big'));
+    $('#mapC').addEventListener('pointerdown', (e) => { const r = e.target.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * N * T, z = ((e.clientY - r.top) / r.height - 0.5) * N * T; g.cam.focus(x, z); if (mini.classList.contains('big')) setMini(true, false); });
+    document.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => this.showCat(b.dataset.cat)));
+    $('#menu .cards').addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (b) { $('#menu').classList.remove('on'); g.startPlace(b.dataset.b); return; } if (e.target.closest('.soon')) this.toast('🔒 المبنى ده هيتفتح في مرحلة جاية'); });
+    this.showCat('homes'); $('#bMap').classList.add('on');
     document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { $('#' + b.dataset.x).classList.remove('on'); if (b.dataset.x === 'info') this.infoB = null; }));
     $('#pOk').onclick = () => g.confirmPlace(); $('#pNo').onclick = () => g.cancelPlace();
     $('#aAll').onclick = () => g.selectAll(); $('#aNone').onclick = () => g.setArmyMode(false);
@@ -46,6 +50,12 @@ export class UIManager {
     $('#sNew').onclick = () => this.ask('تمسح المملكة اللي عندك وتبدأ من الأول؟', (y) => { if (y) { $('#start').classList.add('off'); g.begin(true); } });
     $('#confirm').onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; $('#confirm').classList.remove('on'); this.cb && this.cb(b.dataset.c === '1'); };
     $('#mis').addEventListener('click', (e) => { const b = e.target.closest('[data-claim]'); if (b) { g.claim(b.dataset.claim); this.renderMissions(); } });
+  }
+  showCat(id) {
+    const c = BUILD_CATS.find((x) => x.id === id); document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === id));
+    const eco = this.g.eco;
+    $('#menu .cards').innerHTML = c.items.map((bid) => { const d = BUILDINGS[bid], ok = !eco || eco.can(d.cost); return `<button class="card${ok ? '' : ' poor'}" data-b="${bid}"><span class="ic">${d.i}</span><b>${d.n}</b><small>${costTxt(d.cost)}</small><em>⏱️ ${d.time} ث</em></button>`; }).join('') + (c.soon || []).map(([i, n]) => `<div class="card soon"><span class="ic">${i}</span><b>${n}</b><small>🔒 قريبًا</small></div>`).join('');
+    $('#menu .cards').scrollLeft = 0; this.cat = id;
   }
   ask(txt, cb) { $('#confirm p').textContent = txt; this.cb = cb; $('#confirm').classList.add('on'); }
   toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -59,9 +69,9 @@ export class UIManager {
     const ready = this.g.missionsReady(); $('#misBadge').textContent = ready || ''; $('#misBadge').style.display = ready ? 'grid' : 'none';
     if (this.infoB) this.renderInfo(this.infoB, true);
     if ($('#mis').classList.contains('on')) this.renderMissions();
-    if ($('#map').classList.contains('on')) this.drawMap();
+    if ($('#mini').classList.contains('on')) this.drawMap();
   }
-  placeState(on, why) { $('#place').classList.toggle('on', on); $('#bBuild').classList.toggle('hide', on); $('#place .why').textContent = why || '✋ اسحب المبنى أو اضغط على الأرض عشان تحركه'; $('#place').classList.toggle('bad', !!why); $('#pOk').disabled = !!why; }
+  placeState(on, why) { $('#place').classList.toggle('on', on); $('#bBuild').classList.toggle('hide', on); document.body.classList.toggle('placing', on); $('#place .why').textContent = why || '✋ اسحب المبنى أو اضغط على الأرض عشان تحركه'; $('#place').classList.toggle('bad', !!why); $('#pOk').disabled = !!why; }
   armyState(on, n) { $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); $('#armyBar .t').textContent = n ? `⚔️ ${n} جندي — اضغط على الأرض عشان يتحركوا` : '⚔️ اسحب بصباعك عشان تحدد الجنود'; }
   openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); }
   closeInfo() { this.infoB = null; $('#info').classList.remove('on'); }
@@ -88,6 +98,6 @@ export class UIManager {
     g.drawImage(this.mapBg, 0, 0);
     for (const b of this.g.state.buildings) { const d = BUILDINGS[b.type]; g.fillStyle = b.type === 'castle' ? '#7a3fe0' : b.progress < 1 ? '#ffffff' : '#2f6fd6'; g.fillRect(b.i * s, b.j * s, d.size * s, d.size * s); }
     g.fillStyle = '#ff2a8a'; for (const u of this.g.army.units) { g.beginPath(); g.arc((u.g.position.x / T + N / 2) * s, (u.g.position.z / T + N / 2) * s, 2.6, 0, 7); g.fill(); }
-    const cam = this.g.cam, half = (cam.view / cam.zoom) * 0.7; g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect((cam.target.x / T + N / 2) * s - half / T * s, (cam.target.z / T + N / 2) * s - half / T * s * 0.6, half * 2 / T * s, half * 1.2 / T * s);
+    const cam = this.g.cam, half = (cam.view / cam.zoom) * 0.7; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect((cam.target.x / T + N / 2) * s - half / T * s, (cam.target.z / T + N / 2) * s - half / T * s * 0.6, half * 2 / T * s, half * 1.2 / T * s);
   }
 }

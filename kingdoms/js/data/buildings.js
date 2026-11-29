@@ -27,9 +27,22 @@ export const BUILDINGS = {
     workers: 2, produces: { wood: 0.4 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], near: 'tree', nearR: 6,
     desc: 'بيقطع خشب من الغابة. لازم يتبني قريب من الشجر.',
   },
+  // decorations (zينة): purely visual, small and cheap
+  palm: { id: 'palm', n: 'نخلة', en: 'Palm', i: '🌴', size: 1, hp: 50, cost: { wood: 5 }, time: 3, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'نخلة تزيّن المملكة.' },
+  well: { id: 'well', n: 'بير مية', en: 'Well', i: '⛲', size: 2, hp: 150, cost: { wood: 10, stone: 10 }, time: 6, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'بير مية جميل في وسط البيوت.' },
+  banner: { id: 'banner', n: 'راية المملكة', en: 'Banner', i: '🚩', size: 1, hp: 50, cost: { wood: 5, gold: 2 }, time: 3, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'راية زرقا بترفرف.' },
 };
-// buildings offered in the build menu, in order
-export const BUILD_MENU = ['house', 'farm', 'warehouse', 'woodcutter'];
+// build menu: categories in order; `soon` entries are shown locked until their phase is built
+export const BUILD_CATS = [
+  { id: 'homes', n: 'منازل', i: '🏠', items: ['house'] },
+  { id: 'farms', n: 'مزارع', i: '🌾', items: ['farm'], soon: [['🌬️', 'طاحونة'], ['🍞', 'مخبز']] },
+  { id: 'industry', n: 'مصانع', i: '🏭', items: ['woodcutter'], soon: [['⛏️', 'محجر'], ['🪙', 'منجم دهب']] },
+  { id: 'storage', n: 'مخازن', i: '📦', items: ['warehouse'] },
+  { id: 'defense', n: 'دفاعات', i: '🏯', items: [], soon: [['🧱', 'سور'], ['🚪', 'بوابة'], ['🏹', 'برج رماة'], ['👁️', 'برج مراقبة']] },
+  { id: 'military', n: 'عسكرية', i: '⚔️', items: [], soon: [['🛡️', 'ثكنة'], ['🎯', 'ميدان رماية']] },
+  { id: 'decor', n: 'زينة', i: '🌴', items: ['palm', 'well', 'banner'] },
+];
+export const BUILD_MENU = BUILD_CATS.flatMap((c) => c.items);
 // upgrade: cost grows x1.6 per level, production/storage/housing grow x1.5 per level
 export const upgradeCost = (def, level) => { const out = {}; const base = def.cost || { wood: 80, stone: 40 }; for (const k in base) out[k] = Math.ceil(base[k] * 1.6 * level); return out; };
 export const levelMul = (level) => Math.pow(1.5, level - 1);

@@ -24,6 +24,7 @@ const flag = (g, x, y, z, c) => { box(g, 0.08, 1.6, 0.08, '#5a3a1a', x, y, z); c
 const prism = (g, w, h, d, c, x, y, z) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); geo.translate(0, 0, -d / 2); const m = new THREE.Mesh(geo, lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
 
 const BUILD = {
+  palm(g) { const tr = lam('#8a5a2b'), lf = lam('#3fa34d'); for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.85, 6), tr); m.position.set(Math.sin(k * 0.4) * 0.12, 0.42 + k * 0.8, 0); m.castShadow = true; g.add(m); } for (let k = 0; k < 6; k++) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.55), lf); const a = (k / 6) * Math.PI * 2; l.position.set(Math.cos(a) * 1, 4.9, Math.sin(a) * 1); l.rotation.y = -a; l.rotation.z = -0.35; l.castShadow = true; g.add(l); } },
   castle(g) { // 8x8 (4 tiles)
     box(g, 7.6, 0.5, 7.6, '#d9b77e'); box(g, 5.2, 5.4, 5.2, '#f1dcb0', 0, 0.5); box(g, 5.6, 0.5, 5.6, '#d9b77e', 0, 5.9);
     for (let k = -2; k <= 2; k++) for (const s of [-1, 1]) { box(g, 0.6, 0.6, 0.4, '#f1dcb0', k * 1.1, 6.4, s * 2.6); box(g, 0.4, 0.6, 0.6, '#f1dcb0', s * 2.6, 6.4, k * 1.1); }
@@ -66,6 +67,8 @@ const COMPOSE = {
   house: (c, v) => [[v % 2 ? `building_home_B_${c}` : `building_home_A_${c}`, 0, 0, Math.PI / 6, { w: 3.7 }]],
   farm: () => [['building_grain', 0, 0, 0, { w: 6.2 }], ['sack', -2.2, 2.3, 0.4, { w: 0.9 }], ['wheelbarrow', 2.3, -2.2, 0.8, { w: 1.1 }]],
   warehouse: () => [['building_dirt', 0, 0, 0, { w: 6.2 }], ['tent', 0, -0.6, 0, { w: 3.2 }], ['crate_A_big', -0.6, -0.8, 0.3, { w: 1 }], ['barrel', 0.7, -0.3, 0, { h: 0.9 }], ['resource_lumber', -2, 1.9, 0.2, { w: 1.9 }], ['resource_stone', 1.9, 1.8, -0.3, { w: 1.8 }], ['crate_long_A', 2.1, -1.9, 1.2, { w: 1.6 }], ['sack', -2.2, -1.9, 0.5, { w: 0.9 }], ['crate_B_small', 0.4, 2.1, 0.7, { w: 0.7 }]],
+  well: (c) => [[`building_well_${c}`, 0, 0, Math.PI / 6, { w: 3.2 }]],
+  banner: (c) => [[`flag_${c}`, 0, 0, 0, { h: 3.2 }, 0, 'flag']],
   woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
 };
 export const STAGES = ['building_stage_A', 'building_stage_B', 'building_stage_C'];
