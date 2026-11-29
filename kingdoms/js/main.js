@@ -7,6 +7,7 @@ import { BuildingManager } from './buildings.js';
 import { EconomyManager } from './economy.js';
 import { PopulationManager } from './population.js';
 import { ArmyManager } from './army.js';
+import { CombatSystem } from './combat.js';
 import { SaveManager } from './save.js';
 import { UIManager } from './ui.js';
 import { VillagerManager } from './villagers.js';
@@ -17,7 +18,7 @@ import { settings, sfx, music } from './audio.js';
 import { BUILDINGS } from './data/buildings.js';
 import { START } from './data/resources.js';
 import { START_ARMY, ARMY_V2_GIFT } from './data/units.js';
-import { nearestFree } from './path.js';
+import { nearestFree, findPath } from './path.js';
 import { loadManifest } from './models.js';
 import { createPost } from './post.js';
 
@@ -55,8 +56,9 @@ class GameManager {
     this.castle = this.state.buildings.find((b) => b.type === 'castle');
     this.army = new ArmyManager(this.scene, this.world, this.state);
     try { await this.army.ready; } catch (e) { console.warn('units failed', e); }
+    this.combat = new CombatSystem(this.scene, this.army); this.army.home = this.gate();
     this.vill = new VillagerManager(this.scene, this.world, this.state, this.bm, this.army); this.vill.ready.catch((e) => console.warn('villagers failed', e));
-    if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) if (s.st === 'move' && s.g) { const u = this.army.units.find((o) => o.uid === s.uid); if (u) this.army.moveGroup([u], s.g[0], s.g[1]); } }
+    if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) { const u = this.army.units.find((o) => o.uid === s.uid); if (!u) continue; if (s.st === 'move' && s.g) this.army.moveGroup([u], s.g[0], s.g[1]); else if (s.st === 'defend') { this.combat.order([u], 'defend'); if (s.post) u.order.post = s.post; } } }
     else this.spawnNear(START_ARMY);
     if (this.state.armyV < 2) { this.spawnNear(ARMY_V2_GIFT, 3); this.state.armyV = 2; } // kingdoms saved before cavalry/catapult get one of each, once
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
@@ -65,23 +67,41 @@ class GameManager {
   }
   // place new units in rows in front of the castle gate (skips tiles that are not walkable)
   spawnNear(types, row0 = 0) { const [cx, cz] = this.bm.center(this.castle), [i0, j0] = worldToTile(cx, cz + 9); types.forEach((t, k) => { const f = nearestFree(this.world, i0 - 2 + (k % 3) * 2, j0 + (row0 + ((k / 3) | 0)) * 2) || [i0, j0], [x, z] = tileToWorld(...f); this.army.spawn(t, x, z); }); }
+  gate() { const [cx, cz] = this.bm.center(this.castle); return [cx, cz + BUILDINGS.castle.size * T / 2 + 5]; }
   focusCastle(snap) { if (!this.castle) return; const [x, z] = this.bm.center(this.castle); this.cam.focus(x, z + 2, snap); }
   // ---------- input ----------
   tap(sx, sy) {
     if (!this.playing) return; const p = this.cam.ground(sx, sy); if (!p) return;
     if (this.placing) { const [i, j] = worldToTile(p.x, p.z), d = BUILDINGS[this.placing]; this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); return; }
-    const u = this.army.pick(this.cam, sx, sy);
+    const u = this.army.pick(this.cam, sx, sy), foe = this.army.foes.length ? this.army.pick(this.cam, sx, sy, this.army.foes) : null;
+    if (this.armyMode && foe && (this.army.sel.size || this.attackArmed)) { if (!this.army.sel.size) { this.ui.toast(t('selFirst')); return; } this.attackArmed = false; const n = this.combat.attack([...this.army.sel], foe); if (n) this.ui.toast(t('attacking', { n, e: L(foe.d) })); this.ui.armyState(true); return; }
+    if (foe && !u) { this.ui.toast(t('foeInfo', { n: L(foe.d), a: Math.round(foe.hp), b: foe.maxHp })); if (!this.armyMode) return; }
+    if (this.armyMode && this.attackArmed && !u) { this.ui.toast(t('pickFoe')); return; }
     if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true); sfx('click'); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; sfx('click'); } else { this.ui.toast(t('cantGo')); sfx('error'); } } return; }
     if (u) { this.ui.closeAll(); this.setArmyMode(true); this.army.select([u], false); this.ui.armyState(true); sfx('click'); return; }
     const b = this.bm.at(p.x, p.z); if (b) this.ui.openInfo(b); else this.ui.closeInfo();
   }
   box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); this.ui.armyState(true); if (!list.length) this.ui.toast(t('noUnits')); }
   marker(x, z) { const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.6, 20), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); this.scene.add(m); this.marks = (this.marks || []).concat({ m, t: 0 }); }
-  setArmyMode(on) { const was = this.armyMode; this.armyMode = on; if (!on) this.army && this.army.clear(); this.ui.armyState(on); if (on && !was && this.army && this.army.units.length) { let x = 0, z = 0; for (const u of this.army.units) { x += u.g.position.x; z += u.g.position.z; } const n = this.army.units.length; this.cam.focus(x / n, z / n + 3); } } // bring the army into view, above the army panel
+  setArmyMode(on) { const was = this.armyMode; this.armyMode = on; this.attackArmed = false; if (!on) this.army && this.army.clear(); this.ui.armyState(on); if (on && !was && this.army && this.army.units.length) { let x = 0, z = 0; for (const u of this.army.units) { x += u.g.position.x; z += u.g.position.z; } const n = this.army.units.length; this.cam.focus(x / n, z / n + 3); } } // bring the army into view, above the army panel
   selectAll() { this.army.select(this.army.units, false); this.ui.armyState(true); }
-  armyStop() { const n = this.army.sel.size; if (!n) return; this.army.stop(); this.ui.toast(t('stopped', { n })); sfx('click'); }
+  armyStop() { const n = this.army.sel.size; if (!n) return; this.army.stop(); this.combat.order([...this.army.sel], 'stop'); this.attackArmed = false; this.ui.toast(t('stopped', { n })); sfx('click'); }
+  // battle buttons: attack waits for a tap on an enemy, defend holds the spot, retreat runs to the castle
+  armyAttack() { if (!this.army.sel.size) { this.ui.toast(t('selFirst')); sfx('error'); return; } if (!this.army.foes.length) { this.ui.toast(t('pickFoe')); } this.attackArmed = !this.attackArmed; this.ui.armyState(true); sfx('click'); }
+  armyDefend() { const l = [...this.army.sel]; if (!l.length) { this.ui.toast(t('selFirst')); sfx('error'); return; } this.attackArmed = false; this.combat.order(l, 'defend'); this.ui.toast(t('defending', { n: l.length })); this.ui.armyState(true); sfx('click'); }
+  // practice battle: a red squad that only defends (no enemy AI yet). Fallen soldiers come back when it ends.
+  togglePractice() { if (this.practice) { this.endPractice(t('practiceOff')); return; }
+    const [gx, gz] = this.gate(), W = this.world; let spot = null;
+    // try a ring of spots around the gate, the ones on the camera side first (so the fight isn't hidden behind the castle)
+    const cand = []; for (const r of [18, 22, 26, 30]) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, dx = Math.cos(a) * r, dz = Math.sin(a) * r; cand.push([dx, dz, (dx + dz) / r - r / 60]); } cand.sort((p, q) => q[2] - p[2]);
+    const [si, sj] = worldToTile(gx, gz);
+    for (const [dx, dz] of cand) { const [i, j] = worldToTile(gx + dx, gz + dz); let ok = true; for (let a = -3; a <= 3 && ok; a++) for (let b = -2; b <= 4 && ok; b++) if (!W.walkable(i + a, j + b)) ok = false; if (ok && findPath(W, si, sj, i, j, 4000)) { spot = [gx + dx, gz + dz]; break; } }
+    if (!spot) { this.ui.toast(t('noPracticeRoom')); sfx('error'); return; }
+    this.combat.spawnPractice(START_ARMY, spot[0], spot[1]); this.practice = { at: spot }; this.setArmyMode(true); this.cam.focus((gx + spot[0]) / 2, (gz + spot[1]) / 2 + 2); this.ui.toast(t('practiceOn')); sfx('level'); this.ui.armyState(true); }
+  endPractice(msg) { this.combat.clearPractice(); this.practice = null; this.attackArmed = false; if (msg) this.ui.toast(msg); setTimeout(() => this.revive(), msg === t('practiceOff') ? 0 : 2500); this.ui.armyState(this.armyMode); }
+  revive() { const f = this.army.fallen.splice(0); if (!f.length) return; const [gx, gz] = this.gate(); f.forEach((u, k) => { const n = nearestFree(this.world, ...worldToTile(gx - 3 + (k % 4) * 2, gz + ((k / 4) | 0) * 2)) || worldToTile(gx, gz), [x, z] = tileToWorld(...n); this.army.spawn(u.type, x, z, null, u.uid); }); this.ui.toast(t('revived')); this.save(); }
   // send the selected soldiers (or the whole army if none is selected) to the plaza in front of the castle gate
-  armyHome() { if (!this.castle) return; const list = this.army.sel.size ? [...this.army.sel] : this.army.units; const [cx, cz] = this.bm.center(this.castle), z = cz + BUILDINGS.castle.size * T / 2 + 5; if (this.army.moveGroup(list, cx, z)) { this.marker(cx, z); this.state.stats.moves++; this.ui.toast(t('goingHome', { n: list.length })); sfx('click'); } }
+  armyHome() { if (!this.castle) return; const list = this.army.sel.size ? [...this.army.sel] : this.army.units; const [cx, z] = this.gate(); this.attackArmed = false; if (this.army.moveGroup(list, cx, z)) { this.combat.order(list, 'retreat', [cx, z]); this.marker(cx, z); this.state.stats.moves++; this.ui.toast(t('retreating', { n: list.length })); sfx('click'); } } // retreat: no fighting on the way
   startPlace(type) { if (!this.progress.canBuild(type)) { this.ui.toast(t('lockedLevel', { l: BUILDINGS[type].lvl })); sfx('error'); return; } this.placing = type; const c = this.cam.target, [i, j] = worldToTile(c.x, c.z), d = BUILDINGS[type]; this.ui.placeState(true, this.bm.showGhost(type, i - (d.size >> 1), j - (d.size >> 1))); this.ui.toast(t('pickSpot', { i: d.i, n: L(d) })); sfx('click'); }
   confirmPlace() { const g = this.bm.ghost; if (!g) return; const res = this.bm.place(this.placing, g.i, g.j); if (!res.ok) { this.ui.toast('🚫 ' + res.why); sfx('error'); return; } this.ui.toast(t('started', { n: L(BUILDINGS[this.placing]) })); sfx('build'); this.cancelPlace(); this.save(); }
   cancelPlace() { this.placing = null; this.bm && this.bm.hideGhost(); this.ui.placeState(false); }
@@ -105,7 +125,8 @@ class GameManager {
       for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
       for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
       if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
-      this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t);
+      if (this.combat) this.combat.tick(dt); this.army.tick(dt, this.cam.cam);
+      if (this.practice && !this.practice.over) { if (!this.army.foes.length) { this.practice.over = true; sfx('level'); setTimeout(() => this.endPractice(t('practiceWin')), 1600); } else if (!this.army.units.length) { this.practice.over = true; setTimeout(() => this.endPractice(t('practiceLose')), 1600); } } if (this.vill) this.vill.tick(dt, this.t);
       if (this.marks) this.marks = this.marks.filter((k) => { k.t += dt; k.m.scale.setScalar(1 + k.t * 2); k.m.material.opacity = 1 - k.t / 0.8; if (k.t > 0.8) { this.scene.remove(k.m); return false; } return true; });
       if ((this.uiT += dt) > 0.4) { this.uiT = 0; this.ui.update(); }
       if ((this.saveT += dt) > 10) { this.saveT = 0; this.save(); }

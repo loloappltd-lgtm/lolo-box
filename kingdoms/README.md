@@ -13,6 +13,8 @@ Served as a static folder: `/home/backend/public/games/lolo-kingdoms/` → `http
 | `js/economy.js` | EconomyManager — balances, storage cap, production, food upkeep (never negative) |
 | `js/population.js` | PopulationManager — housing, growth, workers assignment, happiness |
 | `js/army.js` + `js/path.js` | ArmyManager — 5 unit types (swordsman, spearman, archer, cavalry, catapult), tap/drag/type selection, group moves with formations, per-type speed and size, A* pathfinding, separation, stable unit ids in the save |
+| `js/combat.js` | CombatSystem — attack / defend / retreat orders, states (idle, moving, attacking, defending, dead), cooldowns, arrows and catapult rocks, splash, charge, hit effects, kid-friendly defeat (stars puff), practice battle |
+| `js/data/combat.js` | all combat numbers (health, defense, attack, range, attack speed, counters) — edit here to rebalance |
 | `tools/portraits.html` | renders the unit portraits shown in the army panel (`assets/units/portraits/*.png`) |
 | `js/save.js` | SaveManager — localStorage save per Lolo account (id read from the app's ?token=) |
 | `js/ui.js` + `css/ui.css` | UIManager — resource bar, build menu, placement confirm, panels, toasts (Arabic, RTL) |

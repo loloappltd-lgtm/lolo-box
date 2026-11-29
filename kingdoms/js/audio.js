@@ -13,8 +13,15 @@ const SFX = {
   coin: () => { tone(988, 0.08, 'square', 0.05); tone(1319, 0.14, 'square', 0.05, 0.07); },
   level: () => [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.3, 'triangle', 0.12, k * 0.12)),
   error: () => tone(160, 0.18, 'sawtooth', 0.06),
+  // battle (soft, cartoon-like)
+  hit: () => { tone(240, 0.07, 'square', 0.045); tone(150, 0.09, 'triangle', 0.06, 0.02); },
+  shoot: () => { tone(900, 0.06, 'triangle', 0.04); tone(600, 0.08, 'triangle', 0.03, 0.04); },
+  launch: () => { tone(180, 0.2, 'sawtooth', 0.04); tone(260, 0.15, 'triangle', 0.04, 0.1); },
+  boom: () => { tone(90, 0.35, 'sine', 0.16); tone(60, 0.4, 'triangle', 0.1, 0.03); },
+  poof: () => [784, 988, 1319].forEach((f, k) => tone(f, 0.14, 'triangle', 0.05, k * 0.05)),
 };
-export function sfx(n) { if (settings.sound && SFX[n]) SFX[n](); }
+const lastSfx = {};
+export function sfx(n) { if (!settings.sound || !SFX[n]) return; const now = performance.now(); if (now - (lastSfx[n] || 0) < 70) return; lastSfx[n] = now; SFX[n](); } // the same sound at most every 70 ms
 // a soft desert tune: pentatonic notes over a low drone, looped
 const NOTES = [293.7, 329.6, 392, 440, 523.3, 440, 392, 329.6];
 export function music(on) {

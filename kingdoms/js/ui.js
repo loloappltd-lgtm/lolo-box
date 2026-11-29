@@ -41,7 +41,8 @@ export class UIManager {
       <div id="ach" class="panel"><div class="hd">${t('achTitle')}<button class="x" data-x="ach">✕</button></div><div class="list"></div></div>
       <div id="set" class="panel"><div class="hd">${t('setTitle')}<button class="x" data-x="set">✕</button></div><div class="list"></div></div>
       <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig">⤢</button><button id="mHide">✕</button></div>
-      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><em class="tot"></em><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aHome">🏰<span>${t('toCastle')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
+      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><em class="tot"></em><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
+      <div id="combat"><button id="cAtk" class="atk">⚔️<span>${t('attack')}</span></button><button id="cDef">🛡️<span>${t('defend')}</span></button><button id="aHome">🏃<span>${t('retreat')}</span></button><button id="cPr">🎯<span>${t('practice')}</span></button></div>
       <div id="toast"></div>
       <div id="lvUp" class="modal"><div class="box"><div class="kav">${KING_SVG}</div><h2>${t('levelUp')}</h2><p class="m"></p><div class="rw"></div><button class="ok" id="lvOk">${t('ok')}</button></div></div>
       <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button class="ghost dis">${t('campaignSoon')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
@@ -68,7 +69,7 @@ export class UIManager {
     document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { $('#' + b.dataset.x).classList.remove('on'); if (b.dataset.x === 'info') this.infoB = null; }));
     $('#pOk').onclick = () => g.confirmPlace(); $('#pNo').onclick = () => g.cancelPlace();
     $('#aAll').onclick = () => { g.selectAll(); sfx('click'); }; $('#aNone').onclick = () => { g.setArmyMode(false); sfx('click'); };
-    $('#aStop').onclick = () => g.armyStop(); $('#aHome').onclick = () => g.armyHome(); $('#aClear').onclick = () => { g.army.clear(); this.armyState(true); sfx('click'); };
+    $('#aStop').onclick = () => g.armyStop(); $('#aHome').onclick = () => g.armyHome(); $('#cAtk').onclick = () => g.armyAttack(); $('#cDef').onclick = () => g.armyDefend(); $('#cPr').onclick = () => g.togglePractice(); $('#aClear').onclick = () => { g.army.clear(); this.armyState(true); sfx('click'); };
     $('#armyBar .types').addEventListener('click', (e) => { const b = e.target.closest('[data-ut]'); if (b) { g.army.selectType(b.dataset.ut); this.armyState(true); sfx('click'); } });
     $('#sPlay').onclick = () => { $('#start').classList.add('off'); g.begin(false); };
     $('#sNew').onclick = () => this.ask(t('newQ'), (y) => { if (y) { $('#start').classList.add('off'); g.begin(true); } });
@@ -117,12 +118,19 @@ export class UIManager {
   armyState(on) {
     $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); document.body.classList.toggle('armymode', on); if (!on || !this.g.army) return;
     const a = this.g.army, n = a.sel.size, c = a.counts(), total = a.units.length;
-    $('#armyBar .t').textContent = n ? t('armySel', { n }) : t('armyHint');
+    // status line: what to do next, or the selected soldier's health and state
+    const st = (u) => t('st_' + (u.state || 'idle')), one = n === 1 ? [...a.sel][0] : null;
+    let line = n ? t('armySel', { n }) : t('armyHint');
+    if (this.g.attackArmed) line = t('pickFoe');
+    else if (one) line = `${one.d.i} ${L(one.d)} ❤️ ${Math.round(one.hp)}/${one.maxHp} · ${st(one)}`;
+    else if (n) { const by = {}; for (const u of a.sel) by[u.state || 'idle'] = (by[u.state || 'idle'] || 0) + 1; line = t('nSel', { n }) + ' · ' + Object.entries(by).map(([k, v]) => `${v} ${t('st_' + k)}`).join('، '); }
+    $('#armyBar .t').textContent = line;
+    $('#cAtk').classList.toggle('on', !!this.g.attackArmed); $('#cPr').classList.toggle('on', !!this.g.practice); $('#cPr span').textContent = this.g.practice ? t('practiceEnd') : t('practice');
     // one chip per unit type (portrait, icon, name, selected/all); locked types show a lock and can't be tapped
     const html = UNIT_ORDER.map((k) => { const u = UNITS[k], x = c[k] || { all: 0, sel: 0 }, lock = !isReady(k); return `<button class="ut${x.sel ? ' on' : ''}${lock ? ' lock' : ''}" data-ut="${k}" title="${L(u)}" ${x.all && !lock ? '' : 'disabled'}><span class="pf"><img src="assets/units/portraits/${k}.png" alt="" onerror="this.remove()"><i>${lock ? '🔒' : u.i}</i></span><span class="nm">${L(u)}</span><b>${x.sel ? x.sel + '/' : ''}${x.all}</b></button>`; }).join('');
     $('#armyBar .tot').innerHTML = `👥 <b>${n}</b>/${total}`; $('#armyBar .tot').title = t('selTotal');
     if (this.lastArmy !== html) { this.lastArmy = html; $('#armyBar .types').innerHTML = html; }
-    $('#aStop').disabled = $('#aClear').disabled = !n; $('#aHome').disabled = !total;
+    $('#aStop').disabled = $('#aClear').disabled = $('#cAtk').disabled = $('#cDef').disabled = !n; $('#aHome').disabled = !total;
   }
   openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); sfx('click'); }
   closeInfo() { this.infoB = null; $('#info').classList.remove('on'); }
@@ -157,6 +165,7 @@ export class UIManager {
     if (!this.mapBg) { const bg = document.createElement('canvas'); bg.width = bg.height = c.width; const b = bg.getContext('2d'); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { b.fillStyle = MAPC[w.terrain(i, j)] || '#f0d49a'; b.fillRect(i * s, j * s, s + 0.5, s + 0.5); } this.mapBg = bg; }
     g.drawImage(this.mapBg, 0, 0);
     for (const b of this.g.state.buildings) { const d = BUILDINGS[b.type]; g.fillStyle = b.type === 'castle' ? '#7a3fe0' : b.progress < 1 ? '#ffffff' : '#2f6fd6'; g.fillRect(b.i * s, b.j * s, d.size * s, d.size * s); }
+    g.fillStyle = '#ff3b3b'; for (const u of this.g.army.foes) { g.beginPath(); g.arc((u.g.position.x / T + N / 2) * s, (u.g.position.z / T + N / 2) * s, 3, 0, 7); g.fill(); }
     g.fillStyle = '#ff2a8a'; for (const u of this.g.army.units) { g.beginPath(); g.arc((u.g.position.x / T + N / 2) * s, (u.g.position.z / T + N / 2) * s, 2.6, 0, 7); g.fill(); }
     const cam = this.g.cam, half = (cam.view / cam.zoom) * 0.7; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect((cam.target.x / T + N / 2) * s - half / T * s, (cam.target.z / T + N / 2) * s - half / T * s * 0.6, half * 2 / T * s, half * 1.2 / T * s);
   }

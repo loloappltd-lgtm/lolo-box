@@ -15,7 +15,10 @@ const AR = {
   levelUp: 'مستوى جديد!', levelUpMsg: 'وصلت للمستوى {l} 🎉', unlocked: 'اتفتح:', reward: 'المكافأة:', ok: 'تمام', lockedPhase: '🔒 المبنى ده هيتفتح في مرحلة جاية', lockedLevel: '🔒 المبنى ده بيتفتح في المستوى {l}',
   achDone: '🏆 إنجاز جديد: {n}', mapHint: 'اضغط على أي مكان في الخريطة عشان تروحله',
   info_build: '🔨 بيتبني… {p}%', info_up: '⬆️ بيتطوّر… {p}%', info_house: '🏠 بيسكّن {n} فرد', info_store: '📦 سعة تخزين +{n}', info_prod: '{i} الإنتاج: {n} {r} في الدقيقة', info_workers: '👷 العمال: {a}/{b}', info_moreHouses: ' — ابني بيوت عشان سكان أكتر', info_hp: '❤️ الصحة: {a}/{b}', upTo: '⬆️ طوّر لمستوى {l} · {c}', maxLv: '⭐ أعلى مستوى', lvShort: 'مستوى',
-  armyTitle: 'الجيش', selAll: 'الكل', stop: 'إيقاف', toCastle: 'للقلعة', deselect: 'إلغاء التحديد', selTotal: 'المحدد / كل الجيش', stopped: '✋ {n} جندي وقفوا', goingHome: '🏰 {n} جندي راجعين للقلعة',
+  armyTitle: 'الجيش', selAll: 'الكل', stop: 'إيقاف', toCastle: 'للقلعة', deselect: 'إلغاء التحديد', selTotal: 'المحدد / كل الجيش',
+  attack: 'هجوم', defend: 'دفاع', retreat: 'تراجع', practice: 'تدريب', practiceEnd: 'إنهاء', pickFoe: '🎯 اضغط على عدو (أحمر) عشان تهجم عليه', selFirst: 'اختار جنودك الأول', attacking: '⚔️ {n} بيهجموا على {e}', defending: '🛡️ {n} جندي بيدافعوا مكانهم', retreating: '🏃 {n} جندي راجعين للقلعة',
+  practiceOn: '🎯 جيش التدريب الأحمر ظهر! اختار جنودك واضغط على عدو', practiceWin: '🏆 كسبت معركة التدريب!', practiceLose: '😅 جيش التدريب كسب المرة دي — جرّب تشكيلة تانية', practiceOff: 'التدريب خلص', revived: '🏰 جنودك اللي وقعوا رجعوا القلعة', noPracticeRoom: 'مفيش مكان فاضي لجيش التدريب',
+  st_idle: 'واقف', st_moving: 'ماشي', st_attacking: 'بيهاجم', st_defending: 'بيدافع', st_dead: 'وقع', foeInfo: '🔴 عدو: {n} ❤️ {a}/{b}', nSel: '{n} محدد', stopped: '✋ {n} جندي وقفوا', goingHome: '🏰 {n} جندي راجعين للقلعة',
   why_out: 'برّه الخريطة', why_busy: 'المكان مشغول', why_farm: 'المزرعة لازم على أرض خضرا 🌱', why_water: 'مينفعش تبني على المية', why_ground: 'الأرض دي مينفعش يتبني عليها', why_tree: 'لازم يكون قريب من الشجر 🌳', why_plaza: 'خلّي مساحة حوالين القلعة 🏰', why_road: 'ده طريق بوابة القلعة 🛣️', why_need: 'محتاج: {m}', why_max: 'ده أعلى مستوى', why_wait: 'استنى لما البنا يخلص', why_level: 'محتاج المستوى {l}',
 };
 const EN = {
@@ -34,7 +37,10 @@ const EN = {
   levelUp: 'Level up!', levelUpMsg: 'You reached level {l} 🎉', unlocked: 'Unlocked:', reward: 'Reward:', ok: 'OK', lockedPhase: '🔒 This building comes in a later phase', lockedLevel: '🔒 This building unlocks at level {l}',
   achDone: '🏆 New achievement: {n}', mapHint: 'Tap anywhere on the map to go there',
   info_build: '🔨 Building… {p}%', info_up: '⬆️ Upgrading… {p}%', info_house: '🏠 Homes {n} people', info_store: '📦 Storage +{n}', info_prod: '{i} Makes {n} {r} per minute', info_workers: '👷 Workers: {a}/{b}', info_moreHouses: ' — build houses for more people', info_hp: '❤️ Health: {a}/{b}', upTo: '⬆️ Upgrade to level {l} · {c}', maxLv: '⭐ Max level', lvShort: 'Level',
-  armyTitle: 'Army', selAll: 'All', stop: 'Stop', toCastle: 'Castle', deselect: 'Deselect', selTotal: 'Selected / whole army', stopped: '✋ {n} soldiers stopped', goingHome: '🏰 {n} soldiers heading to the castle',
+  armyTitle: 'Army', selAll: 'All', stop: 'Stop', toCastle: 'Castle', deselect: 'Deselect', selTotal: 'Selected / whole army',
+  attack: 'Attack', defend: 'Defend', retreat: 'Retreat', practice: 'Practice', practiceEnd: 'End', pickFoe: '🎯 Tap an enemy (red) to attack it', selFirst: 'Select your soldiers first', attacking: '⚔️ {n} attacking the {e}', defending: '🛡️ {n} soldiers defend their spot', retreating: '🏃 {n} soldiers retreat to the castle',
+  practiceOn: '🎯 The red practice army is here! Select soldiers and tap an enemy', practiceWin: '🏆 You won the practice battle!', practiceLose: '😅 The practice army won this time — try another mix', practiceOff: 'Practice ended', revived: '🏰 Your fallen soldiers are back at the castle', noPracticeRoom: 'No free space for the practice army',
+  st_idle: 'standing', st_moving: 'moving', st_attacking: 'attacking', st_defending: 'defending', st_dead: 'fallen', foeInfo: '🔴 Enemy: {n} ❤️ {a}/{b}', nSel: '{n} selected', stopped: '✋ {n} soldiers stopped', goingHome: '🏰 {n} soldiers heading to the castle',
   why_out: 'Outside the map', why_busy: 'This spot is taken', why_farm: 'Farms need green land 🌱', why_water: 'You can’t build on water', why_ground: 'You can’t build on this ground', why_tree: 'Must be near trees 🌳', why_plaza: 'Keep space around the castle 🏰', why_road: 'That’s the castle road 🛣️', why_need: 'Need: {m}', why_max: 'Already max level', why_wait: 'Wait for construction to finish', why_level: 'Needs level {l}',
 };
 let LANG = 'ar'; try { LANG = localStorage.getItem('lolo_kingdoms_lang') || 'ar'; } catch (e) {}
