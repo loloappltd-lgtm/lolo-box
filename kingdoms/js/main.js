@@ -8,6 +8,7 @@ import { EconomyManager } from './economy.js';
 import { PopulationManager } from './population.js';
 import { ArmyManager } from './army.js';
 import { CombatSystem } from './combat.js';
+import { REVIVE_HP } from './data/combat.js';
 import { SaveManager } from './save.js';
 import { UIManager } from './ui.js';
 import { VillagerManager } from './villagers.js';
@@ -56,7 +57,7 @@ class GameManager {
     this.castle = this.state.buildings.find((b) => b.type === 'castle');
     this.army = new ArmyManager(this.scene, this.world, this.state);
     try { await this.army.ready; } catch (e) { console.warn('units failed', e); }
-    this.combat = new CombatSystem(this.scene, this.army); this.army.home = this.gate();
+    this.combat = new CombatSystem(this.scene, this.army); this.army.home = this.gate(); this.army.homeFn = () => this.reviveSpot(); this.army.reviveHp = REVIVE_HP;
     this.vill = new VillagerManager(this.scene, this.world, this.state, this.bm, this.army); this.vill.ready.catch((e) => console.warn('villagers failed', e));
     if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) { const u = this.army.units.find((o) => o.uid === s.uid); if (!u) continue; if (s.st === 'move' && s.g) this.army.moveGroup([u], s.g[0], s.g[1]); else if (s.st === 'defend') { this.combat.order([u], 'defend'); if (s.post) u.order.post = s.post; } } }
     else this.spawnNear(START_ARMY);
@@ -100,7 +101,9 @@ class GameManager {
     if (!spot) { this.ui.toast(t('noPracticeRoom')); sfx('error'); return; }
     this.combat.spawnPractice(START_ARMY, spot[0], spot[1]); this.practice = { at: spot }; this.setArmyMode(true); this.cam.focus((gx + spot[0]) / 2, (gz + spot[1]) / 2 + 2); this.ui.toast(t('practiceOn')); sfx('level'); this.ui.armyState(true); }
   endPractice(msg) { this.combat.clearPractice(); this.practice = null; this.attackArmed = false; if (msg) this.ui.toast(msg); setTimeout(() => this.revive(), msg === t('practiceOff') ? 0 : 2500); this.ui.armyState(this.armyMode); }
-  revive() { const f = this.army.fallen.splice(0); if (!f.length) return; const [gx, gz] = this.gate(); f.forEach((u, k) => { const n = nearestFree(this.world, ...worldToTile(gx - 3 + (k % 4) * 2, gz + ((k / 4) | 0) * 2)) || worldToTile(gx, gz), [x, z] = tileToWorld(...n); this.army.spawn(u.type, x, z, null, u.uid); }); this.ui.toast(t('revived')); this.save(); }
+  // fallen soldiers come back weak (REVIVE_HP of their health): next to the hospital so they heal there, or at the castle gate if there is none
+  reviveSpot() { const h = this.hospitals()[0]; if (!h) return this.gate(); const [x, z] = this.bm.center(h); return [x, z + BUILDINGS.hospital.size * T / 2 + 1.5]; }
+  revive() { const f = this.army.fallen.splice(0); if (!f.length) return; const [gx, gz] = this.reviveSpot(), hosp = this.hospitals().length > 0; f.forEach((u, k) => { const n = nearestFree(this.world, ...worldToTile(gx - 3 + (k % 4) * 2, gz + ((k / 4) | 0) * 2)) || worldToTile(gx, gz), [x, z] = tileToWorld(...n); this.army.spawn(u.type, x, z, Math.max(1, Math.round(u.cs.maxHp * REVIVE_HP)), u.uid); }); this.ui.toast(hosp ? t('revivedHospital') : t('revivedNoHospital')); this.save(); }
   // send the selected soldiers (or the whole army if none is selected) to the plaza in front of the castle gate
   armyHome() { if (!this.castle) return; const list = this.army.sel.size ? [...this.army.sel] : this.army.units, h = this.hospitals()[0]; let [cx, z] = this.gate(); if (h) { [cx, z] = this.bm.center(h); } this.attackArmed = false; if (this.army.moveGroup(list, cx, z)) { this.combat.order(list, 'retreat', [cx, z]); this.marker(cx, z); this.state.stats.moves++; this.ui.toast(h ? t('toHospital', { n: list.length }) : t('retreating', { n: list.length })); sfx('click'); } } // retreat: around the hospital if there is one, else the castle gate; no fighting on the way
   startPlace(type) { if (!this.progress.canBuild(type)) { this.ui.toast(t('lockedLevel', { l: BUILDINGS[type].lvl })); sfx('error'); return; } this.placing = type; const c = this.cam.target, [i, j] = worldToTile(c.x, c.z), d = BUILDINGS[type]; this.ui.placeState(true, this.bm.showGhost(type, i - (d.size >> 1), j - (d.size >> 1))); this.ui.toast(t('pickSpot', { i: d.i, n: L(d) })); sfx('click'); }

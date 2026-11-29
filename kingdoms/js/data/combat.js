@@ -29,6 +29,8 @@ export const COMBAT = {
   catapult: { maxHp: 160, defense: 3, attack: 40, range: 16, minRange: 4, attackSpeed: 0.25, windup: 0.6, projectile: 'rock', projSpeed: 14,
     splash: { r: 2.6, share: 0.7 }, bonus: { swordsman: 1.3, spearman: 1.5, archer: 1.5, cavalry: 0.7 }, sight: 20, guard: 0, vsBuilding: 3 },
 };
+// soldiers who fell in a practice battle come back with this share of their health (to the hospital if there is one)
+export const REVIVE_HP = 0.2;
 // how much damage one hit does (before charge / flank / close penalty)
 export function hitDamage(attType, tgtType, extra = 1) { const a = COMBAT[attType], d = COMBAT[tgtType]; return Math.max(1, Math.round(a.attack * ((a.bonus || {})[tgtType] || 1) * extra * 20 / (20 + (d ? d.defense : 0)))); }
 // short text for each unit's role (shown in the report and the army panel tooltip)

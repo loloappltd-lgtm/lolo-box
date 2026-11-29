@@ -161,8 +161,8 @@ export class ArmyManager {
       if (u.dieT > 1.35) { this.root.remove(u.g); return false; } return true; }); }
   // saved: your living soldiers with their health. Not saved: practice enemies, attacks in the air, attack orders
   // (an unfinished fight never resumes, so no hit can land twice). Soldiers who fell in a practice battle are saved
-  // back at the castle with full health (until training exists, practice battles don't cost soldiers).
+  // back at the hospital (or the castle gate) with low health (until training exists, practice battles don't cost soldiers).
   serialize() { const st = (u) => (u.order && u.order.k === 'defend' ? 'defend' : u.order && u.order.k === 'move' && u.path ? 'move' : 'idle');
-    return (this.parked || []).concat(this.units.map((u) => ({ uid: u.uid, type: u.type, x: +u.g.position.x.toFixed(2), z: +u.g.position.z.toFixed(2), hp: Math.round(u.hp), st: st(u), g: st(u) === 'move' && u.goal ? u.goal.map((v) => +v.toFixed(2)) : undefined, post: st(u) === 'defend' ? u.order.post.map((v) => +v.toFixed(2)) : undefined })), this.fallen.map((u) => ({ uid: u.uid, type: u.type, x: this.home ? this.home[0] : u.g.position.x, z: this.home ? this.home[1] : u.g.position.z, hp: u.cs.maxHp, st: 'idle' })));
+    return (this.parked || []).concat(this.units.map((u) => ({ uid: u.uid, type: u.type, x: +u.g.position.x.toFixed(2), z: +u.g.position.z.toFixed(2), hp: Math.round(u.hp), st: st(u), g: st(u) === 'move' && u.goal ? u.goal.map((v) => +v.toFixed(2)) : undefined, post: st(u) === 'defend' ? u.order.post.map((v) => +v.toFixed(2)) : undefined })), this.fallen.map((u, k) => { const h = this.homeFn ? this.homeFn() : this.home; return { uid: u.uid, type: u.type, x: h ? h[0] - 3 + (k % 4) * 2 : u.g.position.x, z: h ? h[1] + ((k / 4) | 0) * 2 : u.g.position.z, hp: Math.max(1, Math.round(u.cs.maxHp * (this.reviveHp || 1))), st: 'idle' }; }));
   }
 }
