@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { buildCoast, COAST_REG, COAST_SITES } from './egyptcoast.js?v=3';
 import { voLoad, voPlay, voStop, voPlaying, voReady, voHas, voClean } from './vo.js?v=2';
+import { scatter } from './decor.js?v=1';
 
 export const EGY_OFF = 9000;
 
@@ -126,7 +127,8 @@ export function buildEgypt(C) {
   const sign = (tex, w, h, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
   const label = (t, x, y, z, ry = 0, w = 4.4) => sign(textTex([[t, 50, '#ffffff']], { w: 560, h: 110, bg: '#6b3a07', border: '#ffd23f', r: 18 }), w, w * 110 / 560, x, y, z, ry);
   const pixTex = (base, spots, n = 60, sz = 16, extra) => { const t = ctex(sz, sz, (g) => { g.fillStyle = base; g.fillRect(0, 0, sz, sz); let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let i = 0; i < n; i++) { g.fillStyle = spots[(r() * spots.length) | 0]; g.fillRect((r() * sz) | 0, (r() * sz) | 0, 1, 1); } if (extra) extra(g, sz); }); t.magFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const plane = (tex, w, d, x, z, y, rep) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / rep, d / rep); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshToonMaterial({ map: t })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; root.add(m); return m; };
+  const KEEP = []; // roads / paved / fields: no scenery on them
+  const plane = (tex, w, d, x, z, y, rep) => { if (tex !== T.sand) KEEP.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]); const t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / rep, d / rep); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshToonMaterial({ map: t })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; root.add(m); return m; };
   const T = {
     sand: pixTex('#ead7ad', ['#e0c99b', '#f2e2c0', '#dcc393', '#f0dcb5'], 80),
     stone: pixTex('#d9bf8e', ['#cfb27f', '#e4cc9f', '#c8a870'], 40, 16, (g, s) => { g.fillStyle = '#b8955c'; g.fillRect(0, 0, s, 1); g.fillRect(0, 0, 1, s); }),
@@ -436,6 +438,8 @@ export function buildEgypt(C) {
   }
   function onEnter() {}
   function onLeave() { COAST.leave(); if (RIDE) { RIDE = null; ride.className = 'egyRide'; const kid = C.getKid(); if (kid) kid.visible = true; } closeUI(); }
+  // scenery on the empty sand of the three Nile regions (LOLO_DECOR_2026)
+  scatter({ toon, parent: root, off: OFF, solids: C.solids, circles: C.circles, keep: KEEP, palm, seed: 11, areas: [[-200, 212, -218, 212], [-200, 212, 366, 654], [-200, 212, 826, 1074]], n: { patch: 320, rock: 170, shrub: 260, dune: 80, palm: 16, camel: 12, tent: 6 }, col: { patch: ['#d6b980', '#f5e6c8', '#ccad76', '#e9d4a8'] } });
   return {
     root, update, interactables, goal, drawMap, onEnter, onLeave, camBlock, B, OFF, MAPW: 520, SPAWN: { x: OFF, z: 222, yaw: Math.PI }, viewOn: false,
     get camOverride() { if (COAST.cam) return COAST.cam; if (!RIDE) return null; const z = ship.position.z, dir = RIDE.z1 > RIDE.z0 ? 1 : -1; return { p: [OFF + 234, 15, z - dir * 30], l: [OFF + 262, 4, z + dir * 16] }; },

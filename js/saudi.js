@@ -6,6 +6,7 @@
 // question), hidden coins and treasure chests (never in the holy sites), a passport stamp and a completion reward.
 // Makkah and Madinah are shown with respect: viewed from outside, no coins, chests, bots, races or jumping there.
 import * as THREE from 'three';
+import { scatter } from './decor.js?v=1';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { voLoad, voPlay, voStop, voPlaying, voReady, voClean } from './vo.js?v=2';
 
@@ -482,6 +483,15 @@ export function buildSaudi(C) {
   }
   function onEnter() { welcomed = false; lastReg = null; }
   function onLeave() { if (RIDE) { RIDE = null; ride.className = 'saRide'; bus.visible = false; const kid = C.getKid(); if (kid) kid.visible = true; } closeUI(); hud.classList.remove('on'); }
+  // scenery around every region (desert life; flowers in green Asir) — LOLO_DECOR_2026
+  { cur = root; const segD = (x, z, A, Bp) => { const dx = Bp[0] - A[0], dz = Bp[1] - A[1], t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - A[0] - t * dx, z - A[1] - t * dz); };
+    const offRoad = (x, z) => EDGES.every(([a, b]) => segD(x, z, REG[a].stop, REG[b].stop) > 7);
+    for (const [k, g] of Object.entries(REG)) {
+      const [cx, cz] = g.c, green = k === 'asir', ring = (x, z) => { const d = Math.hypot(x - cx, z - cz); return d > (g.holy ? 64 : 48) && d < 82 && inLand(x, z, 6) && offRoad(x, z); };
+      scatter({ toon, parent: root, off: OFF, solids: C.solids, circles: C.circles, palm: green ? null : palm, seed: 17 + Math.abs(cx * 3 + cz), ok: ring, areas: [[cx - 82, cx + 82, cz - 82, cz + 82]],
+        n: green ? { patch: 30, rock: 14, shrub: 20, flower: 40 } : { patch: 60, rock: 26, shrub: 44, palm: k === 'eastern' || k === 'jeddah' ? 3 : 1, camel: g.holy ? 0 : 3, tent: g.holy ? 0 : 1 },
+        col: green ? { patch: ['#7cc463', '#93cf72', '#6ab456'], shrub: ['#3e8f36', '#4fa040'] } : { patch: ['#dcbd84', '#f6e3ba', '#cfae74'] } });
+    } }
   return {
     voiceLines() { const out = new Set(); SITES.forEach((s) => out.add(`${s.n}. ${s.f.join(' ')}`)); ROAD_FACTS.forEach((f) => out.add(f.replace(/^\S+\s/, ''))); NPC.forEach((n) => out.add(n.hello)); CAP = []; try { NPC.forEach((n) => { try { guideTalk(n); } catch (e) {} }); } finally { CAP.forEach((t) => out.add(t)); CAP = null; } return [...out].map(voClean).filter(Boolean); },
     _t: { SITE_PTS, REG, SITES, travel, openSite, openMap, openPass, openAch, CHESTS, endRide, get ride() { return RIDE; } },
