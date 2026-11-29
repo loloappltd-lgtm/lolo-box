@@ -1,0 +1,56 @@
+// LOLO KINGDOMS — model helpers: glTF loading/instancing and the original low-poly building meshes.
+import * as THREE from 'three';
+import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
+
+const loader = new GLTFLoader(), CACHE = {};
+export const loadModel = (url) => CACHE[url] || (CACHE[url] = loader.loadAsync(url));
+const lam = (() => { const C = {}; return (c, e) => C[c + (e || '')] || (C[c + (e || '')] = new THREE.MeshLambertMaterial(e ? { color: c, emissive: e, emissiveIntensity: 0.6 } : { color: c })); })();
+
+// instance every mesh of a loaded glTF at many positions: list = [x, y, z, ry, scaleMul]
+export function instanceModel(parent, gltf, list, o = {}) {
+  if (!list.length) return; const r = gltf.scene; r.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(r), sz = b.getSize(new THREE.Vector3());
+  const k = o.h ? o.h / sz.y : 1, base = new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  r.traverse((mesh) => { if (!mesh.isMesh) return; const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
+    list.forEach(([x, y, z, ry, sm], n) => { m.compose(p.set(x, y, z), q.setFromEuler(e.set(0, ry || 0, 0)), s.setScalar(k * (sm || 1))); im.setMatrixAt(n, m.multiply(base).multiply(mesh.matrixWorld)); });
+    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); parent.add(im); });
+}
+
+// ---------------- building meshes (all original, built from simple shapes) ----------------
+const box = (g, w, h, d, c, x = 0, y = 0, z = 0, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+const cyl = (g, r1, r2, h, c, x, y, z, seg = 10) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), lam(c)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+const cone = (g, r, h, c, x, y, z, seg = 4, ry = Math.PI / 4) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), lam(c)); m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
+const flag = (g, x, y, z, c) => { box(g, 0.08, 1.6, 0.08, '#5a3a1a', x, y, z); const f = box(g, 0.05, 0.6, 0.9, c, x, y + 0.95, z + 0.47); f.userData.flag = 1; };
+const prism = (g, w, h, d, c, x, y, z) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); geo.translate(0, 0, -d / 2); const m = new THREE.Mesh(geo, lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+
+const BUILD = {
+  castle(g) { // 8x8 (4 tiles)
+    box(g, 7.6, 0.5, 7.6, '#d9b77e'); box(g, 5.2, 5.4, 5.2, '#f1dcb0', 0, 0.5); box(g, 5.6, 0.5, 5.6, '#d9b77e', 0, 5.9);
+    for (let k = -2; k <= 2; k++) for (const s of [-1, 1]) { box(g, 0.6, 0.6, 0.4, '#f1dcb0', k * 1.1, 6.4, s * 2.6); box(g, 0.4, 0.6, 0.6, '#f1dcb0', s * 2.6, 6.4, k * 1.1); }
+    box(g, 2.4, 3.2, 2.4, '#f6e6c4', 0, 6.4); cone(g, 2, 2.4, '#7a3fe0', 0, 9.6, 0); flag(g, 0, 12, 0, '#ffd23f');
+    for (const [x, z] of [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]]) { cyl(g, 1.05, 1.15, 6.6, '#ecd3a2', x, 0.5, z); cyl(g, 1.25, 1.25, 0.5, '#d9b77e', x, 7.1, z); cone(g, 1.3, 2.4, '#ff5fa8', x, 7.6, z, 10, 0); flag(g, x, 10, z, '#7a3fe0'); }
+    box(g, 1.8, 2.6, 0.3, '#5a3a1a', 0, 0.5, 2.62); box(g, 2.3, 0.4, 0.4, '#ffd23f', 0, 3.1, 2.66);
+    for (const x of [-1.6, 1.6]) box(g, 0.6, 0.9, 0.1, '#4a6fb8', x, 3.4, 2.63);
+  },
+  house(g) { // 4x4
+    box(g, 3.2, 2.2, 3, '#f6ead2'); cone(g, 2.7, 1.7, '#d8643e', 0, 2.2, 0); box(g, 0.8, 1.3, 0.1, '#7a4a22', 0, 0, 1.52); box(g, 0.6, 0.6, 0.1, '#8fd0ff', 1, 1.1, 1.52); box(g, 0.4, 1, 0.4, '#b0624a', 0.9, 3, -0.6);
+  },
+  farm(g) { // 6x6 field
+    box(g, 5.8, 0.12, 5.8, '#a8743e'); const rows = []; for (let k = 0; k < 5; k++) rows.push(box(g, 4.4, 0.5, 0.5, '#d7c24a', 0.4, 0.12, -2.1 + k * 1.05)); g.userData.crops = rows;
+    for (const s of [-1, 1]) { box(g, 5.9, 0.5, 0.1, '#8a5a2b', 0, 0.12, s * 2.9); box(g, 0.1, 0.5, 5.9, '#8a5a2b', s * 2.9, 0.12, 0); }
+    box(g, 1.4, 1.2, 1.4, '#f6ead2', -2.2, 0.12, -2.1); cone(g, 1.2, 0.8, '#d8643e', -2.2, 1.32, -2.1);
+  },
+  warehouse(g) { // 6x6
+    box(g, 4.6, 2.6, 3.6, '#b9773e'); prism(g, 4.9, 1.5, 3.9, '#8a4a22', 0, 2.6, 0).rotation.y = Math.PI / 2;
+    box(g, 1.6, 1.9, 0.12, '#6b3a1a', 0, 0, 1.82); box(g, 0.12, 1.9, 0.14, '#ffd23f', 0, 0, 1.85);
+    for (const [x, z] of [[-2.2, 2.4], [-1.3, 2.5], [2.3, 2.3]]) box(g, 0.8, 0.8, 0.8, '#d39a55', x, 0, z); box(g, 0.8, 0.8, 0.8, '#d39a55', -1.75, 0.8, 2.45);
+  },
+  woodcutter(g) { // 4x4
+    box(g, 2.4, 1.8, 2.2, '#a0683a', -0.4, 0, -0.4); prism(g, 2.7, 1.2, 2.5, '#6b3a1a', -0.4, 1.8, -0.4);
+    for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.8, 8), lam('#9a6a3a')); l.rotation.z = Math.PI / 2; l.position.set(0.9, 0.25 + (k === 2 ? 0.4 : 0), 1.2 + (k === 2 ? 0.22 : k * 0.44)); l.castShadow = true; g.add(l); }
+    cyl(g, 0.4, 0.45, 0.5, '#8a5a2b', -1.2, 0, 1.2); box(g, 0.08, 0.6, 0.08, '#5a3a1a', -1.2, 0.5, 1.2); box(g, 0.3, 0.18, 0.06, '#c9ced8', -1.08, 0.95, 1.2);
+  },
+};
+export function buildingMesh(type) { const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); (BUILD[type] || BUILD.house)(inner); g.userData.inner = inner; return g; }
+// wooden scaffold shown around a building under construction
+export function scaffold(w) { const g = new THREE.Group(), h = w * 0.7; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(g, 0.15, h, 0.15, '#a0683a', x * w / 2, 0, z * w / 2); for (const y of [h * 0.45, h]) { box(g, w, 0.12, 0.12, '#a0683a', 0, y, -w / 2); box(g, w, 0.12, 0.12, '#a0683a', 0, y, w / 2); box(g, 0.12, 0.12, w, '#a0683a', -w / 2, y, 0); box(g, 0.12, 0.12, w, '#a0683a', w / 2, y, 0); } return g; }

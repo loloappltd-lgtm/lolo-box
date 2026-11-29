@@ -1,0 +1,27 @@
+# LOLO KINGDOMS — ممالك لولو (Phase 1 prototype)
+
+Mobile-first isometric kingdom builder for the Lolo platform. Plain ES modules + Three.js (same stack as LOLO BOX), no build step.
+Served as a static folder: `/home/backend/public/games/lolo-kingdoms/` → `https://lolofuture.online/games/lolo-kingdoms/`.
+
+## Modules
+| File | Role |
+|---|---|
+| `js/main.js` | GameManager — wires everything, main loop, input routing, save triggers |
+| `js/world.js` | WorldManager — 56×56 tile map (sand, grass/oasis, water, rock, forest), rendering, walkability |
+| `js/camera.js` | CameraController — isometric ortho camera, 1-finger pan, pinch zoom, wheel, bounds, taps, selection box |
+| `js/buildings.js` | BuildingManager — placement rules, construction time, upgrades, scaffolds, picking, ghost |
+| `js/economy.js` | EconomyManager — balances, storage cap, production, food upkeep (never negative) |
+| `js/population.js` | PopulationManager — housing, growth, workers assignment, happiness |
+| `js/army.js` + `js/path.js` | ArmyManager — animated soldiers, tap/drag selection, group moves, A* pathfinding, separation |
+| `js/save.js` | SaveManager — localStorage save per Lolo account (id read from the app's ?token=) |
+| `js/ui.js` + `css/ui.css` | UIManager — resource bar, build menu, placement confirm, panels, toasts (Arabic, RTL) |
+| `js/models.js` | glTF instancing + original low-poly building meshes |
+| `js/data/*.js` | data tables: buildings, units, resources |
+
+## Assets
+- Soldiers and weapons: KayKit Adventurers 2.0 (CC0, Kay Lousberg) — `assets/units/`.
+- Trees: stylized nature kit already used in LOLO BOX (CC0) — `assets/nature/`.
+- Buildings, palms, map: original, generated in code. Font: Baloo Bhaijaan 2 (OFL).
+
+## Not in phase 1
+Enemies, combat, training, stone/gold/iron production, campaign, AI kingdoms, walls/gates/towers.
