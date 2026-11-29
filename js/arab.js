@@ -78,6 +78,8 @@ const CSS = `
 .arUI .grid button{display:flex;flex-direction:column;align-items:center;gap:2px}.arUI .grid button b{font-size:28px}.arUI .grid button.st{background:#eefbf2;border-color:#2fb44a}
 .arUI .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 12px}
 .arUI .ok,.arUI .snd{border:0;border-radius:14px;padding:10px;font-weight:900;font-size:16px;font-family:inherit;color:#fff}
+.arT{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:24;display:none;background:linear-gradient(#ffd23f,#ffb300);color:#2a1c5a;font:900 20px Cairo,Tajawal,sans-serif;padding:6px 18px;border-radius:99px;box-shadow:0 4px 0 #c98a00,0 8px 20px rgba(0,0,0,.25);direction:rtl}
+.arT.on{display:block}
 .arUI .ok{background:linear-gradient(#6ee37f,#2fb44a);box-shadow:0 4px 0 #1d7f31}.arUI .snd{background:linear-gradient(#8f6dff,#5b3be0);box-shadow:0 4px 0 #3b22a8}.arUI .snd.on{background:linear-gradient(#ff8ac4,#ef4e98);box-shadow:0 4px 0 #b32466}
 `;
 
@@ -156,7 +158,7 @@ export function buildArab(C) {
     const m = st(), coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.14, 18), coinMat = toon('#ffc21a', { emissive: '#ffb300', emissiveIntensity: 0.5 });
     const spots = [[0, 56], [0, 48], [0, 40], [0, 32], [0, 24], [-14, 16], [14, 16], [-36, 30], [36, 30], [-70, -30]];
     spots.forEach(([x, z], i) => { const id = `${cur.id}${i}`; if (m.coins.includes(id) || HOLY.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)) return; const c = new THREE.Mesh(coinGeo, coinMat); c.rotation.x = Math.PI / 2; c.position.set(x, 1, z); G.add(c); COINS.push({ id, m: c, x, z }); });
-    { const id = `${cur.id}_chest`; if (!m.coins.includes(id)) { const g = new THREE.Group(); const L2 = [[0, 0.5, 0, 1.6, 1, 1.1, '#8a4b1c'], [0, 1.15, 0, 1.7, 0.4, 1.2, '#a05a24'], [0, 0.8, 0.57, 0.3, 0.4, 0.06, '#ffd23f']]; const geos = L2.map(([a, b, c, w, h, d]) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(a, b, c); return gg; }); g.add(new THREE.Mesh(mergeGeometries(geos), toon('#9a5522'))); const [cx, cz] = [52, -40]; g.position.set(cx, 0, cz); G.add(g); CHEST = { id, g, x: cx, z: cz }; } }
+    { const id = `${cur.id}_chest`; if (!m.coins.includes(id)) { const g = new THREE.Group(); const L2 = [[0, 0.5, 0, 1.6, 1, 1.1, '#8a4b1c'], [0, 1.15, 0, 1.7, 0.4, 1.2, '#a05a24'], [0, 0.8, 0.57, 0.3, 0.4, 0.06, '#ffd23f']]; const geos = L2.map(([a, b, c, w, h, d]) => { const gg = new THREE.BoxGeometry(w, h, d); gg.translate(a, b, c); return gg; }); g.add(new THREE.Mesh(mergeGeometries(geos), toon('#9a5522'))); const TS = [[52, -40], [-62, -42], [72, 28], [-74, 30], [30, -72], [-30, -74]]; let hsh = 0; for (const ch of cur.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0; const [cx, cz] = TS[hsh % TS.length]; g.position.set(cx, 0, cz); G.add(g); CHEST = { id, g, x: cx, z: cz }; } }
     // the guide
     { const L = C.cloneLook(C.PRESETS[(cur.mapId % 4)]); Object.assign(L, { top: 'polo', print: 'none', bottom: 'pants', dress: 'none', shoes: 'sneakers', hat: 'cap', glasses: 'none', bag: 'none' }); L.c = Object.assign({}, L.c, { top: '#7a5cff', bottom: '#2a1c5a', shoes: '#ffffff' }); const k = C.makeAvatar(L); k.scale.setScalar(1.1); k.position.set(OFF + 6, 0.12, 58); k.rotation.y = Math.PI; C.scene.add(k); k.add(nameTag(cur.guide)); NPC.push({ k, nm: cur.guide, seen: false, yaw: Math.PI, bub: null, bubT: 0 }); circ(6, 58, 0.5); }
     // airport kiosk
@@ -181,7 +183,7 @@ export function buildArab(C) {
   const siteText = (s) => `${s.n}. ${s.f.join(' ')}`;
   function openSite(s) {
     const m = st(), key = `${cur.id}:${s.id}`, first = !m.stamps.includes(key); curSite = s;
-    if (first) { m.stamps.push(key); reward(15); C.sfx.coin(); }
+    if (first) { m.stamps.push(key); reward(15); C.sfx.coin(); dayTick('visit', cur.id); passportCheck(); }
     const answered = m.right.includes(key), voice = canSpeak();
     openUI(`<div class="pan"><div class="hd"><b>${esc(s.n)}<small>${cur.i} ${esc(cur.n)} · ${esc(cur.en)}</small></b><button class="x" data-ar="close" aria-label="إغلاق">✕</button></div><div class="bd"><div class="big">${s.i}</div><div class="en">${esc(s.en)}</div>
       ${s.f.map((f) => `<div class="fact">✨ ${esc(f)}</div>`).join('')}
@@ -191,31 +193,130 @@ export function buildArab(C) {
       <div class="btns">${voice ? `<button class="snd ${m.voice ? 'on' : ''}" data-ar="voice">🔊 ${m.voice ? 'بيشرح دلوقتي' : 'اسمع الشرح'}</button>` : ''}<button class="ok" data-ar="close" ${voice ? '' : 'style="grid-column:1/-1"'}>تم 👍</button></div></div>`);
     if (voice && m.voice) speak(siteText(s));
   }
-  function answer(i, btn) { const s = curSite, m = st(), key = `${cur.id}:${s.id}`; if (m.right.includes(key)) return; if (i === s.q[2]) { btn.classList.add('good'); m.right.push(key); reward(10, '✅ صح عليك! + 🪙 10'); C.sfx.win(); setTimeout(() => openSite(s), 700); } else { btn.classList.add('bad'); C.sfx.pop(); C.toast('❌ حاول تاني'); } }
+  function answer(i, btn) { const s = curSite, m = st(), key = `${cur.id}:${s.id}`; if (m.right.includes(key)) return; if (i === s.q[2]) { btn.classList.add('good'); m.right.push(key); reward(10, '✅ صح عليك! + 🪙 10'); dayTick('right'); C.sfx.win(); setTimeout(() => openSite(s), 700); } else { btn.classList.add('bad'); C.sfx.pop(); C.toast('❌ حاول تاني'); } }
   let onFly = null;
   function openPicker() {
     const m = st();
-    openUI(`<div class="pan"><div class="hd"><b>✈️ طيارة لولو — الدول العربية<small>اختار البلد اللي عايز تسافرله · ${new Set(m.stamps.map((k) => k.split(':')[0])).size}/${COUNTRIES.length} بلد زرتها</small></b><button class="x" data-ar="close" aria-label="إغلاق">✕</button></div><div class="bd"><div class="grid">
+    openUI(`<div class="pan"><div class="hd"><b>✈️ طيارة لولو — الدول العربية<small>اختار البلد اللي عايز تسافرله · ${new Set(m.stamps.map((k) => k.split(':')[0])).size}/${COUNTRIES.length} بلد زرتها</small></b><button class="x" data-ar="close" aria-label="إغلاق">✕</button></div><div class="bd">${dayHtml()}<button class="opt" data-ar="pass">🛂 جواز سفري — ${countriesDone()}/${COUNTRIES.length} بلد</button><div class="grid">
       ${COUNTRIES.map((c) => `<button class="${m.stamps.some((k) => k.startsWith(c.id + ':')) ? 'st' : ''}" data-ar="fly" data-v="${c.id}"><b>${c.i}</b>${esc(c.n)}<small>${esc(c.sites[0].n)}</small></button>`).join('')}
       <button data-ar="fly" data-v="egypt"><b>🇪🇬</b>مصر<small>الأهرامات والغردقة ودهب</small></button><button data-ar="fly" data-v="saudi"><b>🇸🇦</b>السعودية<small>الرياض وجدة والعُلا</small></button><button data-ar="fly" data-v="city"><b>🏙️</b>مدينة لولو<small>الجولة الحرة</small></button>
       </div></div></div>`);
   }
   ui.addEventListener('click', (e) => { const b = e.target.closest('[data-ar]'); if (!b) return; C.sfx.click(); const a = b.dataset.ar, v = b.dataset.v;
-    if (a === 'close') closeUI(); else if (a === 'ans') answer(+v, b); else if (a === 'fly') { closeUI(); if (onFly) onFly(v); }
+    if (a === 'close') { QZ = null; closeUI(); } else if (a === 'ans') answer(+v, b); else if (a === 'quiz') quizStart(); else if (a === 'qa') quizAnswer(+v, b); else if (a === 'race') raceStart(); else if (a === 'hint') treasureHint(); else if (a === 'pass') openPassport(); else if (a === 'site') openSite(cur.sites[0]); else if (a === 'fly') { closeUI(); if (onFly) onFly(v); }
     else if (a === 'voice') { const m = st(); if (m.voice && ((TTS && TTS.speaking) || voPlaying())) { hush(); m.voice = 0; } else { m.voice = 1; if (curSite) speak(siteText(curSite)); } C.save(); b.classList.toggle('on', !!m.voice); b.textContent = m.voice ? '🔊 بيشرح دلوقتي' : '🔊 اسمع الشرح'; } });
+
+  // ---------- challenges (LOLO_CHALLENGES_2026): passport, country quiz, daily challenge, treasure hint, landmark race ----------
+  const CAP = { uae: 'أبوظبي', qatar: 'الدوحة', kuwait: 'مدينة الكويت', bahrain: 'المنامة', oman: 'مسقط', yemen: 'صنعاء', iraq: 'بغداد', jordan: 'عمّان', palestine: 'القدس', lebanon: 'بيروت', syria: 'دمشق', morocco: 'الرباط', algeria: 'الجزائر العاصمة', tunisia: 'تونس العاصمة', libya: 'طرابلس', sudan: 'الخرطوم', mauritania: 'نواكشوط', somalia: 'مقديشو', djibouti: 'مدينة جيبوتي', comoros: 'موروني' };
+  const rewardG = (c, g, msg) => { C.S.coins = (C.S.coins || 0) + c; if (g) C.S.gems = (C.S.gems || 0) + g; C.save(); C.updPills(); if (msg) C.toast(msg); };
+  const shuf = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const countriesDone = () => new Set(st().stamps.map((k) => k.split(':')[0])).size;
+  // passport: every 5 countries with a stamp = a gem box
+  function passportCheck() { const m = st(), n = Math.floor(countriesDone() / 5); m.passRew = m.passRew || 0; if (n > m.passRew) { const k = n - m.passRew; m.passRew = n; rewardG(0, 5 * k, `🛂 جواز سفرك اتملى ${n * 5} دول! صندوق جواهر 💎 ${5 * k}`); C.sfx.win(); } }
+  function openPassport() {
+    const m = st(), done = countriesDone(), next = (Math.floor(done / 5) + 1) * 5;
+    openUI(`<div class="pan"><div class="hd"><b>🛂 جواز سفر لولو<small>${done}/${COUNTRIES.length} بلد · كل 5 بلاد = صندوق 💎 5 ${done < COUNTRIES.length ? `· الصندوق الجاي عند ${next}` : ''}</small></b><button class="x" data-ar="close">✕</button></div><div class="bd"><div class="grid">
+      ${COUNTRIES.map((c) => { const k = c.sites.filter((s) => m.stamps.includes(c.id + ':' + s.id)).length; return `<button class="${k ? 'st' : ''}" data-ar="fly" data-v="${c.id}"><b>${k ? c.i : '⬜'}</b>${esc(c.n)}<small>${k}/${c.sites.length} معلم ${k === c.sites.length ? '⭐' : ''}</small></button>`; }).join('')}
+      </div></div></div>`);
+  }
+  // daily challenge with a streak
+  const DAY_T = [
+    { k: 'visit', n: 2, t: 'اكتشف معالم في بلدين مختلفين', ic: '✈️' },
+    { k: 'right', n: 3, t: 'جاوب 3 أسئلة صح عن المعالم', ic: '❓' },
+    { k: 'coins', n: 10, t: 'لِم 10 عملات من طرق البلاد العربية', ic: '🪙' },
+    { k: 'quiz', n: 1, t: 'خلّص مسابقة بلد كاملة', ic: '🏆' },
+    { k: 'race', n: 1, t: 'كسب سباق المعالم في أي بلد', ic: '🏁' },
+    { k: 'chest', n: 1, t: 'لاقي كنز مستخبي في أي بلد', ic: '🎁' },
+  ];
+  function day() { const m = st(), d = today(); if (!m.day || m.day.d !== d) { let h = 0; for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0; m.day = { d, i: h % DAY_T.length, p: 0, set: [], done: false }; } return m.day; }
+  function dayTick(k, cid) {
+    const D = day(), T = DAY_T[D.i]; if (D.done || T.k !== k) return;
+    if (k === 'visit') { if (D.set.includes(cid)) return; D.set.push(cid); D.p = D.set.length; } else D.p++;
+    if (D.p >= T.n) {
+      D.done = true; const m = st(), y = new Date(); y.setDate(y.getDate() - 1); const yd = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
+      m.streak = m.lastDay === yd ? (m.streak || 0) + 1 : 1; m.lastDay = D.d;
+      const c = 20 + 10 * Math.min(m.streak, 5), g = m.streak % 7 === 0 ? 3 : 1;
+      rewardG(c, g, `📅 خلّصت تحدي اليوم! 🔥 ${m.streak} يوم ورا بعض · 🪙 ${c} + 💎 ${g}`); C.sfx.win();
+    } else C.save();
+  }
+  function dayHtml() { const D = day(), T = DAY_T[D.i], m = st(); return `<div class="qz"><b>📅 تحدي اليوم: ${T.ic} ${esc(T.t)}</b><div class="fact">${D.done ? '✅ خلّصته! تعالى بكرة لتحدي جديد' : `التقدم: ${Math.min(D.p, T.n)}/${T.n}`} · 🔥 ${m.lastDay === D.d || D.done ? (m.streak || 1) : (m.streak || 0)} يوم ورا بعض</div></div>`; }
+  // guide menu
+  function openGuide() {
+    const m = st(), done = cur.sites.filter((s) => m.stamps.includes(cur.id + ':' + s.id)).length;
+    openUI(`<div class="pan"><div class="hd"><b>💬 ${esc(cur.guide)}<small>${cur.i} ${esc(cur.hello)}</small></b><button class="x" data-ar="close">✕</button></div><div class="bd">
+      <div class="fact">🗺️ في ${esc(cur.n)} ${cur.sites.length} معالم: ${cur.sites.map((s) => `${m.stamps.includes(cur.id + ':' + s.id) ? '✅' : '🔎'} ${esc(s.n)}`).join(' · ')}</div>
+      <div class="grid">
+        <button data-ar="quiz"><b>❓</b>مسابقة ${esc(cur.n)}<small>5 أسئلة في دقيقة ${m.quizWon && m.quizWon.includes(cur.id) ? '⭐' : ''}</small></button>
+        <button data-ar="race"><b>🏁</b>سباق المعالم<small>زور كل المعالم قبل الوقت ${m.raceWon && m.raceWon.includes(cur.id) ? '⭐' : ''}</small></button>
+        <button data-ar="hint"><b>🎁</b>تلميح الكنز<small>${CHEST ? 'فيه كنز مستخبي هنا' : 'لقيته خلاص ✅'}</small></button>
+        <button data-ar="pass"><b>🛂</b>جواز سفري<small>${countriesDone()}/${COUNTRIES.length} بلد</small></button>
+      </div>${dayHtml()}<div class="stamp">⭐ ${done}/${cur.sites.length} معالم اكتشفتها هنا</div></div>
+      <div class="btns"><button class="snd" data-ar="site">📖 احكيلي عن ${esc(cur.sites[0].n)}</button><button class="ok" data-ar="close">تم 👍</button></div></div>`);
+  }
+  function treasureHint() {
+    if (!CHEST) { C.toast('✅ لقيت كنز البلد ده قبل كده'); return; }
+    let best = SITES_AT[0], bd = 1e9; for (const p of SITES_AT) { const d = Math.hypot(p.x - CHEST.x, p.z + 12 - CHEST.z); if (d < bd) { bd = d; best = p; } }
+    const far = Math.hypot(CHEST.x, CHEST.z) > 65, side = CHEST.x > 20 ? 'على يمين' : CHEST.x < -20 ? 'على شمال' : 'ورا';
+    const msg = `الكنز مستخبي ${side} «${best.s.n}»${far ? '، قريب من البحر' : ''}. دوّر كويس!`;
+    openUI(`<div class="pan"><div class="hd"><b>🎁 تلميح الكنز<small>${cur.i} ${esc(cur.guide)}</small></b><button class="x" data-ar="close">✕</button></div><div class="bd"><div class="big">🗝️</div><div class="fact">🧭 ${esc(msg)}</div><div class="fact">💡 بص على الخريطة الصغيرة: الدواير الوردي هي المعالم.</div></div><div class="btns"><button class="ok" data-ar="close" style="grid-column:1/-1">يلا ندوّر 🔎</button></div></div>`);
+    if (st().voice) speak(msg);
+  }
+  // country quiz: 5 questions, 60 seconds
+  let QZ = null;
+  function quizStart() {
+    const others = COUNTRIES.filter((c) => c.id !== cur.id), Q = [];
+    cur.sites.forEach((s) => Q.push({ q: s.q[0], o: s.q[1], a: s.q[2] }));
+    if (CAP[cur.id]) Q.push({ q: `عاصمة ${cur.n} هي…؟`, o: [CAP[cur.id], ...shuf(others).slice(0, 2).map((c) => CAP[c.id])], a: 0 });
+    const mine = shuf(cur.sites);
+    while (Q.length < 5) { const s = mine[Q.length % mine.length], o2 = shuf(others).slice(0, 2); Q.push({ q: `«${s.n}» في أي بلد؟`, o: [cur.n, ...o2.map((c) => c.n)], a: 0 }); }
+    QZ = { list: shuf(Q).slice(0, 5).map((x) => { const idx = shuf([0, 1, 2]); return { q: x.q, o: idx.map((i) => x.o[i]), a: idx.indexOf(x.a) }; }), i: 0, ok: 0, end: Date.now() + 60000 };
+    quizShow();
+  }
+  function quizShow() {
+    if (!QZ) return; const left = Math.max(0, Math.ceil((QZ.end - Date.now()) / 1000));
+    if (QZ.i >= QZ.list.length || left <= 0) return quizEnd();
+    const x = QZ.list[QZ.i];
+    openUI(`<div class="pan"><div class="hd"><b>❓ مسابقة ${esc(cur.n)}<small>سؤال ${QZ.i + 1}/5 · ⏱️ <span id="arQt">${left}</span> ثانية · ✅ ${QZ.ok}</small></b><button class="x" data-ar="close">✕</button></div><div class="bd"><div class="qz"><b>${esc(x.q)}</b>${x.o.map((o, i) => `<button class="opt" data-ar="qa" data-v="${i}">${esc(o)}</button>`).join('')}</div></div></div>`);
+  }
+  function quizAnswer(i, btn) { if (!QZ) return; const x = QZ.list[QZ.i]; if (i === x.a) { QZ.ok++; btn.classList.add('good'); C.sfx.coin(); } else { btn.classList.add('bad'); C.sfx.pop(); const g = ui.querySelectorAll('.opt')[x.a]; if (g) g.classList.add('good'); } QZ.i++; setTimeout(quizShow, 650); }
+  function quizEnd() {
+    const ok = QZ.ok, m = st(); QZ = null; m.quizWon = m.quizWon || []; const perfect = ok === 5, first = perfect && !m.quizWon.includes(cur.id);
+    if (perfect && first) m.quizWon.push(cur.id); const c = ok * 5, g = first ? 2 : 0;
+    rewardG(c, g); dayTick('quiz'); C.sfx.win();
+    openUI(`<div class="pan"><div class="hd"><b>🏆 خلصت المسابقة<small>${cur.i} ${esc(cur.n)}</small></b><button class="x" data-ar="close">✕</button></div><div class="bd"><div class="big">${perfect ? '🥇' : ok >= 3 ? '🥈' : '💪'}</div><div class="stamp">جاوبت ${ok}/5 صح · 🪙 ${c}${g ? ` + 💎 ${g}` : ''}</div>${perfect ? '' : '<div class="fact">💡 زور المعالم واسمع الشرح، وجرّب تاني!</div>'}</div><div class="btns"><button class="snd" data-ar="quiz">🔁 مرة تانية</button><button class="ok" data-ar="close">تم 👍</button></div></div>`);
+  }
+  setInterval(() => { if (!QZ) return; const el = document.getElementById('arQt'); const left = Math.max(0, Math.ceil((QZ.end - Date.now()) / 1000)); if (el) el.textContent = left; if (left <= 0 && ui.classList.contains('on')) quizEnd(); }, 500);
+  // landmark race: visit every landmark before the time runs out
+  let RACE = null; const tHud = document.createElement('div'); tHud.className = 'arT'; document.body.appendChild(tHud);
+  function raceStart() {
+    closeUI(); raceStop(); const px = C.PL.x - OFF, pz = C.PL.z; let x0 = px, z0 = pz, len = 0; const left = SITES_AT.slice(), order = [];
+    while (left.length) { let bi = 0, bd = 1e9; left.forEach((p, i) => { const d = Math.hypot(p.x - x0, p.z - z0); if (d < bd) { bd = d; bi = i; } }); len += bd; const p = left.splice(bi, 1)[0]; order.push(p); x0 = p.x; z0 = p.z; }
+    const T = Math.round(15 + len / 4.5), beams = order.map((p) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); b.position.set(p.x, 20, p.z); G.add(b); return b; });
+    RACE = { order, got: order.map(() => false), beams, end: performance.now() + T * 1000, T };
+    tHud.classList.add('on'); C.toast(`🏁 يلا! زور ${order.length} معالم في ${T} ثانية — الشعاع الأصفر بيوريك المكان`); C.sfx.click();
+  }
+  function raceStop() { if (!RACE) { tHud.classList.remove('on'); return; } RACE.beams.forEach((b) => { if (b.parent) b.parent.remove(b); b.geometry.dispose(); }); RACE = null; tHud.classList.remove('on'); }
+  function raceTick(px, pz) {
+    if (!RACE) return; const left = (RACE.end - performance.now()) / 1000;
+    RACE.order.forEach((p, i) => { if (!RACE.got[i] && Math.hypot(p.x - px, p.z - pz) < 6) { RACE.got[i] = true; RACE.beams[i].visible = false; C.sfx.coin(); C.toast(`✅ ${p.s.n}`); } });
+    const n = RACE.got.filter(Boolean).length; tHud.textContent = `🏁 ⏱️ ${Math.max(0, Math.ceil(left))} · ${n}/${RACE.order.length}`;
+    if (n === RACE.order.length) { const m = st(); m.raceWon = m.raceWon || []; const first = !m.raceWon.includes(cur.id); if (first) m.raceWon.push(cur.id); raceStop(); rewardG(30, first ? 3 : 0, `🏆 كسبت السباق! 🪙 30${first ? ' + 💎 3' : ''}`); C.sfx.win(); dayTick('race'); }
+    else if (left <= 0) { raceStop(); C.toast('⏰ الوقت خلص! كلّم المرشد وجرّب تاني 💪'); C.sfx.pop(); }
+  }
 
   function interactables() {
     if (!cur) return []; const L = [], o = OFF, m = st();
     for (const p of SITES_AT) L.push({ x: o + p.x, z: p.z, r: 4.5, label: `${m.stamps.includes(cur.id + ':' + p.s.id) ? '✅' : '🔎'} ${p.s.n}`, act: () => openSite(p.s) });
-    for (const n of NPC) L.push({ x: n.k.position.x, z: n.k.position.z, r: 2.8, label: `💬 كلّم ${n.nm}`, act: () => openSite(cur.sites[0]) });
+    for (const n of NPC) L.push({ x: n.k.position.x, z: n.k.position.z, r: 2.8, label: `💬 كلّم ${n.nm}`, act: openGuide });
     L.push({ x: o - 10, z: 60.6, r: 3, label: '✈️ طيارة لولو — سافر', act: openPicker });
-    if (CHEST) L.push({ x: o + CHEST.x, z: CHEST.z, r: 2.4, label: '🎁 افتح الكنز', act: () => { st().coins.push(CHEST.id); CHEST.g.visible = false; CHEST = null; reward(25, '🎁 لقيت كنز مستخبي! + 🪙 25'); C.sfx.win(); } });
+    if (CHEST) L.push({ x: o + CHEST.x, z: CHEST.z, r: 2.4, label: '🎁 افتح الكنز', act: () => { st().coins.push(CHEST.id); CHEST.g.visible = false; CHEST = null; reward(25, '🎁 لقيت كنز مستخبي! + 🪙 25'); C.sfx.win(); dayTick('chest'); } });
     return L;
   }
   function update(dt, now, active) {
     if (!active || !cur) return; const t = now / 1000, px = C.PL.x - OFF, pz = C.PL.z, m = st();
-    ANIM.forEach((f) => f(t));
-    for (const c of COINS) { if (!c.m.visible) continue; c.m.rotation.z = t * 3; if (Math.hypot(c.x - px, c.z - pz) < 1.4) { c.m.visible = false; m.coins.push(c.id); reward(2); C.sfx.coin(); } }
+    ANIM.forEach((f) => f(t)); raceTick(px, pz);
+    for (const c of COINS) { if (!c.m.visible) continue; c.m.rotation.z = t * 3; if (Math.hypot(c.x - px, c.z - pz) < 1.4) { c.m.visible = false; m.coins.push(c.id); reward(2); C.sfx.coin(); dayTick('coins'); } }
     for (const n of NPC) { const dx = C.PL.x - n.k.position.x, dz = C.PL.z - n.k.position.z, d = Math.hypot(dx, dz); n.k.rotation.y = angLerp(n.k.rotation.y, d < 6.5 ? Math.atan2(dx, dz) : n.yaw, dt * 4); if (d < 5 && !n.seen) { n.seen = true; n.k.emo = { k: 'wave', t: 1.4 }; if (n.bub) n.k.remove(n.bub); n.bub = bubbleSprite(cur.hello + ' ' + cur.i); n.bub.position.set(0, 3.1, 0); n.k.add(n.bub); n.bubT = 3.2; C.sfx.pop(); if (m.voice) speak(cur.hello, true); } if (d > 14) n.seen = false; C.animKid(n.k, 0, dt, false); if (n.bub) { n.bubT -= dt; n.bub.material.opacity = Math.min(1, n.bubT); if (n.bubT <= 0) { n.k.remove(n.bub); n.bub = null; } } }
   }
   function drawMap(g, s) { g.fillStyle = TH[cur.th].sea; g.fillRect(-400 * s, -400 * s, 800 * s, 800 * s); g.fillStyle = TH[cur.th].g; g.beginPath(); g.arc(0, 0, (B + 8) * s, 0, 7); g.fill(); g.fillStyle = '#efe3cc'; g.fillRect(-4 * s, 5 * s, 8 * s, 70 * s); g.fillStyle = '#7a5cff'; g.beginPath(); g.arc(0, -26 * s, 14 * s, 0, 7); g.fill(); g.fillStyle = '#ff7ab8'; for (const p of SITES_AT.slice(1)) { g.beginPath(); g.arc(p.x * s, (p.z - 12) * s, 10 * s, 0, 7); g.fill(); } }
@@ -224,7 +325,7 @@ export function buildArab(C) {
     select(cid) { if (!cur || cur.id !== cid) build(cid); if (!st().visited.includes(cid)) { st().visited.push(cid); C.save(); } },
     get cur() { return cur; }, set onFly(f) { onFly = f; }, picker: openPicker,
     update, interactables, drawMap, goal, camBlock, B: B + 6, OFF, MAPW: 260, get SPAWN() { return { x: OFF, z: 76, yaw: Math.PI }; },
-    onEnter() {}, onLeave() { closeUI(); }, noJump: (wx, z) => HOLY.some(([hx, hz, r]) => Math.hypot(wx - OFF - hx, z - hz) < r),
+    onEnter() {}, onLeave() { closeUI(); raceStop(); }, noJump: (wx, z) => HOLY.some(([hx, hz, r]) => Math.hypot(wx - OFF - hx, z - hz) < r),
     voiceLines(cid) { const c = CBY[cid]; const out = [c.hello, ...c.sites.map(siteText)]; return out.map(voClean); },
   };
 }
