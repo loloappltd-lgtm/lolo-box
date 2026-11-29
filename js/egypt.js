@@ -62,6 +62,7 @@ const SITES = [
   { id: 'dam', r: 'aswan', i: '🌊', n: 'السد العالي', d: 'اتبنى من 1960 لـ 1970', f: ['سد ضخم على النيل بيحمي مصر من الفيضان وبيولّد كهربا.', 'وراه اتكوّنت بحيرة ناصر، من أكبر البحيرات الصناعية في العالم.'] },
   { id: 'nubian', r: 'aswan', i: '🏡', n: 'القرية النوبية', d: 'النوبة', f: ['بيوت ملونة بألوان مبهجة ورسومات على الحيطان.', 'أهل النوبة مشهورين بالكرم والترحيب بالضيوف.'] },
   { id: 'felucca', r: 'aswan', i: '⛵', n: 'الفلوكة', d: 'من زمان لحد النهارده', f: ['مركب خشب بشراع أبيض، بيمشي بالهوا في النيل.', 'ركوب الفلوكة في أسوان وقت الغروب من أحلى الحاجات.'] },
+  { id: 'nilewalk', r: 'cairo', i: '🌇', n: 'ممشى أهل مصر', d: 'على كورنيش النيل في القاهرة', f: ['ممشى طويل على النيل في القاهرة، فيه كافيهات ومطاعم ومراسي للمراكب.', 'الناس بتتمشى فيه وتتفرج على النيل والمراكب والأنوار بالليل.', 'من المرسى تقدر تركب فلوكة أو لانش وتلف في النيل!'] },
 ];
 SITES.push(...COAST_SITES); Object.assign(REG, COAST_REG);
 const SBY = Object.fromEntries(SITES.map((s) => [s.id, s]));
@@ -389,18 +390,80 @@ export function buildEgypt(C) {
     fatma: (n) => talk(n, 'مرحب بيك في النوبة يا حبيبي! شوف بيوتنا الملونة، وروح شوف أبو سمبل ونفرتاري ومعبد فيلة والسد العالي.', [['🏡 احكيلي عن النوبة', () => openSite('nubian')], ['🗿 أبو سمبل', () => openSite('abusimbel')], ['🌊 السد العالي', () => openSite('dam')], ['👋 شكرًا', closeUI]]),
   };
   COAST = buildCoast(C, { root, OFF, vox, sign, label, textTex, palm, plane, T, solid, circ, place, st, addNPC, NPC, SCRIPTS, SBY, talk, closeUI, openSite, speak, hush });
+  // ======================= ممشى أهل مصر — the Nile Walk in Cairo (LOLO_NILEWALK_2026) =======================
+  // A paved promenade on the west bank (x 204..230, z -140..110): lamps, benches, palms, three cafés with tables and
+  // umbrellas, two piers with a felucca and a Nile taxi you can ride (a loop on the Nile with narration).
+  const WALK = { x0: 204, x1: 230, z0: -140, z1: 110 }, PIER = [{ z: -60, kind: 'fel' }, { z: 40, kind: 'taxi' }];
+  plane(T.marble, WALK.x1 - WALK.x0, WALK.z1 - WALK.z0, (WALK.x0 + WALK.x1) / 2, (WALK.z0 + WALK.z1) / 2, 0.065, 3);
+  { const L = [], lamps = [];
+    for (let z = WALK.z0 + 1; z < WALK.z1; z += 2.5) { if (PIER.some((p) => Math.abs(z - p.z) < 3.2)) continue; L.push([230.4, 0.6, z, 0.3, 1.2, 0.3, '#2b2f48']); }
+    for (const [a, b] of [[WALK.z0, -63.2], [-56.8, 36.8], [43.2, WALK.z1]]) L.push([230.4, 1.25, (a + b) / 2, 0.25, 0.2, b - a, '#2b2f48']);
+    solid(229.6, 231, WALK.z0, -63.2); solid(229.6, 231, -56.8, 36.8); solid(229.6, 231, 43.2, WALK.z1);
+    for (let z = WALK.z0 + 6; z < WALK.z1; z += 12) { if (PIER.some((p) => Math.abs(z - p.z) < 5)) continue; L.push([228.6, 2.2, z, 0.25, 4.4, 0.25, '#2b2f48'], [228.6, 4.5, z, 0.7, 0.3, 0.7, '#2b2f48']); lamps.push([228.6, 4.1, z]); circ(228.6, z, 0.4);
+      L.push([226.4, 0.45, z + 6, 0.9, 0.15, 2.6, '#8a5a2b'], [226.8, 0.85, z + 6, 0.15, 0.8, 2.6, '#8a5a2b'], [226.4, 0.2, z + 5, 0.15, 0.4, 0.15, '#2b2f48'], [226.4, 0.2, z + 7, 0.15, 0.4, 0.15, '#2b2f48']); }
+    vox(L, root, { shadow: true });
+    const lg = new THREE.MeshBasicMaterial({ color: '#ffe08a' }); for (const [x, y, z] of lamps) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), lg); m.position.set(x, y, z); root.add(m); }
+    for (let z = WALK.z0 + 12; z < WALK.z1; z += 24) palm(205.2, z); }
+  // entrance arches
+  const walkTx = textTex([['ممشى أهل مصر', 110, '#ffffff', '#0d4f80'], ['NILE WALK', 44, '#ffe27a']], { w: 1024, h: 280, bg: '#1f6fb8', border: '#ffd23f', r: 26 });
+  for (const z of [WALK.z1 - 1, WALK.z0 + 1]) { vox([[205.5, 4, z, 1.4, 8, 1.4, '#e8dcc0'], [228.5, 4, z, 1.4, 8, 1.4, '#e8dcc0'], [217, 8.4, z, 24.4, 1.2, 1.6, '#1f6fb8']], root, { shadow: true }); solid(204.8, 206.2, z - 0.7, z + 0.7); solid(227.8, 229.2, z - 0.7, z + 0.7); sign(walkTx, 11, 3, 217, 10.6, z + 0.9); sign(walkTx, 11, 3, 217, 10.6, z - 0.9, Math.PI); }
+  // cafés
+  const CAFES = [{ z: -110, n: '☕ قهوة النيل', c: '#c8203c' }, { z: -20, n: '🥤 عصير قصب', c: '#2fa64a' }, { z: 70, n: '🍦 جيلاتي لولو', c: '#e33d8c' }];
+  for (const cf of CAFES) { const z = cf.z, L = [];
+    L.push([207.6, 1.5, z, 5, 3, 6, '#f3ead6'], [207.6, 3.2, z, 5.4, 0.4, 6.4, '#ffffff'], [210.3, 1, z, 0.4, 1.9, 5, '#8a5a2b']);
+    for (let i = 0; i < 6; i++) L.push([210.7, 3.4, z - 2.75 + i * 1.1, 1.4, 0.25, 1.1, i % 2 ? '#ffffff' : cf.c]);
+    for (const [dx, dz] of [[6, -5], [10, -1], [6, 3], [10, 6]]) { const x = 208 + dx, zz = z + dz; L.push([x, 0.75, zz, 1.4, 0.12, 1.4, '#ffffff'], [x, 0.38, zz, 0.15, 0.75, 0.15, '#2b2f48'], [x, 2, zz, 0.1, 2.6, 0.1, '#2b2f48'], [x, 3.25, zz, 3, 0.2, 3, cf.c], [x, 3.4, zz, 1.6, 0.2, 1.6, '#ffffff']); for (const s of [-1, 1]) L.push([x + s * 1.1, 0.4, zz, 0.6, 0.8, 0.6, '#c8925a']); circ(x, zz, 1); }
+    vox(L, root, { shadow: true }); solid(205, 210.2, z - 3, z + 3); label(cf.n, 210.6, 4.6, z, Math.PI / 2, 4.4); }
+  // piers + the boats waiting there
+  const mkFel = () => { const g = new THREE.Group(); vox([[0, 0.45, 0, 2.2, 0.6, 6, '#8a5a2b'], [0, 0.8, 0, 1.8, 0.2, 5.4, '#c8925a'], [0, 4, 0.4, 0.18, 7, 0.18, '#6b3a07'], [0, 0.95, -1.2, 1.6, 0.3, 0.8, '#1f6fb8'], [0, 0.95, 1.4, 1.6, 0.3, 0.8, '#1f6fb8']], g, { shadow: true }); const sail = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1.2, 2.6), new THREE.Vector3(0, 8, -0.2), new THREE.Vector3(0, 1.2, -2.2)]), new THREE.MeshToonMaterial({ color: '#ffffff', side: THREE.DoubleSide })); sail.geometry.computeVertexNormals(); g.add(sail); return g; };
+  const mkTaxi = () => { const g = new THREE.Group(); const L = [[0, 0.5, 0, 2.6, 0.8, 7, '#ffffff'], [0, 0.25, 0, 2.7, 0.3, 7.1, '#e33d8c'], [0, 0.5, 3.8, 1.6, 0.8, 1, '#ffffff'], [0, 2.6, -0.4, 2.8, 0.2, 4.6, '#ffd23f']]; for (const [sx, sz] of [[-1, -2.4], [1, -2.4], [-1, 1.6], [1, 1.6]]) L.push([sx * 1.2, 1.7, sz, 0.15, 1.8, 0.15, '#2b2f48']); for (let i = 0; i < 3; i++) L.push([0, 1.05, -2 + i * 1.4, 2.2, 0.3, 0.6, ['#2fa6e8', '#ff7a3d', '#2fa64a'][i]]); for (let i = 0; i < 5; i++) L.push([0, 2.75, -2.4 + i, 2.9, 0.08, 0.5, i % 2 ? '#ffd23f' : '#e33d8c']); vox(L, g, { shadow: true }); return g; };
+  for (const p of PIER) { vox([[237, 0.45, p.z, 13, 0.4, 3.6, '#8a5a2b'], [243.4, 0.9, p.z - 1.9, 0.3, 1.4, 0.3, '#6b3a07'], [243.4, 0.9, p.z + 1.9, 0.3, 1.4, 0.3, '#6b3a07']], root, { shadow: true });
+    p.home = [247, p.z + 4]; p.g = p.kind === 'fel' ? mkFel() : mkTaxi(); p.g.position.set(p.home[0], 0.2, p.home[1]); root.add(p.g);
+    label(p.kind === 'fel' ? '⛵ فلوكة النيل' : '🚤 لانش النيل', 229.6, 2.6, p.z + (p.kind === 'fel' ? -3.4 : 3.4), -Math.PI / 2, 4); }
+  // people on the walk
+  [
+    { id: 'nadia', nm: 'نادية', role: 'مرشدة الممشى', av: '👩', x: 214, z: 104, yaw: Math.PI, look: guideLook(1, { hair: 'long' }, '#1f6fb8'), hello: 'أهلاً بيك في ممشى أهل مصر! 🌇' },
+    { id: 'waiter', nm: 'عم حسن', role: 'صاحب الكافيه', av: '🧑‍🍳', x: 212, z: -18, yaw: -Math.PI / 2, look: guideLook(0, {}, '#2fa64a'), hello: 'اتفضل يا باشا، اشرب حاجة ساقعة! 🥤' },
+  ].forEach(addNPC);
+  const WALK_FACTS = ['🌊 النيل بيعدّي على 11 دولة في أفريقيا، وبيصب في البحر المتوسط.', '⛵ الفلوكة بتمشي بالهوا من غير موتور، والريّس بيوجّه الشراع.', '🏙️ ممشى أهل مصر على كورنيش النيل في القاهرة، الناس بتتمشى فيه وتقعد في الكافيهات.', '🌉 في القاهرة كباري كتير على النيل، وأشهرها كوبري قصر النيل بأسوده الأربعة.'];
+  let BOAT = null;
+  function boatRide(kind) {
+    closeUI(); if (RIDE || BOAT) return; const p = PIER.find((x) => x.kind === kind); BOAT = { p, t: 0, dur: 34, fi: -1 };
+    C.setPanel('cruise'); document.body.classList.add('mallFocus');
+    ride.className = 'egyRide on'; ride.querySelector('.t').textContent = kind === 'fel' ? '⛵ بتلف في النيل بالفلوكة…' : '🚤 بتلف في النيل باللانش…'; C.sfx.pop();
+  }
+  function endBoat(silent) {
+    const b = BOAT; if (!b) return; BOAT = null; hush(); ride.className = 'egyRide'; document.body.classList.remove('mallFocus'); C.setPanel(null);
+    const kid = C.getKid(); if (kid) kid.visible = true; b.p.g.position.set(b.p.home[0], 0.2, b.p.home[1]); b.p.g.rotation.y = 0;
+    if (silent) return; place(226, b.p.z); C.PL.yaw = Math.PI / 2; const m = st(); if (!m.nileRide) { m.nileRide = 1; C.S.coins = (C.S.coins || 0) + 10; C.save(); if (C.updPills) C.updPills(); C.toast('🎉 أول جولة في النيل! + 🪙 10'); } else C.toast('🎉 رجعنا الممشى!'); C.sfx.win();
+  }
+  ride.addEventListener('click', (e) => { if (e.target.closest('[data-eg="skip"]') && BOAT) { C.sfx.click(); endBoat(); } });
+  function walkTick(dt, t) {
+    if (!BOAT) { for (const p of PIER) p.g.position.y = 0.2 + Math.sin(t * 1.4 + p.z) * 0.06; return; }
+    const b = BOAT; b.t += dt; const k = Math.min(1, b.t / b.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const cz = b.p.z, a = Math.PI + e * Math.PI * 2, x = 263 + 16 * Math.cos(a), z = cz + 4 + 60 * Math.sin(a), dx = -16 * Math.sin(a), dz = 60 * Math.cos(a);
+    b.p.g.position.set(x, 0.2 + Math.sin(t * 1.4) * 0.08, z); b.p.g.rotation.y = Math.atan2(dx, dz); b.hd = [dx / Math.hypot(dx, dz), dz / Math.hypot(dx, dz)];
+    C.PL.x = OFF + x - b.hd[0] * 1.2; C.PL.z = z - b.hd[1] * 1.2; C.PL.y = 0.75; C.PL.vy = 0; C.PL.yaw = Math.atan2(b.hd[0], b.hd[1]);
+    const fi = Math.min(WALK_FACTS.length - 1, Math.floor(k * WALK_FACTS.length)); if (fi !== b.fi) { b.fi = fi; ride.querySelector('.f').textContent = WALK_FACTS[fi]; if (st().voice && canSpeak()) speak(WALK_FACTS[fi].replace(/^\S+\s/, '')); }
+    ride.querySelector('.bar i').style.width = (k * 100).toFixed(1) + '%'; if (k >= 1) endBoat();
+  }
+  const boatCam = () => { const g = BOAT.p.g.position, h = BOAT.hd || [0, 1]; return { p: [OFF + g.x - h[0] * 11 + h[1] * 8, 6.5, g.z - h[1] * 11 - h[0] * 8], l: [OFF + g.x + h[0] * 6, 2.5, g.z + h[1] * 6] }; };
+  function buyDrink(n, what) { if ((C.S.coins || 0) < 5) { talk(n, 'معلش يا باشا، محتاج 🪙 5. لِم كوينز من الآثار وتعالى!', [['👍 ماشي', closeUI]]); return; } C.S.coins -= 5; C.save(); if (C.updPills) C.updPills(); closeUI(); C.toast(`😋 ${what} بالهنا والشفا!`); C.sfx.coin(); const kid = C.getKid(); if (kid) kid.emo = { k: 'wave', t: 1.2 }; }
+  SCRIPTS.nadia = (n) => talk(n, 'ده ممشى أهل مصر على النيل! اتمشى، واقعد في الكافيهات، ومن المرسى اركب فلوكة أو لانش ولف في النيل. تحب تعمل إيه؟', [['⛵ اركب الفلوكة', () => boatRide('fel')], ['🚤 اركب اللانش', () => boatRide('taxi')], ['📖 احكيلي عن الممشى', () => openSite('nilewalk')], ['👋 شكرًا', closeUI]]);
+  SCRIPTS.waiter = (n) => talk(n, 'أهلاً يا باشا! تشرب إيه؟ أي حاجة بـ 🪙 5 بس.', [['🥤 عصير قصب', () => buyDrink(n, 'عصير القصب')], ['☕ شاي بالنعناع', () => buyDrink(n, 'الشاي بالنعناع')], ['🍦 آيس كريم', () => buyDrink(n, 'الآيس كريم')], ['👋 مش دلوقتي', closeUI]]);
   const SITE_PTS = [
     ...ERAS.map((s, i) => [s.id, -56.6, 54 - i * 5.4, 2.4]),
     ['hobelisk', 0, 105, 3], ['ramses', 0, 44.2, 3], ['stairs', 0, 20.5, 3], ['window', 0, -36.5, 4], ['mask', -36, -1.6, 2], ['throne', -48, -1.4, 2], ['shrine', -26, -16.6, 2.4], ['anubis', -46, -16.8, 2.2], ['chariot', -36, -28.8, 2.4], ['coffin', 22, -26.6, 2.2], ['canopic', 50, -27.8, 2.2], ['hiero', 57.4, -10, 3], ['boat', 36, 9.4, 3],
     ['khufu', -20, -101, 5], ['khafre', 60, -138, 5], ['menkaure', 130, -174, 4], ['sphinx', 126, -110, 4],
     ['luxortemple', 150, 548, 3.5], ['avenue', 150, 500, 3], ['karnak', 150, 436, 3.5], ['hatobelisk', 122, 438, 3], ['lake', 196, 400, 3.5], ['hatshepsut', 0, 456, 4], ['memnon', 40, 607, 4], ['valley', -10, 560, 3.5],
-    ['abusimbel', 12, 930, 4.5], ['nefertari', 8, 990, 4], ['philae', 226, 900, 3.5], ['unfinished', 100, 861, 4], ['dam', 110, 1053, 4], ['nubian', 142, 922, 3], ['felucca', 210, 940, 3],
+    ['abusimbel', 12, 930, 4.5], ['nefertari', 8, 990, 4], ['philae', 226, 900, 3.5], ['unfinished', 100, 861, 4], ['dam', 110, 1053, 4], ['nubian', 142, 922, 3], ['felucca', 210, 940, 3], ['nilewalk', 217, 106, 3],
   ];
   function interactables() {
-    if (RIDE || COAST.busy) return [];
+    if (RIDE || BOAT || COAST.busy) return [];
     const L = [], o = OFF;
     L.push({ x: o + 16, z: 161.8, r: 3, label: '🗺️ خريطة آثار مصر', act: openMap });
     L.push({ x: o, z: 212, r: 3.5, label: '🏙️ ارجع للمدينة', act: C.goCity });
+    for (const p of PIER) L.push({ x: o + 228, z: p.z, r: 3, label: p.kind === 'fel' ? '⛵ اركب الفلوكة' : '🚤 اركب لانش النيل', act: () => boatRide(p.kind) });
     for (const n of NPC) L.push({ x: n.k.position.x, z: n.k.position.z, r: 2.6, label: `💬 كلّم ${n.nm}`, act: () => SCRIPTS[n.id](n) });
     const m = st();
     if (COAST.regionAt(C.PL.x - OFF, C.PL.z)) L.push(...COAST.interactables());
@@ -415,6 +478,7 @@ export function buildEgypt(C) {
       const fi = Math.min(NILE_FACTS.length - 1, Math.floor(k * NILE_FACTS.length)); if (fi !== RIDE.fi) { RIDE.fi = fi; ride.querySelector('.f').textContent = NILE_FACTS[fi]; if (st().voice && canSpeak()) speak(NILE_FACTS[fi].replace(/^\S+\s/, '')); }
       ride.querySelector('.bar i').style.width = (k * 100).toFixed(1) + '%'; if (k >= 1) endRide();
     }
+    walkTick(dt, t);
     for (const f of FEL) { f.g.position.z += f.dir * f.sp * dt; if (f.g.position.z > 1150) f.g.position.z = -200; if (f.g.position.z < -200) f.g.position.z = 1150; f.g.rotation.y = f.dir > 0 ? 0 : Math.PI; f.g.position.y = 0.2 + Math.sin(t * 1.5 + f.sp) * 0.08; }
     for (const n of NPC) {
       const dx = C.PL.x - n.k.position.x, dz = C.PL.z - n.k.position.z, d = Math.hypot(dx, dz);
@@ -432,19 +496,19 @@ export function buildEgypt(C) {
     g.fillStyle = '#e8d2a4'; g.fillRect(-260 * s, z0 * s, 600 * s, (z1 - z0) * s);
     g.fillStyle = '#6cbf4a'; g.fillRect(216 * s, z0 * s, 15 * s, (z1 - z0) * s); g.fillStyle = '#2f9ee8'; g.fillRect(231 * s, z0 * s, 70 * s, (z1 - z0) * s);
     g.fillStyle = '#d6bb8a';
-    if (r === 'cairo') { g.fillRect(-6 * s, 50 * s, 12 * s, 110 * s); g.fillRect(60 * s, 160 * s, 160 * s, 10 * s); g.fillStyle = '#efe3cc'; g.fillRect(-60 * s, -40 * s, 120 * s, 100 * s); g.fillStyle = '#c49c5c'; for (const [x, z, b] of [[-20, -130, 52], [60, -165, 48], [130, -190, 26]]) { g.beginPath(); g.moveTo((x - b / 2) * s, (z + b / 2) * s); g.lineTo((x + b / 2) * s, (z + b / 2) * s); g.lineTo(x * s, (z - b / 2) * s); g.closePath(); g.fill(); } g.fillRect(100 * s, -113 * s, 22 * s, 6 * s); }
+    if (r === 'cairo') { g.fillStyle = '#f3ead6'; g.fillRect(204 * s, -140 * s, 26 * s, 250 * s); g.fillStyle = '#d6bb8a'; g.fillRect(-6 * s, 50 * s, 12 * s, 110 * s); g.fillRect(60 * s, 160 * s, 160 * s, 10 * s); g.fillStyle = '#efe3cc'; g.fillRect(-60 * s, -40 * s, 120 * s, 100 * s); g.fillStyle = '#c49c5c'; for (const [x, z, b] of [[-20, -130, 52], [60, -165, 48], [130, -190, 26]]) { g.beginPath(); g.moveTo((x - b / 2) * s, (z + b / 2) * s); g.lineTo((x + b / 2) * s, (z + b / 2) * s); g.lineTo(x * s, (z - b / 2) * s); g.closePath(); g.fill(); } g.fillRect(100 * s, -113 * s, 22 * s, 6 * s); }
     else if (r === 'luxor') { g.fillRect(146 * s, 430 * s, 8 * s, 120 * s); g.fillStyle = '#d8b071'; g.fillRect(132 * s, 400 * s, 36 * s, 34 * s); g.fillRect(140 * s, 550 * s, 20 * s, 30 * s); g.fillRect(-55 * s, 413 * s, 110 * s, 30 * s); g.fillRect(-27 * s, 547 * s, 14 * s, 26 * s); g.fillStyle = '#2f9ee8'; g.fillRect(185 * s, 403 * s, 22 * s, 14 * s); }
     else { g.fillRect(96 * s, 850 * s, 8 * s, 200 * s); g.fillStyle = '#d8b071'; g.fillRect(-12 * s, 904 * s, 13 * s, 52 * s); g.fillRect(-10 * s, 978 * s, 11 * s, 24 * s); g.fillStyle = '#9aa3b5'; g.fillRect(10 * s, 1057 * s, 220 * s, 6 * s); g.fillStyle = '#ff8fb8'; g.fillRect(126 * s, 926 * s, 32 * s, 28 * s); g.fillStyle = '#d8b071'; g.beginPath(); g.arc(266 * s, 900 * s, 13 * s, 0, 7); g.fill(); }
   }
   function onEnter() {}
-  function onLeave() { COAST.leave(); if (RIDE) { RIDE = null; ride.className = 'egyRide'; const kid = C.getKid(); if (kid) kid.visible = true; } closeUI(); }
+  function onLeave() { COAST.leave(); endBoat(true); if (RIDE) { RIDE = null; ride.className = 'egyRide'; const kid = C.getKid(); if (kid) kid.visible = true; } closeUI(); }
   // scenery on the empty sand of the three Nile regions (LOLO_DECOR_2026)
   scatter({ toon, parent: root, off: OFF, solids: C.solids, circles: C.circles, keep: KEEP, palm, seed: 11, areas: [[-200, 212, -218, 212], [-200, 212, 366, 654], [-200, 212, 826, 1074]], n: { patch: 320, rock: 170, shrub: 260, dune: 80, palm: 16, camel: 12, tent: 6 }, col: { patch: ['#d6b980', '#f5e6c8', '#ccad76', '#e9d4a8'] } });
   return {
     root, update, interactables, goal, drawMap, onEnter, onLeave, camBlock, B, OFF, MAPW: 520, SPAWN: { x: OFF, z: 222, yaw: Math.PI }, viewOn: false,
-    get camOverride() { if (COAST.cam) return COAST.cam; if (!RIDE) return null; const z = ship.position.z, dir = RIDE.z1 > RIDE.z0 ? 1 : -1; return { p: [OFF + 234, 15, z - dir * 30], l: [OFF + 262, 4, z + dir * 16] }; },
-    voiceLines() { const out = new Set(); SITES.forEach((s) => out.add(siteText(s))); NILE_FACTS.forEach((f) => out.add(f.replace(/^\S+\s/, ''))); NPC.forEach((n) => out.add(n.hello)); CAP = []; try { NPC.forEach((n) => { try { SCRIPTS[n.id](n); } catch (e) {} }); } finally { CAP.forEach((t) => out.add(t)); CAP = null; } (COAST.lines || []).forEach((f) => out.add(f.replace(/^\S+\s/, ''))); return [...out].map(voClean).filter(Boolean); },
-    get riding() { return !!RIDE || COAST.busy; }, get coast() { return COAST; },
+    get camOverride() { if (COAST.cam) return COAST.cam; if (BOAT) return boatCam(); if (!RIDE) return null; const z = ship.position.z, dir = RIDE.z1 > RIDE.z0 ? 1 : -1; return { p: [OFF + 234, 15, z - dir * 30], l: [OFF + 262, 4, z + dir * 16] }; },
+    voiceLines() { const out = new Set(); SITES.forEach((s) => out.add(siteText(s))); NILE_FACTS.forEach((f) => out.add(f.replace(/^\S+\s/, ''))); WALK_FACTS.forEach((f) => out.add(f.replace(/^\S+\s/, ''))); NPC.forEach((n) => out.add(n.hello)); CAP = []; try { NPC.forEach((n) => { try { SCRIPTS[n.id](n); } catch (e) {} }); } finally { CAP.forEach((t) => out.add(t)); CAP = null; } (COAST.lines || []).forEach((f) => out.add(f.replace(/^\S+\s/, ''))); return [...out].map(voClean).filter(Boolean); },
+    get riding() { return !!RIDE || !!BOAT || COAST.busy; }, get coast() { return COAST; },
   };
 }
 
