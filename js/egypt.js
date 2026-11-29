@@ -437,7 +437,7 @@ export function buildEgypt(C) {
   function onEnter() {}
   function onLeave() { COAST.leave(); if (RIDE) { RIDE = null; ride.className = 'egyRide'; const kid = C.getKid(); if (kid) kid.visible = true; } closeUI(); }
   return {
-    root, update, interactables, goal, drawMap, onEnter, onLeave, camBlock, B, OFF, MAPW: 520, SPAWN: { x: OFF, z: 208, yaw: Math.PI }, viewOn: false,
+    root, update, interactables, goal, drawMap, onEnter, onLeave, camBlock, B, OFF, MAPW: 520, SPAWN: { x: OFF, z: 222, yaw: Math.PI }, viewOn: false,
     get camOverride() { if (COAST.cam) return COAST.cam; if (!RIDE) return null; const z = ship.position.z, dir = RIDE.z1 > RIDE.z0 ? 1 : -1; return { p: [OFF + 234, 15, z - dir * 30], l: [OFF + 262, 4, z + dir * 16] }; },
     voiceLines() { const out = new Set(); SITES.forEach((s) => out.add(siteText(s))); NILE_FACTS.forEach((f) => out.add(f.replace(/^\S+\s/, ''))); NPC.forEach((n) => out.add(n.hello)); CAP = []; try { NPC.forEach((n) => { try { SCRIPTS[n.id](n); } catch (e) {} }); } finally { CAP.forEach((t) => out.add(t)); CAP = null; } (COAST.lines || []).forEach((f) => out.add(f.replace(/^\S+\s/, ''))); return [...out].map(voClean).filter(Boolean); },
     get riding() { return !!RIDE || COAST.busy; }, get coast() { return COAST; },

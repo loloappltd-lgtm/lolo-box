@@ -219,7 +219,7 @@ export function initAvatar({ THREE, toon, ctex, bake }) {
     if (s === 'side') add(head, rbox(0.3, 0.16, 0.1, 0.05), m, 0.14, 0.5, 0.22, 0, 0, -0.25);
     if (s === 'curly') { const pts = [[-0.22, 0.6, 0.12], [0, 0.66, 0.14], [0.22, 0.6, 0.12], [-0.27, 0.5, -0.1], [0.27, 0.5, -0.1], [-0.12, 0.68, -0.08], [0.12, 0.68, -0.08], [0, 0.6, -0.24], [-0.24, 0.44, -0.22], [0.24, 0.44, -0.22], [-0.26, 0.38, 0.06], [0.26, 0.38, 0.06]]; for (const [x, y, z] of pts) add(head, sph(0.12, 8, 6), m, x, y, z); }
     if (s === 'long' || s === 'braids' || s === 'pony' || s === 'buns' || s === 'bob') for (const x of [-1, 1]) add(head, rbox(0.08, s === 'bob' ? 0.42 : 0.4, 0.46, 0.04), m, x * 0.3, s === 'bob' ? 0.3 : 0.36, -0.02);
-    if (s === 'long') { add(head, rbox(0.62, 0.72, 0.12, 0.06), m, 0, 0.08, -0.26); for (const x of [-1, 1]) add(head, rbox(0.1, 0.5, 0.12, 0.05), m, x * 0.28, -0.02, 0.1); }
+    if (s === 'long') { add(head, rbox(0.62, 0.72, 0.12, 0.06), m, 0, 0.08, -0.26); for (const x of [-1, 1]) add(head, rbox(0.1, 0.5, 0.12, 0.05), m, x * 0.28, -0.02, 0.1); const dk = toon('#' + m.color.clone().multiplyScalar(0.78).getHexString()); for (const x of [-0.18, 0, 0.18]) add(head, rbox(0.1, 0.66, 0.04, 0.02), dk, x, 0.06, -0.33); add(head, rbox(0.2, 0.08, 0.06, 0.03), toon('#ff3f9a'), 0, 0.42, -0.34); }
     if (s === 'bob') add(head, rbox(0.62, 0.42, 0.12, 0.06), m, 0, 0.25, -0.25);
     if (s === 'pony') { add(head, sph(0.11), m, 0, 0.52, -0.33); add(head, rbox(0.14, 0.5, 0.14, 0.07), m, 0, 0.22, -0.38, 0.25, 0, 0); add(head, sph(0.06), toon('#ff3f9a'), 0, 0.53, -0.38); }
     if (s === 'buns') for (const x of [-1, 1]) { add(head, sph(0.13), m, x * 0.24, 0.66, -0.06); add(head, sph(0.05), toon('#ff3f9a'), x * 0.2, 0.6, 0.04); }

@@ -5,13 +5,13 @@ import { GLTFLoader } from './jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from './jsm/utils/BufferGeometryUtils.js';
 import { buildPark, PARK_OFF } from './park.js?v=9';
 import { buildHome, HOME_OFF } from './home.js?v=1';
-import { initAvatar, WARD, PRESETS, SKIN, PAL, HAIRC, cloneLook, NEW_CHARS } from './avatar.js?v=3';
+import { initAvatar, WARD, PRESETS, SKIN, PAL, HAIRC, cloneLook, NEW_CHARS } from './avatar.js?v=4';
 import { initCharSel } from './charsel.js?v=2';
 import { makeLoloMascot } from './mascot.js?v=1';
 import { buildMall, MALL_OFF, BOT_NAMES } from './mall.js?v=10';
-import { buildEgypt, EGY_OFF } from './egypt.js?v=6';
+import { buildEgypt, EGY_OFF } from './egypt.js?v=7';
 import { buildSaudi, SA_OFF } from './saudi.js?v=4';
-import { buildArab, ARAB_OFF, COUNTRIES, CBY as ARAB_CBY } from './arab.js?v=5';
+import { buildArab, ARAB_OFF, COUNTRIES, CBY as ARAB_CBY } from './arab.js?v=6';
 import { EffectComposer } from './jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from './jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './jsm/postprocessing/UnrealBloomPass.js';
@@ -1361,7 +1361,7 @@ async function ensureArab() {
   ARAB.onFly = (v) => { if (v === 'city') goCity(); else if (v === 'egypt' || v === 'saudi') AIR_DEST.find((d) => d.w === v).go(); else flyArab(v); };
   return ARAB;
 }
-async function flyArab(cid) { await ensureArab(); const c = ARAB_CBY[cid]; if (!c) return; ARAB.select(cid); unlockMap(c.mapId, 'visit'); teleport('arab', ARAB_OFF, 76, Math.PI, `✈️ طايرين على ${c.n}…`); }
+async function flyArab(cid) { await ensureArab(); const c = ARAB_CBY[cid]; if (!c) return; ARAB.select(cid); unlockMap(c.mapId, 'visit'); teleport('arab', ARAB_OFF, 86, Math.PI, `✈️ طايرين على ${c.n}…`); }
 // ---- Saudi Arabia World (LOLO_SAUDI_2026) ----
 let SAU = null;
 async function ensureSaudi() {

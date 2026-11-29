@@ -10,8 +10,8 @@ import { EXTRA, makeLB2 } from './arab2.js?v=1';
 export const ARAB_OFF = 15000;
 const TH = { // ground themes
   desert: { g: '#f0d49a', s: ['#e6c788', '#f6e0ae'], deco: 'palm', sea: '#2fa6e8' },
-  med: { g: '#9fd36a', s: ['#8cc55a', '#b0de7c'], deco: 'olive', sea: '#2fa6e8' },
-  green: { g: '#5fc04a', s: ['#73d35c', '#4eab3c'], deco: 'tree', sea: '#2fa6e8' },
+  med: { g: '#b2cf86', s: ['#a5c578', '#c0da98'], deco: 'olive', sea: '#2fa6e8' },
+  green: { g: '#7cc463', s: ['#8bcd72', '#6db556'], deco: 'tree', sea: '#2fa6e8' },
   salt: { g: '#efe8da', s: ['#e3dccb', '#f8f4ec'], deco: 'rock', sea: '#3fb6ff' },
 };
 // The country list. mapId is the map-selection card; i = flag emoji; hello = guide greeting.
@@ -152,6 +152,13 @@ export function buildArab(C) {
     // decoration around the island
     let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = 50 + r() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 10 && z > 0) continue; if (Math.hypot(x, z + 26) < 46) continue; if (SITES_AT.some((p) => Math.hypot(x - p.x, z - p.z + 12) < 22)) continue; if (T.deco === 'palm') palm(x, z, 4 + r() * 2); else if (T.deco === 'olive') (cur.id === 'lebanon' ? cedar : (a, b) => tree(a, b, '#7aa84a'))(x, z); else if (T.deco === 'tree') tree(x, z); else vox([[x, 0.6, z, 2 + r() * 2, 1.2, 2, '#d8d2c4']]); }
+    // ground detail: soft patches, little plants / rocks, low dunes in the desert (LOLO_GROUND_2026)
+    { const P = [], D = [], free = (x, z, pad = 4) => !(Math.abs(x) < 6 && z > 0) && !SITES_AT.some((p) => Math.hypot(x - p.x, z - p.z + 12) < 20 + pad) && Math.hypot(x, z) < B;
+      for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2, d = 10 + r() * 82, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 0)) continue; P.push([x, 0.035, z, 3 + r() * 6, 0.02, 3 + r() * 6, T.s[(r() * T.s.length) | 0]]); }
+      const flowers = T.deco === 'palm' || T.deco === 'rock' ? ['#c9a66b', '#a8875a', '#9fae5a'] : ['#ff7ab8', '#ffd23f', '#ffffff', '#b48cff'];
+      for (let i = 0; i < 90; i++) { const a = r() * Math.PI * 2, d = 12 + r() * 80, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z)) continue; if (T.deco === 'palm' || T.deco === 'rock') { P.push([x, 0.25, z, 0.5 + r() * 0.6, 0.5, 0.5 + r() * 0.5, flowers[(r() * 3) | 0]]); } else { P.push([x, 0.25, z, 0.25, 0.5, 0.25, '#3e8f36'], [x, 0.6, z, 0.4, 0.3, 0.4, flowers[(r() * 4) | 0]]); } }
+      if (T.deco === 'palm') for (let i = 0; i < 9; i++) { const a = r() * Math.PI * 2, d = 70 + r() * 20, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, 8)) continue; const w = 10 + r() * 8; D.push([x, 0.5, z, w, 1, w * 0.6, T.s[0]], [x, 1.3, z, w * 0.6, 0.8, w * 0.35, T.g]); circ(x, z, w * 0.3); }
+      vox(P, { shadow: false }); if (D.length) vox(D); }
     // houses in a local palette near the entrance
     { const L = []; const pal = T.deco === 'tree' ? ['#ffffff', '#ffd7a0', '#9fe0ff'] : T.deco === 'olive' ? ['#f3ead6', '#ffffff', '#e8d6b0'] : ['#d9b07a', '#e8c48e', '#c99a64']; [[-26, 40], [-26, 54], [26, 40], [26, 54]].forEach(([hx, hz], i) => { hgt(L, hx, hz, 10, 8, 5 + (i % 2) * 2, pal[i % 3]); L.push([hx + (hx < 0 ? 5.05 : -5.05), 1.4, hz, 0.1, 2.8, 1.4, '#6b3a1a']); }); vox(L, { block: true }); }
     // coins on the path and around, one hidden chest (never in holy places)
@@ -324,7 +331,7 @@ export function buildArab(C) {
   return {
     select(cid) { if (!cur || cur.id !== cid) build(cid); if (!st().visited.includes(cid)) { st().visited.push(cid); C.save(); } },
     get cur() { return cur; }, set onFly(f) { onFly = f; }, picker: openPicker,
-    update, interactables, drawMap, goal, camBlock, B: B + 6, OFF, MAPW: 260, get SPAWN() { return { x: OFF, z: 76, yaw: Math.PI }; },
+    update, interactables, drawMap, goal, camBlock, B: B + 6, OFF, MAPW: 260, get SPAWN() { return { x: OFF, z: 86, yaw: Math.PI }; },
     onEnter() {}, onLeave() { closeUI(); raceStop(); }, noJump: (wx, z) => HOLY.some(([hx, hz, r]) => Math.hypot(wx - OFF - hx, z - hz) < r),
     voiceLines(cid) { const c = CBY[cid]; const out = [c.hello, ...c.sites.map(siteText)]; return out.map(voClean); },
   };
