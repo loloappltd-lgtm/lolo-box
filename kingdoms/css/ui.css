@@ -273,3 +273,7 @@ body.visiting #bAlly{display:none!important}
 #ally .rep{border:none;background:none;font-size:14px;opacity:.6}#ally .presets button{font-size:13px;padding:6px 10px}
 #ally table.rank{width:100%;border-collapse:collapse;font-size:12px}#ally .rank th,#ally .rank td{padding:4px;text-align:center;border-bottom:1px solid #efe6ff}#ally .rank td:nth-child(2){text-align:start;font-weight:800}#ally .rank tr.me{background:#fff8e0}
 @media (max-width:760px){#ally .camps{grid-template-columns:repeat(2,1fr)}#ally .stats{grid-template-columns:repeat(3,1fr)}}
+#ally .amap svg line.war{stroke:#e0322a;stroke-width:1.4;stroke-dasharray:3 2;animation:warline 1s linear infinite}@keyframes warline{to{stroke-dashoffset:-5}}
+#ally .march{position:absolute;z-index:3;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2px;background:#2f8fd6;color:#fff;border:2px solid #fff;border-radius:12px;padding:1px 6px;font-size:11px;box-shadow:0 2px 0 rgba(0,0,0,.25);left:var(--x1);top:var(--y1);animation:march 3.2s ease-in-out both}
+#ally .march.there{animation:bob 1.2s ease-in-out infinite alternate}#ally .march small{font-size:9px;opacity:.9;max-width:70px;overflow:hidden;white-space:nowrap}
+@keyframes march{from{left:var(--x0);top:var(--y0)}to{left:var(--x1);top:var(--y1)}}@keyframes bob{to{transform:translate(-50%,-62%)}}

@@ -12,7 +12,7 @@ const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const now = () => Date.now(), today = () => new Date().toISOString().slice(0, 10), WEEK = 7 * 24 * 3600e3;
 
 module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, ssim, data }) {
-  const { ALLY_A, ALLY_B, EMBLEMS, MOTTOS, SIZES, CHAT, PERMS, AID, CAMPAIGNS, ALLY_RULES: RULES } = data;
+  const { ALLY_A, ALLY_B, EMBLEMS, MOTTOS, SIZES, CHAT, PERMS, AID, CAMPAIGNS, SIEGE_TARGETS, ALLY_RULES: RULES } = data;
   const file = path.join(DATA, 'alliances.json'); let db = null; try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {}
   if (!db || !db.list) db = { seq: 0, list: {}, reports: [], mutes: {}, battles: {}, log: [] };
   const save = () => { const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, file); };
@@ -30,7 +30,7 @@ module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, s
   function power(a) { return a.members.reduce((n, m) => n + pw(m.id), 0); }
   // what members see (no private data: names from the preset lists, levels, power, roles)
   function view(a, pid) {
-    const r = role(a, pid), camp = a.campaign ? { ...a.campaign, joined: Object.fromEntries(Object.entries(a.campaign.joined || {}).map(([k, v]) => [k, { n: v.units.length, types: v.units.map((u) => u.type) }])) } : null;
+    const r = role(a, pid), camp = a.campaign ? { ...a.campaign, joined: Object.fromEntries(Object.entries(a.campaign.joined || {}).map(([k, v]) => [k, { n: v.units.length, types: v.units.map((u) => u.type), at: v.at }])) } : null;
     return { id: a.id, name: a.name, emblem: a.emblem, motto: a.motto, size: a.size, level: level(a), points: a.points || 0, power: power(a), done: a.done || 0, badges: a.badges || [], regions: regionsOf(a).map((x) => { const o = load(x.owner); return { region: x.region, ownerName: o && o.name }; }),
       members: a.members.map((m) => { const o = load(m.id); return { id: m.id, name: o && o.name, level: o && o.pub ? o.pub.level : 1, power: pw(m.id), role: role(a, m.id), contrib: m.contrib || 0, active: active(m.id), badges: m.badges || [] }; }),
       requests: r === 'leader' || r === 'deputy' ? a.requests.map((q) => { const o = load(q.id); return { id: q.id, name: o && o.name, level: o && o.pub ? o.pub.level : 1, power: pw(q.id), at: q.at }; }) : [],
@@ -83,7 +83,7 @@ module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, s
     r.lastChat = t; r.day.chat++; a.seq = (a.seq || 0) + 1; a.chat.push({ n: a.seq, at: t, from: p.id, fromName: p.name, m }); a.chat = a.chat.slice(-100); save(); store(p); return { ok: true, n: a.seq }; }
   function report(p, n) { const a = mine(p); if (!a) return err('noAlly'); const msg = a.chat.find((x) => x.n === +n); if (!msg) return err('none', 404); if (msg.from === p.id) return err('self');
     if (db.reports.some((x) => x.ally === a.id && x.n === msg.n && x.by === p.id)) return { ok: true, again: true };
-    db.reports.push({ at: now(), ally: a.id, n: msg.n, m: msg.m, from: msg.from, by: p.id, open: true }); log({ k: 'report', ally: a.id, who: p.id, n: msg.n }); save(); return { ok: true }; }
+    db.reports.push({ id: crypto.randomBytes(5).toString('hex'), at: now(), ally: a.id, n: msg.n, m: msg.m, from: msg.from, by: p.id, open: true }); log({ k: 'report', ally: a.id, who: p.id, n: msg.n }); save(); return { ok: true }; }
   // ---------- campaigns ----------
   function startCampaign(p, tid) {
     const a = mine(p); if (!a) return err('noAlly'); if (!can(a, p.id, 'campaign')) return err('perm', 403); const T = CAMPAIGNS.find((c) => c.id === tid); if (!T) return err('none', 404);
@@ -105,17 +105,20 @@ module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, s
     log({ k: 'join', ally: a.id, who: p.id, n: add.length, c: c.id }); save(); store(p); return { ok: true, ally: view(a, p.id) };
   }
   // the leader (or a deputy) launches the stage: the server runs it with everybody's soldiers
-  function fight(p) {
+  function fight(p, target) {
     const a = mine(p); if (!a) return err('noAlly'); if (!can(a, p.id, 'campaign') && !can(a, p.id, 'fight')) return err('perm', 403); expire(a); const c = a.campaign; if (!c || c.status !== 'active') return err('noCampaign');
     const who = Object.keys(c.joined); if (who.length < RULES.minMembersStage) return err('needMembers', 409, { need: RULES.minMembersStage, have: who.length });
     const T = CAMPAIGNS.find((x) => x.id === c.t), S = T.stages[c.stage], list = [];
     for (const pid of who) for (const u of c.joined[pid].units) list.push({ type: u.type, hp: u.hp, owner: pid });
     list.sort((x, y) => rank(x.type) - rank(y.type)); const army = list.slice(0, 24), seed = crypto.randomInt(1, 2 ** 31), foe = S.foe.map((type) => ({ type }));
-    let B, sum; if (S.kind === 'siege') { B = ssim.run(seed, army, foe, S.castle, [], null); sum = ssim.summarize(B); } else { B = bsim.run(seed, army, foe, null); sum = bsim.summarize(B); }
+    let B, sum, orders = []; if (S.kind === 'siege') { // the leader's choice: every catapult aims at that part first (tick 0); else they choose themselves
+      if (target != null && !SIEGE_TARGETS.some((x) => x.id === target)) return err('target', 400);
+      if (target) { const B0 = ssim.createSiege(seed, army, foe, S.castle), k = B0.parts.findIndex((q) => q.id === target); if (k >= 0) orders = B0.units.filter((u) => u.side === 'A' && u.type === 'catapult').map((u) => ({ t: 0, u: u.id, p: k })); }
+      B = ssim.run(seed, army, foe, S.castle, orders, null); sum = ssim.summarize(B); } else { B = bsim.run(seed, army, foe, null); sum = bsim.summarize(B); }
     const result = sum.result === 'win' ? 'win' : 'lose', share = {};
     B.units.filter((u) => u.side === 'A').forEach((u, i) => { const o = army[i] && army[i].owner; if (o) share[o] = (share[o] || 0) + u.dmgDone + 5; });
     for (const [pid, v] of Object.entries(share)) { c.contrib[pid] = (c.contrib[pid] || 0) + v; const m = a.members.find((x) => x.id === pid); if (m) m.contrib = (m.contrib || 0) + v; }
-    const bid = 'B' + crypto.randomBytes(6).toString('hex'); db.battles[bid] = { id: bid, ally: a.id, c: c.id, stage: c.stage, kind: S.kind, castle: S.castle || null, seed, A: army.map((u) => ({ type: u.type, hp: u.hp, owner: u.owner })), D: foe, result, sum, share, at: now() };
+    const bid = 'B' + crypto.randomBytes(6).toString('hex'); db.battles[bid] = { id: bid, ally: a.id, c: c.id, stage: c.stage, kind: S.kind, castle: S.castle || null, seed, orders, target: target || null, A: army.map((u) => ({ type: u.type, hp: u.hp, owner: u.owner })), D: foe, result, sum, share, at: now() };
     c.battles.push({ id: bid, stage: c.stage, result, share }); release(a);
     let done = false; if (result === 'win') { c.stage++; if (c.stage >= T.stages.length) { done = true; finishCampaign(a, c, T); } }
     log({ k: 'fight', ally: a.id, who: p.id, c: c.id, stage: c.stage, result, bid }); save(); console.log(`[ally] ${a.id} ${c.t} stage ${S.kind}: ${result} (${who.length} members, ${army.length} soldiers)`);
@@ -151,10 +154,10 @@ module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, s
   }
   // ---------- admin (needs ADMIN_KEY on the server) ----------
   const admin = {
-    reports: () => db.reports.filter((x) => x.open).slice(0, 100),
+    reports: () => db.reports.filter((x) => x.open).slice(0, 100).map((x) => { const f = load(x.from), b = load(x.by), a = db.list[x.ally]; return { ...x, fromName: f && f.name, byName: b && b.name, allyName: a && a.name, muted: (db.mutes[x.from] || 0) > now() }; }),
     mute: (pid, hours) => { db.mutes[pid] = now() + Math.max(1, Math.min(720, +hours || 24)) * 3600e3; for (const x of db.reports) if (x.from === pid) x.open = false; log({ k: 'mute', player: pid, hours }); save(); return { ok: true, until: db.mutes[pid] }; },
     kick: (pid) => { for (const a of Object.values(db.list)) if (a.members.some((m) => m.id === pid)) drop(a, pid); log({ k: 'adminKick', player: pid }); save(); return { ok: true }; },
-    close: (n) => { for (const x of db.reports) if (x.n === +n) x.open = false; save(); return { ok: true }; },
+    close: (id) => { for (const x of db.reports) if (x.id === String(id)) x.open = false; log({ k: 'closeReport', id }); save(); return { ok: true }; },
   };
   return { get, create, request, decide, deputy, remove, leave, settings, chat, report, startCampaign, join, fight, battle, aid, ranking, admin, db: () => db };
 };

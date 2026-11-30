@@ -75,14 +75,14 @@ function pushInbox(p, item) { p.seq = (p.seq || 0) + 1; p.inbox.push({ n: p.seq,
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin, url = new URL(req.url, 'http://x'), parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/').filter((s) => s !== 'kingdoms-api');
-  if (req.method === 'OPTIONS') { const h = { 'Access-Control-Allow-Methods': 'GET,POST,PUT', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Access-Control-Max-Age': '600' }; if (origin && ORIGINS.includes(origin)) h['Access-Control-Allow-Origin'] = origin; res.writeHead(204, h); return res.end(); }
+  if (req.method === 'OPTIONS') { const h = { 'Access-Control-Allow-Methods': 'GET,POST,PUT', 'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Admin-Key', 'Access-Control-Max-Age': '600' }; if (origin && ORIGINS.includes(origin)) h['Access-Control-Allow-Origin'] = origin; res.writeHead(204, h); return res.end(); }
   try {
     if (parts[0] !== 'api') return send(res, 404, { error: 'not found' }, origin);
     if (parts[1] === 'health') return send(res, 200, { ok: true, dev: DEV }, origin);
     // admin tools (reports, mute, remove from alliance) — only with the ADMIN_KEY set on the server
     if (parts[1] === 'admin') { const M = req.method; if (!ADMIN_KEY || req.headers['x-admin-key'] !== ADMIN_KEY) return send(res, 403, { error: 'admin' }, origin); await allyReady; const q = parts.slice(2).join('/'), b = M === 'POST' ? await readBody(req) : {};
       if (M === 'GET' && q === 'reports') return send(res, 200, { reports: ALLY.admin.reports() }, origin); if (M === 'POST' && q === 'mute') return send(res, 200, ALLY.admin.mute(String(b.player || ''), b.hours), origin);
-      if (M === 'POST' && q === 'kick') return send(res, 200, ALLY.admin.kick(String(b.player || '')), origin); if (M === 'POST' && q === 'close') return send(res, 200, ALLY.admin.close(b.n), origin); return send(res, 404, { error: 'not found' }, origin); }
+      if (M === 'POST' && q === 'kick') return send(res, 200, ALLY.admin.kick(String(b.player || '')), origin); if (M === 'POST' && q === 'close') return send(res, 200, ALLY.admin.close(b.id), origin); return send(res, 404, { error: 'not found' }, origin); }
     const id = playerId((req.headers.authorization || '').replace(/^Bearer\s+/i, '')); if (!id) return send(res, 401, { error: 'login' }, origin);
     if (limited(id)) return send(res, 429, { error: 'slow down' }, origin);
     const me = load(id) || newPlayer(id); dayReset(me); const r = parts.slice(1).join('/'), M = req.method;
@@ -123,7 +123,7 @@ const server = http.createServer(async (req, res) => {
       else if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const b = ALLY.battle(me, parts[3]); r2 = b || { error: 'none', code: 404 }; }
       else if (M === 'POST') { const f = { create: () => ALLY.create(me, body), request: () => ALLY.request(me, String(body.id || '')), decide: () => ALLY.decide(me, String(body.player || ''), !!body.ok), deputy: () => ALLY.deputy(me, String(body.player || ''), !!body.on),
           remove: () => ALLY.remove(me, String(body.player || '')), leave: () => ALLY.leave(me), settings: () => ALLY.settings(me, body), chat: () => ALLY.chat(me, body.m), report: () => ALLY.report(me, body.n),
-          'campaign/start': () => ALLY.startCampaign(me, String(body.t || '')), 'campaign/join': () => ALLY.join(me, body.army && typeof body.army === 'object' ? body.army : {}), 'campaign/fight': () => ALLY.fight(me),
+          'campaign/start': () => ALLY.startCampaign(me, String(body.t || '')), 'campaign/join': () => ALLY.join(me, body.army && typeof body.army === 'object' ? body.army : {}), 'campaign/fight': () => ALLY.fight(me, body.target == null ? null : String(body.target)),
           aid: () => ALLY.aid(me, String(body.to || ''), String(body.res || ''), +body.amount, body.req) }[q]; r2 = f ? f() : null; }
       if (!r2) return send(res, 404, { error: 'not found' }, origin); return send(res, r2.code || 200, r2, origin); }
     // ---------- territory map & sieges ----------

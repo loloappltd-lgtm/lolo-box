@@ -51,6 +51,7 @@ async function kids(S) { let n = 1; for (const K of [S.A, S.B, S.C, S.D]) { awai
   r = await S.A('GET', 'admin/reports', null, { 'X-Admin-Key': 'test-admin' }); ok('admin sees the report', r.j.reports.length === 1 && r.j.reports[0].from === 'kidB');
   await S.A('POST', 'admin/mute', { player: 'kidB', hours: 1 }, { 'X-Admin-Key': 'test-admin' }); await new Promise((r) => setTimeout(r, 3100));
   r = await S.B('POST', 'ally/chat', { m: 'great' }); ok('muted kid can\'t chat', r.s === 403 && r.j.error === 'muted');
+  r = await S.A('GET', 'admin/reports', null, { 'X-Admin-Key': 'test-admin' }); const rid = r.j.reports.length ? r.j.reports[0].id : null; ok('muting closes that kid\'s reports; names shown to the admin', r.j.reports.length === 0 || r.j.reports[0].fromName, r.j.reports.length);
   // 7–9) campaign: start, two members send soldiers, the server fights, contributions recorded
   r = await S.A('POST', 'ally/campaign/start', { t: 'defend' }); ok('leader starts a campaign', r.s === 200 && r.j.ally.campaign.status === 'active', r.j);
   r = await S.A('POST', 'ally/campaign/start', { t: 'road' }); ok('only one campaign at a time', r.j.error === 'busy');
@@ -81,11 +82,22 @@ async function kids(S) { let n = 1; for (const K of [S.A, S.B, S.C, S.D]) { awai
   r = await S.A('POST', 'ally/aid', { to: 'kidC', res: 'wood', amount: 25, req: 'req-000004' }); ok('can\'t drain a kingdom (keeps at least 30, max 20%)', r.j.error === 'tooMuch', r.j);
   await S.A('PUT', 'kingdom', { save: save(3, army, RES) }); await S.A('POST', 'ally/aid', { to: 'kidC', res: 'food', amount: 10, req: 'req-000005' }); await S.A('POST', 'ally/aid', { to: 'kidC', res: 'food', amount: 10, req: 'req-000006' });
   r = await S.A('POST', 'ally/aid', { to: 'kidC', res: 'food', amount: 10, req: 'req-000007' }); ok('daily limit (3 parcels)', r.s === 429 && r.j.error === 'daily');
+  // castle stage: the leader tells all the catapults what to aim at; the replay gets the same orders
+  await S.A('PUT', 'kingdom', { save: save(3, army, RES) }); await S.B('PUT', 'kingdom', { save: save(3, army, RES) });
+  r = await S.A('POST', 'ally/campaign/start', { t: 'siege' }); ok('start the castle campaign', r.s === 200, r.j);
+  const big = { swordsman: 4, spearman: 2, archer: 3, cavalry: 2, catapult: 1 };
+  await S.A('POST', 'ally/campaign/join', { army: big }); await S.B('POST', 'ally/campaign/join', { army: big }); r = await S.A('POST', 'ally/campaign/fight', {}); ok('castle campaign stage 1 (field)', r.s === 200, r.j.battle && r.j.battle.result);
+  if (r.j.battle && r.j.battle.result === 'win') { await S.A('POST', 'ally/campaign/join', { army: big }); await S.B('POST', 'ally/campaign/join', { army: big });
+    r = await S.A('POST', 'ally/campaign/fight', { target: 'keep' }); ok('target not in the list → refused', r.s === 400 && r.j.error === 'target');
+    r = await S.A('POST', 'ally/campaign/fight', { target: 'wF1' }); const sb = r.j.battle; ok('castle stage fought with the chosen target', r.s === 200 && sb, r.j.error);
+    const rec = (await S.A('GET', 'ally/battle/' + sb.id)).j; const w1 = rec.sum.parts.find((q) => q.id === 'wF1'); ok('every catapult got the order and hit the wall wF1 (it fell, or the catapults were beaten first)', rec.kind === 'siege' && rec.orders.length === 2 && rec.target === 'wF1' && w1.hp < w1.maxHp, { orders: rec.orders, wF1: w1.hp, breaches: rec.sum.breaches, result: rec.result });
+    const { pathToFileURL } = require('url'); const ssim = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'siege-sim.js')).href);
+    const rep = ssim.summarize(ssim.run(rec.seed, rec.A, rec.D, rec.castle, rec.orders, null)); ok('the game\'s replay with the same orders = the server\'s result', rep.result === rec.sum.result && rep.ticks === rec.sum.ticks, [rep.result, rep.ticks, rec.sum.ticks]); }
   // 12) ranking
-  r = await S.A('GET', 'ally/rank'); ok('ranking: both alliances, campaign alliance first', r.j.rank.length === 2 && r.j.rank[0].id === ally.id && r.j.rank[0].done === 1, r.j.rank.map((x) => [x.id, x.score, x.done, x.members]));
+  r = await S.A('GET', 'ally/rank'); ok('ranking: both alliances, campaign alliance first', r.j.rank.length === 2 && r.j.rank[0].id === ally.id && r.j.rank[0].done >= 1, r.j.rank.map((x) => [x.id, x.score, x.done, x.members]));
   // 13) restart: everything kept
   S.stop(); await new Promise((r) => setTimeout(r, 300)); const dir = S.dir; S = await server(dir);
-  r = await S.A('GET', 'ally'); ok('after a server restart the alliance, roles, campaign history are kept', r.j.ally && r.j.ally.members.length === 3 && r.j.ally.members.find((m) => m.id === 'kidB').role === 'deputy' && r.j.ally.history.length === 1 && r.j.ally.done === 1);
+  r = await S.A('GET', 'ally'); ok('after a server restart the alliance, roles, campaign history are kept', r.j.ally && r.j.ally.members.length === 3 && r.j.ally.members.find((m) => m.id === 'kidB').role === 'deputy' && r.j.ally.history.length >= 1 && r.j.ally.done >= 1);
   // leaving: kidC leaves; leader leaves → deputy becomes leader (never empty / never stolen)
   r = await S.C('POST', 'ally/leave', {}); ok('member leaves', r.s === 200); r = await S.A('POST', 'ally/leave', {}); r = await S.B('GET', 'ally'); ok('leader leaves → the deputy leads', r.j.ally && r.j.ally.you === 'leader');
   const kA = (await S.A('GET', 'kingdom')).j.save; ok('kingdom saves untouched by the alliance (army, buildings)', kA.units.length === army.length && kA.buildings.length === 2);

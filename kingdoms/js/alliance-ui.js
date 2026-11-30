@@ -1,7 +1,7 @@
 // LOLO KINGDOMS — alliance screens (Phase 10). One panel with six tabs: my alliance, members, campaigns, alliance map,
 // messages, ranking. Without an alliance: create one (preset words, emblem, motto, size) or ask to join one.
 // Nothing here is typed by the child; everything is chosen from lists. Every action is checked again by the server.
-import { ALLY_A, ALLY_B, EMBLEMS, MOTTOS, SIZES, CHAT, AID, CAMPAIGNS, BADGES, allyName, ALLY_RULES } from './data/alliances.js';
+import { ALLY_A, ALLY_B, EMBLEMS, MOTTOS, SIZES, CHAT, AID, CAMPAIGNS, BADGES, SIEGE_TARGETS, allyName, ALLY_RULES } from './data/alliances.js';
 import { REGIONS } from './data/sieges.js';
 import { UNIT_ORDER } from './data/units.js';
 import { RESOURCES } from './data/resources.js';
@@ -14,7 +14,7 @@ const AR = {
   title: 'التحالف', btn: 'التحالف', t_mine: '🏰 تحالفي', t_members: '👥 الأعضاء', t_camp: '⚔️ الحملات', t_map: '🗺️ الخريطة', t_chat: '💬 الرسائل', t_rank: '🏆 الترتيب',
   offline: 'التحالفات محتاجة إنترنت وحساب لولو', needName: 'اختار اسم لمملكتك الأول (من 🌍 أونلاين)', none: 'إنت لسه مش في تحالف', create: '✨ اعمل تحالف', join: '🤝 اطلب الانضمام', asked: '⏳ مستني الرد',
   pickName: 'اسم التحالف', pickEmblem: 'الشعار', pickMotto: 'الوصف', pickSize: 'أقصى عدد أعضاء', make: '✓ اعمل التحالف', open: 'تحالفات مفتوحة', members: 'عضو', level: 'مستوى', power: 'القوة', done: 'حملات خلصت', regions: 'أراضي', points: 'نقاط',
-  r_leader: '👑 القائد', r_deputy: '⭐ النائب', r_member: 'عضو', requests: 'طلبات الانضمام', accept: '✓ قبول', refuse: '✕ رفض', deputyOn: '⭐ نائب', deputyOff: 'شيل النائب', remove: 'إخراج', depYes: 'النائب يقدر يقبل أعضاء', depNo: 'القائد بس اللي يقبل', leave: '🚪 اخرج من التحالف', leaveQ: 'متأكد إنك عايز تخرج من التحالف؟',
+  r_leader: '👑 القائد', r_deputy: '⭐ النائب', r_member: 'عضو', requests: 'طلبات الانضمام', accept: '✓ قبول', refuse: '✕ رفض', deputyOn: '⭐ نائب', deputyOff: 'شيل النائب', remove: 'إخراج', watching: '▶️ إعادة معركة التحالف (السيرفر هو اللي حسبها)', aimAt: '🎯 المنجنيقات تضرب الأول', aimAuto: '🤖 هما يختاروا', depYes: 'النائب يقدر يقبل أعضاء', depNo: 'القائد بس اللي يقبل', leave: '🚪 اخرج من التحالف', leaveQ: 'متأكد إنك عايز تخرج من التحالف؟',
   aid: '🎁 مساعدة', aidQ: 'هتبعت {a} لـ {n}؟ هيتخصم من مملكتك مرة واحدة.', aidOk: '🎁 بعت {a} لـ {n}', aidLeft: 'باقي {n} مساعدات النهارده', badges: 'الشارات', active: 'نشط', away: 'مش نشط',
   campNone: 'مفيش حملة دلوقتي', campStart: '⚔️ ابدأ الحملة', campNeed: 'محتاج قوة {p}', hours: '{h} ساعة', stages: '{n} مراحل', stage: 'المرحلة {k} من {n}', left: 'فاضل {t}', joined: 'شاركوا', reward: 'المكافأة',
   send: '🛡️ ابعت جنود', fight: '⚔️ ابدأ المعركة', needTwo: 'محتاجين جيوش عضوين على الأقل', contrib: 'المساهمات', you: 'إنت', watch: '▶️ شوف المعركة', won: '🏆 كسبتوا المرحلة!', lost: '😅 المرحلة صعبة — جرّبوا تاني بجيش أقوى', campDone: '🎉 الحملة خلصت! المكافآت في الرسائل',
@@ -27,7 +27,7 @@ const EN = {
   title: 'Alliance', btn: 'Alliance', t_mine: '🏰 My alliance', t_members: '👥 Members', t_camp: '⚔️ Campaigns', t_map: '🗺️ Map', t_chat: '💬 Messages', t_rank: '🏆 Ranking',
   offline: 'Alliances need internet and a Lolo account', needName: 'Choose your kingdom name first (🌍 Online)', none: 'You are not in an alliance yet', create: '✨ Create an alliance', join: '🤝 Ask to join', asked: '⏳ Waiting',
   pickName: 'Alliance name', pickEmblem: 'Emblem', pickMotto: 'Motto', pickSize: 'Max members', make: '✓ Create', open: 'Open alliances', members: 'members', level: 'level', power: 'Power', done: 'campaigns done', regions: 'lands', points: 'points',
-  r_leader: '👑 Leader', r_deputy: '⭐ Deputy', r_member: 'Member', requests: 'Join requests', accept: '✓ Accept', refuse: '✕ Refuse', deputyOn: '⭐ Deputy', deputyOff: 'Remove deputy', remove: 'Remove', depYes: 'Deputies may accept members', depNo: 'Only the leader accepts', leave: '🚪 Leave the alliance', leaveQ: 'Leave the alliance?',
+  r_leader: '👑 Leader', r_deputy: '⭐ Deputy', r_member: 'Member', requests: 'Join requests', accept: '✓ Accept', refuse: '✕ Refuse', deputyOn: '⭐ Deputy', deputyOff: 'Remove deputy', remove: 'Remove', watching: '▶️ Replay of the alliance battle (decided by the server)', aimAt: '🎯 Catapults aim first at', aimAuto: '🤖 They choose', depYes: 'Deputies may accept members', depNo: 'Only the leader accepts', leave: '🚪 Leave the alliance', leaveQ: 'Leave the alliance?',
   aid: '🎁 Help', aidQ: 'Send {a} to {n}? It is taken from your kingdom once.', aidOk: '🎁 Sent {a} to {n}', aidLeft: '{n} parcels left today', badges: 'Badges', active: 'active', away: 'away',
   campNone: 'No campaign now', campStart: '⚔️ Start the campaign', campNeed: 'Needs power {p}', hours: '{h} h', stages: '{n} stages', stage: 'Stage {k} of {n}', left: '{t} left', joined: 'joined', reward: 'Reward',
   send: '🛡️ Send soldiers', fight: '⚔️ Start the battle', needTwo: 'Needs the armies of 2 members', contrib: 'Contributions', you: 'You', watch: '▶️ Watch', won: '🏆 Stage won!', lost: '😅 Too strong — try again with a bigger army', campDone: '🎉 Campaign complete! Rewards are in your messages',
@@ -99,6 +99,7 @@ export class AllianceUI {
     return (this.last ? this.battleCard(this.last) : '') + `<div class="cc big"><div class="ci">${T.i}</div><div><b>${L(T)}</b><small>${lang() === 'en' ? T.goalEn : T.goal}</small></div></div>
       <div class="cprog"><i style="width:${pct}%"></i><span>${at('stage', { k: C.stage + 1, n })} · ${at('left', { t: Math.floor(left / 3600e3) + 'h ' + Math.floor(left % 3600e3 / 60000) + "'" })}</span></div>
       <p>${at('joined')}: ${who.length}/${A.members.length}</p><div class="jms">${joinedRows}</div><p>🎁 ${at('reward')}: ${resTxt(T.reward.res)} · ⭐ ${T.reward.xp} · ${BADGES[T.badge]}</p>
+      ${T.stages[C.stage].kind === 'siege' && (A.perms.includes('campaign') || A.perms.includes('fight')) ? `<div class="row"><span>${at('aimAt')}</span><div class="chips">${SIEGE_TARGETS.map((x) => `<button data-aim="${x.id}" class="${this.aim === x.id ? 'on' : ''}">${x.i} ${L(x)}</button>`).join('')}<button data-aim="" class="${!this.aim ? 'on' : ''}">${at('aimAuto')}</button></div></div>` : ''}
       <div class="cbtn"><button class="ok" data-send="1">${at('send')}</button>${A.perms.includes('campaign') || A.perms.includes('fight') ? `<button class="ok y" data-fight="1" ${who.length < ALLY_RULES.minMembersStage ? 'disabled' : ''}>${at('fight')}</button>` : ''}</div>
       ${who.length < ALLY_RULES.minMembersStage ? `<p class="small">${at('needTwo')}</p>` : ''}${this.sending ? this.sendSheet(j[myId]) : ''}
       ${Object.keys(C.contrib || {}).length ? `<b class="sub">${at('contrib')}</b><div class="jms">${Object.entries(C.contrib).sort((a, b) => b[1] - a[1]).map(([id, v]) => `<span class="jm in">🤝 ${kn((A.members.find((m) => m.id === id) || {}).name)} ${v}</span>`).join('')}</div>` : ''}`;
@@ -111,7 +112,12 @@ export class AllianceUI {
   tab_map(A) {
     const own = new Map(A.regions.map((x) => [x.region, x.ownerName])), C = A.campaign && A.campaign.status === 'active' ? CAMPAIGNS.find((c) => c.id === A.campaign.t) : null, n = C ? Object.values(A.campaign.joined || {}).reduce((s, v) => s + v.n, 0) : 0;
     const lines = []; for (const r of REGIONS) for (const a of r.adj) if (r.id < a) { const b = REGIONS.find((x) => x.id === a); lines.push(`<line x1="${r.at[0]}" y1="${r.at[1]}" x2="${b.at[0]}" y2="${b.at[1]}"/>`); }
-    return `<p class="small">${at('mapHint')}</p><div class="rmap amap"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join('')}</svg>${REGIONS.map((r) => `<div class="rg ${own.has(r.id) ? 'mine' : ''}" style="left:${r.at[0]}%;top:${r.at[1]}%"><span class="ic">${r.i}</span><b>${L(r)}</b>${own.has(r.id) ? `<em>${A.emblem} ${kn(own.get(r.id))}</em>` : ''}${C && C.at === r.id ? `<em class="war">⚔️ ${L(C)} · 🛡️×${n}</em>` : ''}</div>`).join('')}</div>`;
+    // the soldiers each member sent march from home to the campaign (one marker per member, a little apart)
+    let march = ''; if (C) { const home = REGIONS.find((r) => r.id === 'home').at, to = (REGIONS.find((r) => r.id === C.at) || { at: home }).at; let k = 0;
+      for (const m of A.members) { const j = (A.campaign.joined || {})[m.id]; if (!j) continue; const oy = (k % 2 ? 1 : -1) * (4 + 7 * Math.floor(k / 2)) + 9, side = to[0] < 50 ? 13 : -13, done = Date.now() - (j.at || 0) > 4000; k++;
+        march += `<div class="march ${done ? 'there' : ''}" style="--x0:${home[0]}%;--y0:${home[1] + oy}%;--x1:${to[0] + side}%;--y1:${to[1] + oy}%;animation-delay:${k * 0.25}s"><span>${A.emblem}</span><b>🛡️×${j.n}</b><small>${kn(m.name)}</small></div>`; }
+      lines.push(`<line class="war" x1="${home[0]}" y1="${home[1]}" x2="${to[0]}" y2="${to[1]}"/>`); }
+    return `<p class="small">${at('mapHint')}</p><div class="rmap amap"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join('')}</svg>${march}${REGIONS.map((r) => `<div class="rg ${own.has(r.id) ? 'mine' : ''}" style="left:${r.at[0]}%;top:${r.at[1]}%"><span class="ic">${r.i}</span><b>${L(r)}</b>${own.has(r.id) ? `<em>${A.emblem} ${kn(own.get(r.id))}</em>` : ''}${C && C.at === r.id ? `<em class="war">⚔️ ${L(C)} · 🛡️×${n}</em>` : ''}</div>`).join('')}</div>`;
   }
   tab_chat(A) {
     const myId = this.g.net.me && this.g.net.me.id, msg = (m) => CHAT.find((c) => c.id === m.m) || { i: '❔', n: '…', en: '…' };
@@ -142,7 +148,8 @@ export class AllianceUI {
     if (d('send')) { this.sending = !this.sending; this.want = {}; sfx('click'); return this.render(); }
     if ((x = d('wp'))) { this.want[x.wp] = (this.want[x.wp] || 0) + 1; return this.render(); } if ((x = d('wm'))) { this.want[x.wm] = Math.max(0, (this.want[x.wm] || 0) - 1); return this.render(); }
     if (d('sendok')) { await this.g.pushSave(); return this.act('campaign/join', { army: this.want }, () => { this.sending = false; this.want = {}; }); }
-    if (d('fight')) return this.act('campaign/fight', {}, (j) => { this.last = j.battle; sfx(j.battle.result === 'win' ? 'level' : 'click'); });
+    if ((x = d('aim')) && x.aim != null) { this.aim = x.aim || null; sfx('click'); return this.render(); }
+    if (d('fight')) return this.act('campaign/fight', this.aim ? { target: this.aim } : {}, (j) => { this.last = j.battle; sfx(j.battle.result === 'win' ? 'level' : 'click'); });
     if ((x = d('watch'))) return this.g.watchAllyBattle(x.watch);
   }
   // resource help: confirm first, then the server checks the limits; taken from your kingdom once it says yes

@@ -33,7 +33,7 @@ export class SiegeView {
   // a new simulator + soldiers for this army (the "prepare the army" button can change it before the start)
   reset(A) {
     if (this.vis) for (const u of this.vis) if (u) { this.army.root.remove(u.g); const L = u.team === 'foe' ? this.army.foes : this.army.units, k = L.indexOf(u); if (k >= 0) L.splice(k, 1); }
-    this.data.A = A; if (this.data.field) { this.B = createBattle(this.data.seed, A, this.data.D); this.B.parts = []; this.B.flag = [14, 0]; this.B.hold = 0; } else this.B = createSiege(this.data.seed, A, this.data.D, this.data.castle); this.ev = 0; this.orders = []; this.sel = -1;
+    this.data.A = A; if (this.data.field) { this.B = createBattle(this.data.seed, A, this.data.D); this.B.parts = []; this.B.flag = [14, 0]; this.B.hold = 0; } else this.B = createSiege(this.data.seed, A, this.data.D, this.data.castle, this.data.orders || []); this.ev = 0; this.orders = []; this.sel = -1;
     this.vis = this.B.units.map((s) => { const [x, z] = this.w(s.x, s.z), u = this.army.spawn(s.type, x, z, s.hp, null, s.side === 'A' ? 'player' : 'foe'); if (u) { u.raid = true; u.yaw = s.side === 'A' ? Math.atan2(F[0], F[1]) : Math.atan2(-F[0], -F[1]); u.g.rotation.y = u.yaw; u.maxHp = s.maxHp; u.hp = s.hp; this.army.setHp(u); } return u; });
     this.prev = this.B.units.map((s) => [s.x, s.z]); if (this.pv) for (const p of this.pv) this.stage(p, true);
   }

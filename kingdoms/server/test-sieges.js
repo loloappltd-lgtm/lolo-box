@@ -23,7 +23,11 @@ async function setup(S, lv = 3) { for (const [K, a] of [[S.A, 1], [S.B, 2]]) { a
   let S = await server(); await setup(S);
   let r = await S.A('GET', 'realm'); ok('realm view: castle not owned, nothing rewarded', r.s === 200 && r.j.regions.wolf && !r.j.regions.wolf.mine && r.j.rewarded.length === 0, r.j.regions.wolf);
   r = await S.A('POST', 'siege/start', { region: 'wolf', army: counts(army) }); ok('castle out of reach (no land next to it) → far', r.s === 409 && r.j.error === 'far', r.j);
+  await S.A('PUT', 'kingdom', { save: save(3, army, { food: 100, wood: 100, stone: 50, gold: 10, iron: 10 }) });
+  r = await S.A('POST', 'realm/claim', { region: 'meadow' }); ok('not enough gold on the saved kingdom → refused (the server checks)', r.s === 409 && r.j.error === 'cost', r.j);
+  await S.A('PUT', 'kingdom', { save: save(3, army, { food: 100, wood: 100, stone: 50, gold: 80, iron: 10 }) });
   r = await S.A('POST', 'realm/claim', { region: 'meadow' }); ok('claim a free land next to home', r.s === 200 && r.j.realm.regions.meadow.mine, r.j.error);
+  ok('cost taken once and the land\'s resources given once (server copy)', r.j.cost.gold === 20 && r.j.reward.food === 60 && (await S.A('GET', 'kingdom')).j.save.res.gold === 60 && (await S.A('GET', 'kingdom')).j.save.res.food === 160, [r.j.cost, r.j.reward]);
   r = await S.B('POST', 'realm/claim', { region: 'meadow' }); ok('the same land can\'t be claimed twice', r.s === 409 && r.j.error === 'taken', r.j);
   r = await S.A('POST', 'realm/claim', { region: 'quarry' }); ok('a land needing a higher level stays closed', r.s === 200 || r.j.error === 'level', r.j); // quarry needs lvl 2, kidA is 3 → may claim
   r = await S.A('POST', 'siege/start', { region: 'eagle', army: counts(army) }); ok('a "soon" castle can\'t be besieged', r.s === 409 && ['soon', 'far'].includes(r.j.error), r.j);
@@ -39,7 +43,7 @@ async function setup(S, lv = 3) { for (const [K, a] of [[S.A, 1], [S.B, 2]]) { a
   let inbox = (await S.A('GET', 'inbox')).j.items.filter((x) => x.kind === 'siegeWin'); ok('exactly one siegeWin in the inbox', inbox.length === 1, inbox.length);
   r = await S.A('GET', 'realm'); ok('region is kidA\'s and protected', r.j.regions.wolf.mine && r.j.regions.wolf.shieldUntil > Date.now());
   r = await S.A('POST', 'siege/start', { region: 'wolf', army: counts(army) }); ok('can\'t besiege your own castle', r.s === 409 && r.j.error === 'mine', r.j);
-  const kingdomA = (await S.A('GET', 'kingdom')).j.save; ok('kingdom save untouched by the siege', kingdomA.res.gold === 80 && kingdomA.units.length === army.length && kingdomA.buildings.length === 2);
+  const kingdomA = (await S.A('GET', 'kingdom')).j.save; ok('kingdom save untouched by the siege (only the two land costs/rewards)', kingdomA.res.gold === 30 && kingdomA.units.length === army.length && kingdomA.buildings.length === 2);
   S.stop(); await new Promise((r) => setTimeout(r, 300));
   // restart on the same data folder: ownership and rewards kept
   const dir = S.dir; S = await (async () => { const p = ++port; const s = spawn(process.execPath, [path.join(__dirname, 'server.js')], { env: { ...process.env, PORT: p, DATA_DIR: dir, MP_DEV: '1' }, stdio: ['ignore', 'pipe', 'pipe'] }); await new Promise((r) => s.stdout.once('data', r));
@@ -83,7 +87,7 @@ async function setup(S, lv = 3) { for (const [K, a] of [[S.A, 1], [S.B, 2]]) { a
   r = await S.A('POST', 'siege/start', { region: 'wolf', army: counts(army) }); ok('kidA cannot besiege it during its 2 h protection', r.j.error === 'protected', r.j);
   await S.A('PUT', 'kingdom', { save: save(3, ['archer', 'archer', 'swordsman'], { food: 100, wood: 100, stone: 50, gold: 80, iron: 10 }) });
   await S.A('POST', 'realm/claim', { region: 'quarry' });
-  const kB = (await S.B('GET', 'kingdom')).j.save; ok('the castle owner’s kingdom save is untouched', kB.res.gold === 80 && kB.units.length === army.length);
+  const kB = (await S.B('GET', 'kingdom')).j.save; ok('the castle owner’s kingdom save is untouched (only the grove cost)', kB.res.gold === 60 && kB.units.length === army.length);
   r = await S.B('GET', 'realm'); ok('siege log kept for the kid', r.j.log.some((x) => x.k === 'siege' && x.result === 'win'));
   S.stop();
   // 5) a weak army loses → wait before trying again; nothing taken from the kingdom

@@ -42,8 +42,12 @@ module.exports = function sieges({ DATA, load, store, pushInbox, sim, data }) {
   function claim(p, id) {
     const r = byId(id); if (!r || r.kind !== 'free') return { error: 'none', code: 404 }; const w = reach(p, r); if (w) return { error: w, code: 409 };
     const x = reg(id); if (x.owner === p.id) return { error: 'mine', code: 409 }; if (x.owner) return { error: 'taken', code: 409 };
-    x.owner = p.id; x.ownerName = p.name; x.since = now(); x.ver++; saveMap(); logMap({ k: 'claim', region: id, who: p.id }); logP(p, { k: 'claim', region: id }); store(p);
-    return { ok: true, realm: view(p) };
+    // the cost is checked against the kingdom saved on the server (the game pushes it first) and taken off once
+    const res = (p.save && p.save.res) || {}, cost = r.cost || {}; for (const k in cost) if ((+res[k] || 0) < cost[k]) return { error: 'cost', need: cost, code: 409 };
+    for (const k in cost) res[k] = (+res[k] || 0) - cost[k];
+    const pr = P(p); let reward = null; if (!pr.rewarded.includes(id)) { pr.rewarded.push(id); reward = { ...(r.res || {}) }; for (const k in reward) res[k] = (+res[k] || 0) + reward[k]; } // the land's resources: the first time only
+    x.owner = p.id; x.ownerName = p.name; x.since = now(); x.ver++; saveMap(); logMap({ k: 'claim', region: id, who: p.id, cost }); logP(p, { k: 'claim', region: id }); store(p);
+    return { ok: true, cost, reward, realm: view(p) };
   }
   const army = (save, counts) => { const U = (Array.isArray(save && save.units) ? save.units : []).filter((u) => u && ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult'].includes(u.type)), out = [];
     for (const k of ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult']) { const L = U.filter((u) => u.type === k).sort((a, b) => (+b.hp || 1e9) - (+a.hp || 1e9)), n = Math.max(0, Math.min(L.length, Math.floor(+(counts || {})[k]) || 0));

@@ -64,6 +64,8 @@ export const CAMPAIGNS = [
   { id: 'hold', at: 'eagle', i: '🚩', n: 'السيطرة على منطقة استراتيجية', en: 'Hold a strategic land', goal: 'كسب 3 معارك على تل مهم', goalEn: 'Win 3 battles on an important hill', hours: 48, needPower: 200,
     stages: [{ kind: 'field', foe: [...F('spearman', 3), ...F('archer', 2)] }, { kind: 'field', foe: [...F('swordsman', 3), ...F('cavalry', 2)] }, { kind: 'field', foe: [...F('swordsman', 3), ...F('spearman', 2), ...F('archer', 3), 'catapult'] }], reward: { res: { stone: 60, gold: 60, iron: 15 }, xp: 100 }, badge: 'flag' },
 ];
+// castle stage: what the leader can tell all the catapults to aim at first (a part of the test castle)
+export const SIEGE_TARGETS = [{ id: 'gate', i: '🚪', n: 'البوابة', en: 'The gate' }, { id: 'wF1', i: '🧱', n: 'السور', en: 'The wall' }, { id: 'gL', i: '🗼', n: 'برج الحراسة', en: 'Guard tower' }, { id: 'tL', i: '🏹', n: 'برج الرماة', en: 'Archer tower' }];
 export const BADGES = { shield: '🛡️', dove: '🕊️', camp: '⛺', camel: '🐪', castle: '🏰', flag: '🚩', founder: '👑', helper: '🤝', hero: '🌟' };
 export const ALLY_RULES = {
   unitsPerMemberStage: 12,      // soldiers one member can send to a stage
