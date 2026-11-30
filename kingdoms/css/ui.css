@@ -304,3 +304,6 @@ body.visiting #bAlly{display:none!important}
 #king .xb:not(.noimg){position:relative;height:auto;width:clamp(60px,9.5vw,96px);aspect-ratio:1024/341;border:0;border-radius:0;background:none;overflow:visible}#king .xb .xbf{display:block;width:100%;height:100%;pointer-events:none}
 #king .xb:not(.noimg) .xtr{position:absolute;left:25.8%;width:69.5%;top:40.4%;height:27.2%;border-radius:99px;overflow:hidden}#king .xb:not(.noimg) #xpB{background:linear-gradient(#ffe680,#ffb21a 60%,#f08a00);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);border-radius:99px}
 #king .xb.noimg .xbf{display:none}#king .xb.noimg .xtr{display:contents}
+/* asset 18: level badge (assets/ui/level_badge.png) behind the real level number; plain number if the picture can't load */
+#king .lvb{position:relative;display:inline-grid;place-items:center;width:1.75em;height:1.75em;vertical-align:middle;margin:-.3em 0 -.25em}#king .lvb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#king .lvb em{position:relative;font-style:normal;color:#fff;font-size:.86em;line-height:1;margin-top:.1em;text-shadow:0 1px 0 #4b1a8a,0 0 3px #4b1a8a}#king .lvb.noimg{width:auto;height:auto;margin:0}#king .lvb.noimg img{display:none}#king .lvb.noimg em{color:inherit;font-size:1em;text-shadow:none;margin:0}
