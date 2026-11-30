@@ -24,7 +24,7 @@ const AR = {
   res_win: '🏆 القلعة بقت بتاعتك!', res_lose: '😅 الأسوار صمدت', res_time: '⏳ الوقت خلص', res_retreat: '🏳️ انسحبت من الحصار', resArmy: 'جيشك: {a} من {A} · المدافعين: {d} من {D} · {s} ثانية',
   resParts: 'اتهدّ: {n} من {N} جزء', resReward: '🎁 {r} و⭐ {x} خبرة', resRewardHome: 'المكافأة هتوصلك أول ما ترجع مملكتك', resNoReward: 'المكافأة اتاخدت قبل كده (مرة واحدة بس)',
   resSafe: 'جنودك رجعوا سالمين، ومفيش أي حاجة اتاخدت من مملكتك', resTest: '🧪 وضع تجريبي: النتيجة محفوظة على الجهاز ده بس', resRetry: 'تقدر تحاول تاني بعد 10 دقايق', resLost: 'القلعة اتاخدت قبلك — المكافأة مش ليك المرة دي', home: '🏠 مملكتي',
-  sec: 'ث', claimed: '🚩 {n} بقت بتاعتك! {r}', siegeWait: '⏳ لحظة…',
+  w_win: '🏆 التحالف كسب المعركة!', w_lose: '😅 المعركة كانت صعبة', w_time: '⏳ الوقت خلص', w_retreat: '🏳️ انسحاب', sec: 'ث', claimed: '🚩 {n} بقت بتاعتك! {r}', siegeWait: '⏳ لحظة…',
 };
 const EN = {
   realm: 'Territory map', realmBtn: 'Lands', online: '🌍 Online: lands are shared by all players and the server decides', offline: '🧪 Test mode on this device (no server)',
@@ -40,7 +40,7 @@ const EN = {
   res_win: '🏆 The castle is yours!', res_lose: '😅 The walls held', res_time: '⏳ Time is up', res_retreat: '🏳️ You retreated', resArmy: 'Your army: {a} of {A} · defenders: {d} of {D} · {s} s',
   resParts: 'Broken: {n} of {N} parts', resReward: '🎁 {r} and ⭐ {x} XP', resRewardHome: 'The reward arrives when you go back to your kingdom', resNoReward: 'Reward already taken before (only once)',
   resSafe: 'Your soldiers came back safe and nothing was taken from your kingdom', resTest: '🧪 Test mode: the result is saved on this device only', resRetry: 'You can try again in 10 minutes', resLost: 'Someone took the castle first — no reward this time', home: '🏠 My kingdom',
-  sec: 's', claimed: '🚩 {n} is yours! {r}', siegeWait: '⏳ One moment…',
+  w_win: '🏆 The alliance won the battle!', w_lose: '😅 A tough battle', w_time: '⏳ Time is up', w_retreat: '🏳️ Retreat', sec: 's', claimed: '🚩 {n} is yours! {r}', siegeWait: '⏳ One moment…',
 };
 export const st = (k, v) => { let s = (lang() === 'en' ? EN : AR)[k] ?? AR[k] ?? k; if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]); return s; };
 const resTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + (RESOURCES.find((r) => r.id === k) || { i: k }).i).join(' ') || '—';
@@ -112,7 +112,7 @@ export class SiegeUI {
   // ---------- result ----------
   result(r, o = {}) {
     const el = this.el('siegeRes', 'modal'), win = r.result === 'win', V = this.g.siege, N = r.parts ? r.parts.length : 0, n = r.breaches ? r.breaches.length : 0;
-    el.innerHTML = `<div class="card ${r.result}"><h2>${st('res_' + r.result)}</h2><p>${st('resArmy', { a: r.attackersLeft, A: r.attackers, d: r.defendersLeft, D: r.defenders, s: r.seconds })}</p><p>${st('resParts', { n, N })}</p>
+    el.innerHTML = `<div class="card ${r.result}"><h2>${st((o.watch ? 'w_' : 'res_') + r.result)}</h2><p>${st('resArmy', { a: r.attackersLeft, A: r.attackers, d: r.defendersLeft, D: r.defenders, s: r.seconds })}</p><p>${st('resParts', { n, N })}</p>
       ${o.watch ? '' : win ? (o.reward ? `<p class="big">${st('resReward', { r: resTxt(o.reward.res), x: o.reward.xp })}</p><p class="small">${st('resRewardHome')}</p>` : o.lostRace ? `<p>${st('resLost')}</p>` : `<p>${st('resNoReward')}</p>`) : r.result !== 'retreat' ? `<p class="small">${st('resRetry')}</p>` : ''}
       <p class="small">${st('resSafe')}</p>${o.test ? `<p class="small">${st('resTest')}</p>` : ''}<button class="ok" id="srHome">${st('home')}</button></div>`;
     el.classList.add('on'); $('#siegeHud').classList.remove('on'); $('#srHome').onclick = () => this.g.goHome(); sfx(win ? 'level' : 'click'); if (V) V.speed = 1;
