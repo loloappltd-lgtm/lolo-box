@@ -282,5 +282,5 @@ body.visiting #bAlly{display:none!important}
 #bBuild .bimg{width:68px;height:68px;margin-top:-6px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}#bBuild span{margin-top:-4px}
 @media (max-width:720px){#bBuild .bimg{width:58px;height:58px}}
 #side .act-btn .bimg{width:76%;height:auto;aspect-ratio:1;margin:-7px 0 -5px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
-.rico{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.3em;object-fit:contain;pointer-events:none;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
-.res i .rico{width:112%;height:112%;vertical-align:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.rico{display:inline-block!important;width:1.25em!important;height:1.25em!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;vertical-align:-.3em;object-fit:contain;pointer-events:none;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
+.res i .rico{width:112%!important;height:112%!important;vertical-align:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
