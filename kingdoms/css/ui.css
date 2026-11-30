@@ -298,3 +298,5 @@ body.visiting #bAlly{display:none!important}
   url(../assets/ui/panel_frame/gem_b.png) center bottom 6px/22px 22px no-repeat}
 #mis.fr .list{position:relative;z-index:1}#mis.fr .hd{position:relative;z-index:2}
 #bSet .bimg{width:92%;height:92%;margin:auto;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}#bSet.noimg .bemo{margin:auto}
+/* asset 16: king portrait in the king card (same size and place); the old drawing if the picture can't load */
+#king .av:not(.noimg){border-color:transparent;background:none;overflow:visible}#king .av:not(.noimg) svg{display:none}#king .av .kimg{width:116%;height:116%;margin:-8%;display:block;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}#king .av.noimg .kimg{display:none}
