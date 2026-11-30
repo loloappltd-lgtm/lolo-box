@@ -374,3 +374,16 @@ body.visiting #bWorlds,body.raiding #bWorlds{display:none!important}
 #worldsp .wnote{margin:0;flex:none;font-size:12px;font-weight:800;text-align:center;color:#7a3fe0}
 #lvUp .rw .nwl{color:#1fa58f}
 @media (max-height:420px){#worldsp .wgrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}#worldsp .wart{min-height:90px}#worldsp .whero p{font-size:10px}}
+/* special strikes tray (army mode) */
+#strikes{position:absolute;left:calc(84px + env(safe-area-inset-left));bottom:calc(112px + env(safe-area-inset-bottom));display:none;gap:6px;max-width:calc(100vw - 84px - 330px);overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+body.armymode #strikes{display:flex}
+#strikes .sk{position:relative;flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;padding:0}
+#strikes .sk img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:3px solid #ffd23f;box-shadow:0 3px 0 #b07800,0 4px 10px rgba(42,31,92,.35);background:#2a1f5c}
+#strikes .sk small{font-size:9px;font-weight:800;color:#fff;text-shadow:0 1px 2px #2a1f5c,0 0 3px #2a1f5c;white-space:nowrap;max-width:60px;overflow:hidden;text-overflow:ellipsis}
+#strikes .cdv{position:absolute;top:0;left:3px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:16px;color:#fff;pointer-events:none;background:conic-gradient(rgba(42,31,92,.72) var(--p,0%),transparent 0)}
+#strikes .sk.wait img{filter:grayscale(.7)}
+.strikefx{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px;animation:skpop 1.1s ease-out forwards}
+.strikefx img{width:min(30vh,170px);height:min(30vh,170px);border-radius:50%;object-fit:cover;border:5px solid #ffd23f;box-shadow:0 0 0 4px #7a3fe0,0 0 40px rgba(255,210,63,.8)}
+.strikefx b{background:#2a1f5c;color:#fff;font-weight:900;font-size:18px;padding:3px 14px;border-radius:999px;border:2px solid #ffd23f}
+@keyframes skpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}30%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
+@media (max-width:760px){#strikes{left:calc(66px + env(safe-area-inset-left));bottom:calc(104px + env(safe-area-inset-bottom));max-width:calc(100vw - 66px - 250px)}}

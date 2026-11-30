@@ -52,7 +52,7 @@ export class CombatSystem {
   // ---------- per frame ----------
   tick(dt) {
     this.t += dt; const A = this.army;
-    for (const u of A.all()) { u.cd = Math.max(0, (u.cd || 0) - dt); this.swing(u, dt); this.think(u, dt); }
+    for (const u of A.all()) { for (const k of ['shieldT', 'speedT', 'weakT']) if (u[k] > 0) u[k] -= dt; if (u.frozenT > 0) { u.frozenT -= dt; continue; } u.cd = Math.max(0, (u.cd || 0) - dt); this.swing(u, dt); this.think(u, dt); } // special strikes: a frozen unit does nothing
     this.tickShots(dt); this.tickFx(dt); this.mark(); this.extras(dt);
   }
   // what a unit does this frame, from its order
@@ -121,7 +121,7 @@ export class CombatSystem {
   // apply one attack (id) to one target — the only place where health goes down
   hit(u, t, id, m, splash, ao) {
     const key = id + ':' + (t.team === 'foe' ? 'f' : 'p') + t.uid; if (this.stats.applied.has(key)) { this.stats.dup++; return 0; } this.stats.applied.add(key);
-    if (!alive(t)) return 0; const dmg = hitDamage(u.type, t.type, m) * (splash || 1) | 0 || 1; if (u.team === 'player' || t.team === 'player') this.lastFightT = this.t;
+    if (!alive(t)) return 0; const dmg = hitDamage(u.type, t.type, m) * (splash || 1) * (t.shieldT > 0 ? 0.3 : 1) * (u.weakT > 0 ? 0.5 : 1) | 0 || 1; // golden shield / chaos (special strikes) if (u.team === 'player' || t.team === 'player') this.lastFightT = this.t;
     t.hp = Math.max(0, t.hp - dmg); this.army.setHp(t); t.lastBy = u; t.lastHitT = this.t; this.stats.hits++;
     this.log.push({ t: +this.t.toFixed(2), id, ao, a: u.type, aTeam: u.team, au: u.uid, d: t.type, du: t.uid, dmg, hp: t.hp, m: +m.toFixed(2) }); if (this.log.length > 400) this.log.shift();
     this.burst(t.g.position, t.d.size.h * 0.6, u.cs.projectile === 'rock' ? 1.4 : 1); this.number(t, dmg, m >= 1.5); t.flashT = 0.16; sfx(u.cs.projectile === 'rock' ? 'boom' : 'hit');

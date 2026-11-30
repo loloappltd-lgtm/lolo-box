@@ -139,12 +139,13 @@ export class ArmyManager {
       if (u.ring.visible) { u.ring.userData.rg.scale.setScalar(pulse); u.ring.userData.arrow.position.y = u.d.size.h + 0.95 + Math.sin(this.t * 5) * 0.12; u.ring.userData.arrow.rotation.y += dt * 3; }
       { const [ci, cj] = worldToTile(p.x, p.z); if (!this.world.walkable(ci, cj)) { const f = nearestFree(this.world, ci, cj, 6); if (f) { const [fx, fz] = tileToWorld(...f); p.x += (fx - p.x) * Math.min(1, dt * 4); p.z += (fz - p.z) * Math.min(1, dt * 4); } } } // pushed out if a building now stands here
       if (u.path && u.path.length) { const [wi, wj] = worldToTile(u.path[0][0], u.path[0][1]); if (u.path.length > 1 && !this.world.walkable(wi, wj)) this.repath(u); }
-      if (u.path && u.path.length) { const [tx, tz] = u.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < (u.path.length === 1 ? 0.15 : 0.6)) u.path.shift(); else { ax = dx / d * u.d.speed; az = dz / d * u.d.speed; } if (!u.path.length) u.path = null; }
-      else if (u.steer) { const [tx, tz] = u.steer, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d > 0.2) { ax = dx / d * u.d.speed; az = dz / d * u.d.speed; } } // short direct approach set by combat
+      if (u.path && u.path.length) { const [tx, tz] = u.path[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < (u.path.length === 1 ? 0.15 : 0.6)) u.path.shift(); else { const sp = u.d.speed * (u.speedT > 0 ? 1.8 : 1); ax = dx / d * sp; az = dz / d * sp; } if (!u.path.length) u.path = null; }
+      else if (u.steer) { const [tx, tz] = u.steer, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d > 0.2) { const sp = u.d.speed * (u.speedT > 0 ? 1.8 : 1); ax = dx / d * sp; az = dz / d * sp; } } // short direct approach set by combat
       // separation from nearby units
       // (distance = both radii, so a catapult keeps more room than two foot soldiers)
       // a unit standing still (fighting / waiting) is hard to push, so walking soldiers can't shove their target away
       for (const o of us) { if (o === u) continue; const dx = p.x - o.g.position.x, dz = p.z - o.g.position.z, d = Math.hypot(dx, dz), R = u.d.size.r + o.d.size.r; if (d > 0 && d < R) { const still = !u.path && !u.steer, oMoving = !!(o.path || o.steer), f = (R - d) * (d < R * 0.75 ? 8 : 3.5) * (o.d.size.r / u.d.size.r > 1.5 ? 1.6 : 1) * (still && oMoving ? 0.2 : 1); ax += dx / d * f; az += dz / d * f; } }
+      if (u.frozenT > 0) { ax = 0; az = 0; } // special strike: frozen
       u.vx += (ax - u.vx) * Math.min(1, dt * 10); u.vz += (az - u.vz) * Math.min(1, dt * 10);
       // move, sliding along walls instead of stopping dead at a corner
       const W = (x, z) => { const [i, j] = worldToTile(x, z); return this.world.walkable(i, j); }, nx = p.x + u.vx * dt, nz = p.z + u.vz * dt, ox = p.x, oz = p.z;

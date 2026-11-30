@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — UIManager: king + level bar, resource bar, mini map, side buttons (army / map / missions / castle /
 // achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
 // level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
+import { strikesOpen, STRIKES } from './strikes.js';
 import { wt } from './worlds-ui.js';
 import { worldAt } from './data/worlds.js';
 import { voice } from './voice.js';
@@ -53,6 +54,7 @@ export class UIManager {
       <div id="ach" class="panel"><div class="hd">${t('achTitle')}<button class="x" data-x="ach">✕</button></div><div class="list"></div></div>
       <div id="set" class="panel"><div class="hd">${t('setTitle')}<button class="x" data-x="set">✕</button></div><div class="list"></div></div>
       <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig">⤢</button><button id="mHide">✕</button></div>
+      <div id="strikes"></div>
       <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><em class="tot"></em><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
       <div id="combat"><button id="cAtk" class="atk">⚔️<span>${t('attack')}</span></button><button id="cDef">🛡️<span>${t('defend')}</span></button><button id="aHome">🏃<span>${t('retreat')}</span></button><button id="cPr">🎯<span>${t('practice')}</span></button></div>
       <div id="toast"></div>
@@ -73,6 +75,7 @@ export class UIManager {
     $('#bHome').onclick = () => { g.focusCastle(); sfx('click'); };
     $('#bMis').onclick = () => this.toggle('mis', () => this.renderMissions());
     $('#bWorlds').onclick = () => { if (g.wui) g.wui.open(); }; // the 21 worlds
+    $('#strikes').addEventListener('click', (e) => { const b = e.target.closest('[data-sk]'); if (!b || !g.strikes) return; const msg = g.strikes.use(b.dataset.sk); if (msg) { this.toast(msg); sfx('error'); } this.renderStrikes(); }); // special strikes
     $('#bAch').onclick = () => this.toggle('ach', () => this.renderAch());
     $('#bSet').onclick = () => this.toggle('set', () => this.renderSettings());
     $('#bCamp').onclick = () => this.toggle('camp', () => this.renderCamp());
@@ -138,7 +141,7 @@ export class UIManager {
     document.querySelector('[data-r="pop"] b').textContent = `${s.pop}/${pop.housing()}`;
     document.querySelector('[data-r="happy"] i').textContent = s.happy > 65 ? '😊' : s.happy > 40 ? '🙂' : s.happy > 20 ? '😟' : '😢';
     document.querySelector('[data-r="happy"] b').textContent = Math.round(s.happy) + '%';
-    const pr = this.g.progress; $('#lvN').textContent = s.level; if (this.g.wui) this.g.wui.badge(); const gq = document.querySelector('[data-r="gems"] b'); if (gq) gq.textContent = Math.floor(s.gems || 0); $('#xpB').style.width = Math.min(100, (s.xp / pr.need()) * 100) + '%'; $('#xpT').textContent = `${Math.floor(s.xp)}/${pr.need()} XP`;
+    const pr = this.g.progress; $('#lvN').textContent = s.level; if (document.body.classList.contains('armymode')) this.renderStrikes(); if (this.g.wui) this.g.wui.badge(); const gq = document.querySelector('[data-r="gems"] b'); if (gq) gq.textContent = Math.floor(s.gems || 0); $('#xpB').style.width = Math.min(100, (s.xp / pr.need()) * 100) + '%'; $('#xpT').textContent = `${Math.floor(s.xp)}/${pr.need()} XP`;
     $('#cap').textContent = t('capLine', { cap, free: pop.available() });
     const ready = this.g.missionsReady(); $('#misBadge').textContent = ready || ''; $('#misBadge').style.display = ready ? 'grid' : 'none';
     if (this.infoB) this.renderInfo(this.infoB, true);
@@ -150,8 +153,12 @@ export class UIManager {
     if (this.g.armyMode) this.armyState(true);
   }
   placeState(on, why) { $('#place').classList.toggle('on', on); $('#bBuild').classList.toggle('hide', on); document.body.classList.toggle('placing', on); $('#place .why').textContent = why || t('dragHint'); $('#place').classList.toggle('bad', !!why); $('#pOk').disabled = !!why; }
+  // special strikes tray (army mode): the strikes opened by level, with their cool-down
+  renderStrikes() { const el = $('#strikes'), S = this.g.strikes; if (!el || !S) return; const L = strikesOpen(this.g.state.level || 1), key = L.map((w) => w.id).join(',') + lang();
+    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = L.map((w) => `<button class="sk" data-sk="${w.id}" title="${lang() === 'en' ? STRIKES[w.id].dEn : STRIKES[w.id].d}"><img src="assets/weapons/${w.id}.jpg" alt="" draggable="false"><span class="cdv"></span><small>${lang() === 'en' ? w.en : w.n}</small></button>`).join(''); }
+    for (const b of el.querySelectorAll('[data-sk]')) { const id = b.dataset.sk, left = S.cd[id] || 0, full = STRIKES[id].cd; b.classList.toggle('wait', left > 0); b.querySelector('.cdv').style.setProperty('--p', (left / full * 100).toFixed(1) + '%'); b.querySelector('.cdv').textContent = left > 0 ? Math.ceil(left) : ''; } }
   armyState(on) {
-    $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); document.body.classList.toggle('armymode', on); if (!on || !this.g.army) return;
+    $('#armyBar').classList.toggle('on', on); $('#bArmy').classList.toggle('on', on); document.body.classList.toggle('armymode', on); if (on) this.renderStrikes(); if (!on || !this.g.army) return;
     const a = this.g.army, n = a.sel.size, c = a.counts(), total = a.units.length;
     // status line: what to do next, or the selected soldier's health and state
     const st = (u) => t('st_' + (u.healing ? 'healing' : u.state || 'idle')), one = n === 1 ? [...a.sel][0] : null;
