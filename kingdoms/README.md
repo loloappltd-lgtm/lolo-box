@@ -1,4 +1,4 @@
-# LOLO KINGDOMS — ممالك لولو (Phase 1 prototype)
+# LOLO WORLDS — عوالم لولو (formerly LOLO KINGDOMS — ممالك لولو)
 
 Mobile-first isometric kingdom builder for the Lolo platform. Plain ES modules + Three.js (same stack as LOLO BOX), no build step.
 Served as a static folder: `/home/backend/public/games/lolo-kingdoms/` → `https://lolofuture.online/games/lolo-kingdoms/`.
