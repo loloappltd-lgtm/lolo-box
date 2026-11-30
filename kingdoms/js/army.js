@@ -9,6 +9,7 @@ import { clone as skClone } from './lib/utils/SkeletonUtils.js';
 import { loadModel, assetFile } from './models.js';
 import { UNITS, isReady } from './data/units.js';
 import { COMBAT } from './data/combat.js';
+import { packLoad, rigged, animTo } from './pack.js';
 import { tileToWorld, worldToTile } from './world.js';
 import { findPath, formation, nearestFree } from './path.js';
 
@@ -43,13 +44,17 @@ export class ArmyManager {
     this.clips = {}; for (const c of [...gen.animations, ...mov.animations]) this.clips[c.name] = c;
     this.models = {}; this.weapons = {};
     const use = Object.values(UNITS).filter((u) => isReady(u.id)), models = [...new Set(use.map((u) => u.model).filter(Boolean))], weps = [...new Set(use.flatMap((u) => [u.right, u.left]).filter(Boolean))];
-    this.vehicles = {};
+    this.vehicles = {}; this.pack = {};
+    // extra models (assets/pack): the armoured horse for cavalry, the orc for bandit foot soldiers — the code-built horse / KayKit soldiers stay as fallback
+    await Promise.all([['horse', 'horse_barded'], ['orc', 'orc_berserker']].map(([k, f]) => packLoad(f).then((gl) => { this.pack[k] = gl; }).catch(() => {})));
     await Promise.all([...models.map(async (m) => { this.models[m] = await loadModel(assetFile(CHAR[m], U + m + '.glb')); }), ...weps.map(async (w) => { this.weapons[w] = await loadModel(U + w + '.gltf'); }),
       ...use.filter((u) => u.body === 'vehicle').map(async (u) => { this.vehicles[u.id] = await loadModel(assetFile(VEH[u.id], u.vehicle)); })]);
   }
   // build the 3D body of one unit type. Returns { body, mixer, act, horse, wheels }
-  makeBody(d) {
+  makeBody(d, look) {
     const out = { act: {} };
+    if (look === 'orc' && this.pack.orc && d.body === 'character') { // bandit: orc berserker with its own clubs and clips (run when moving)
+      const R = rigged(this.pack.orc, { height: 1.85, front: ['LeftFoot', 'LeftToeBase'] }); out.body = R.g; out.mixer = R.mixer; out.act = { idle: R.act.idle, walk: R.act.run || R.act.walk }; out.orc = true; return out; }
     if (d.body === 'vehicle') {
       const src = this.vehicles[d.id]; if (!src) return null;
       const o = src.scene.clone(true), b = new THREE.Box3().setFromObject(src.scene), sz = b.getSize(new THREE.Vector3()), k = d.size.len / (Math.max(sz.x, sz.z) || 1), c = b.getCenter(new THREE.Vector3());
@@ -65,14 +70,17 @@ export class ArmyManager {
     out.mixer = new THREE.AnimationMixer(ch);
     for (const [n, c] of [['idle', 'Idle_A'], ['walk', 'Running_A'], ['attack', 'Interact'], ['shoot', 'Throw'], ['hit', 'Hit_A'], ['death', 'Death_A']]) if (this.clips[c]) { const a = out.mixer.clipAction(this.clips[c]); if (!['idle', 'walk'].includes(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } out.act[n] = a; }
     if (d.body === 'mounted') { // rider sits on the saddle (legs hidden in the horse's body), rider keeps the idle pose
-      const hz = makeHorse(), body = new THREE.Group(); body.add(hz.g); ch.position.y = hz.saddleY - 0.62; body.add(ch); out.body = body; out.horse = hz; out.act = { idle: out.act.idle, attack: out.act.attack }; out.ride = true;
+      const body = new THREE.Group(); let hz;
+      if (this.pack.horse) { const R = rigged(this.pack.horse, { height: 1.95, front: ['Hips', 'Head'] }); body.add(R.g); body.updateMatrixWorld(true); const sp = R.at('Spine') || R.at('Hips'); hz = { rig: R, g: R.g, saddleY: sp ? sp.y + 0.12 : 1.45 }; if (sp) { ch.position.x = sp.x; ch.position.z = sp.z; } }
+      else { hz = makeHorse(); body.add(hz.g); }
+      ch.position.y = hz.saddleY - 0.62; body.add(ch); out.body = body; out.horse = hz; out.act = { idle: out.act.idle, attack: out.act.attack }; out.ride = true;
     } else out.body = ch;
     if (out.act.idle) out.act.idle.play();
     return out;
   }
-  spawn(type, x, z, hp, uid, team = 'player') {
-    const d = UNITS[type]; if (!d || !isReady(type)) return null; const B = this.makeBody(d); if (!B) return null; const foe = team === 'foe', cs = COMBAT[type];
-    const mats = []; B.body.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); if (foe) m.material.color.lerp(new THREE.Color('#ff3b3b'), 0.35); if (m.material.emissive) mats.push(m.material); } }); // own materials per unit: the practice enemy is tinted red, and a hit can flash just this unit
+  spawn(type, x, z, hp, uid, team = 'player', look) {
+    const d = UNITS[type]; if (!d || !isReady(type)) return null; const B = this.makeBody(d, look); if (!B) return null; const foe = team === 'foe', cs = COMBAT[type];
+    const mats = []; B.body.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); if (foe && !B.orc) m.material.color.lerp(new THREE.Color('#ff3b3b'), 0.35); if (m.material.emissive) mats.push(m.material); } }); // own materials per unit: the practice enemy is tinted red, and a hit can flash just this unit
     const uh = d.size.h, rs = d.size.r / 0.55; // marker sizes follow the unit's footprint
     const g = new THREE.Group(), body = B.body, mixer = B.mixer || null, act = B.act; g.add(body);
     // selection marker: a thick pulsing gold ring on the ground + a small gold arrow above the health bar
@@ -147,7 +155,8 @@ export class ArmyManager {
       this.play(u, u.path || u.steer || sp > 1.2 ? 'walk' : 'idle'); if (u.mixer) u.mixer.update(dt);
       if (u.fx > 0) { u.fx = Math.max(0, u.fx - dt); const k = u.fx / 0.35; u.body.position.z = (u.fxKind === 'lunge' ? 0.35 : -0.15) * Math.sin(k * Math.PI); if (u.horse) u.horse.g.rotation.x = u.fxKind === 'lunge' ? -0.35 * Math.sin(k * Math.PI) : 0; } // lunge forward on a hit, small step back when hit
       if (u.arm) { u.armT = Math.max(0, (u.armT || 0) - dt); u.arm.rotation.z = u.armT > 0 ? -1.3 * Math.sin(Math.min(1, (0.9 - u.armT) / 0.25) * Math.PI / 2) * Math.min(1, u.armT / 0.3) : 0; }
-      if (u.horse) { u.gait += dt * sp * 1.9; const a = Math.min(1, sp / 2) * 0.75, L = u.horse.legs; L[0].rotation.x = L[3].rotation.x = Math.sin(u.gait) * a; L[1].rotation.x = L[2].rotation.x = -Math.sin(u.gait) * a; u.body.position.y = Math.abs(Math.sin(u.gait)) * 0.08 * Math.min(1, sp / 2); u.horse.tail.rotation.z = Math.sin(this.t * 3) * 0.15; }
+      if (u.horse && u.horse.rig) { animTo(u.horse.rig, sp > 5 ? 'run' : sp > 0.6 ? 'walk' : 'idle'); u.horse.rig.mixer.update(dt); }
+      else if (u.horse) { u.gait += dt * sp * 1.9; const a = Math.min(1, sp / 2) * 0.75, L = u.horse.legs; L[0].rotation.x = L[3].rotation.x = Math.sin(u.gait) * a; L[1].rotation.x = L[2].rotation.x = -Math.sin(u.gait) * a; u.body.position.y = Math.abs(Math.sin(u.gait)) * 0.08 * Math.min(1, sp / 2); u.horse.tail.rotation.z = Math.sin(this.t * 3) * 0.15; }
       if (u.wheels && sp > 0.05) { const turn = sp * dt / u.wheelR; for (const w of u.wheels) w.rotation.z -= turn; u.body.position.y = Math.abs(Math.sin(this.t * 9)) * 0.025; } u.hb.quaternion.copy(cam.quaternion); u.hb.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -u.yaw, 0)));
     }
   }

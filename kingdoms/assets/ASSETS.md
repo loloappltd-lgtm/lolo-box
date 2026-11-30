@@ -35,3 +35,27 @@ scale, prints size in metres and triangle count, and turns a label red when a bu
 
 **الاختبار:** افتح `asset-check.html` جنب اللعبة: بيعرض كل الأصول بإضاءة اللعبة ومقاسها، ويكتب المقاس بالمتر وعدد المثلثات،
 ويلوّن الاسم بالأحمر لو الأصل أتقل من المسموح.
+
+## Extra models and music (`assets/pack/`, `assets/music/`)
+Files given by LOLO KIDS (Nov 2026). Where they are used: see `js/pack.js` and the commit message.
+
+| file | used for | licence |
+|---|---|---|
+| `pack/war_pick.glb` | miners' pick | **CC BY 4.0** — "War Pick" by Polyfork (polyfork.dev) |
+| `pack/war_hammer.glb` | barracks decoration | **CC BY 4.0** — "War Hammer" by Polyfork |
+| `pack/hooked_blade.glb` | barracks decoration | **CC BY 4.0** — "Hooked Blade" by Polyfork |
+| `pack/drum_stand.glb` | enemy camps | **CC BY 4.0** — "War Drum on Stand" by Polyfork |
+| `pack/daimyo_lord.glb` | chief at the bandit fort | **CC BY 4.0** — "Daimyo Lord" by Polyfork |
+| `pack/horse_barded.glb` | cavalry horse | not in the file — **to confirm** |
+| `pack/horse_wild.glb` | wild horses near the castle | not in the file — **to confirm** |
+| `pack/orc_berserker.glb` | camp bandits | not in the file — **to confirm** |
+| `pack/dwarf_priest.glb` | hospital healer | not in the file — **to confirm** |
+| `pack/chariot.glb`, `pack/stone_maul.glb` | barracks decoration | not in the file — **to confirm** |
+| `pack/drum_cart.glb` | bandit fort | not in the file — **to confirm** |
+| `music/kingdom.mp3` | kingdom music (from the untitled .ogg) | **to confirm** |
+| `music/battle.mp3` | battles ("Act of War") | **to confirm** |
+| `music/raid.mp3` | kingdom raids ("Loop_Jungle_War_Drums_00", Victory War & Battle Music Loops) | **to confirm** |
+
+CC BY 4.0 needs the credit line; it is shown in the game's Settings panel (`credits` in `js/i18n.js`).
+Not used (modern / WWII look, doesn't fit the kingdom, or not for kids): aircrew pilot, field medic, camouflage net,
+barbed wire, WWII terrain; "Lament of the War – MP3 Preview" (a store preview), "tank warrior" song.wav.

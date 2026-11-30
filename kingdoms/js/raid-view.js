@@ -4,6 +4,7 @@
 // sends the official result. Effects are the same kid-friendly ones as the practice battles (stars, puffs, no blood).
 import * as THREE from 'three';
 import { createBattle, tick, SIM } from './battle-sim.js';
+import { animTo } from './pack.js';
 
 export class RaidView {
   // origin: world point of the sim's (0,0); the sim's +x points toward the castle (direction `toCastle`)
@@ -25,7 +26,8 @@ export class RaidView {
       const mx = wx - u.g.position.x, mz = wz - u.g.position.z, sp = Math.hypot(mx, mz) / Math.max(dt, 1e-3); u.g.position.set(wx, 0, wz);
       if (sp > 0.4) { u.yaw = Math.atan2(mx, mz); u.g.rotation.y = u.yaw; } else if (s.tgt >= 0 && this.vis[s.tgt]) { const t = this.vis[s.tgt].g.position; u.yaw = Math.atan2(t.x - wx, t.z - wz); u.g.rotation.y = u.yaw; }
       if (u.oneT > 0) u.oneT -= dt; this.army.play(u, sp > 1 ? 'walk' : 'idle'); if (u.mixer) u.mixer.update(dt); u.hb.quaternion.copy(cam.quaternion);
-      if (u.horse) { u.gait += dt * sp * 1.9; const a = Math.min(1, sp / 2) * 0.75, L = u.horse.legs; L[0].rotation.x = L[3].rotation.x = Math.sin(u.gait) * a; L[1].rotation.x = L[2].rotation.x = -Math.sin(u.gait) * a; }
+      if (u.horse && u.horse.rig) { animTo(u.horse.rig, sp > 5 ? 'run' : sp > 0.6 ? 'walk' : 'idle'); u.horse.rig.mixer.update(dt); }
+      else if (u.horse) { u.gait += dt * sp * 1.9; const a = Math.min(1, sp / 2) * 0.75, L = u.horse.legs; L[0].rotation.x = L[3].rotation.x = Math.sin(u.gait) * a; L[1].rotation.x = L[2].rotation.x = -Math.sin(u.gait) * a; }
       if (u.wheels && sp > 0.05) for (const wl of u.wheels) wl.rotation.z -= sp * dt / u.wheelR;
       if (u.fx > 0) { u.fx = Math.max(0, u.fx - dt); u.body.position.z = (u.fxKind === 'lunge' ? 0.35 : -0.15) * Math.sin((u.fx / 0.35) * Math.PI); }
       if (u.flashT != null) { u.flashT -= dt; const f = Math.max(0, u.flashT / 0.16) * 0.7; for (const m of u.mats) m.emissive.setRGB(f, f, f); if (u.flashT <= 0) u.flashT = null; }

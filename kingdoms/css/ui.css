@@ -106,6 +106,7 @@ body:has(#mini:not(.on)) #bSet{top:calc(8px + env(safe-area-inset-top))}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f6f0ff;border-radius:14px;padding:6px 10px}.srow b{font-size:15px}
 .seg{display:flex;background:#fff;border:2px solid #d9c8ff;border-radius:999px;overflow:hidden}.seg button{padding:5px 12px;font-weight:800;font-size:13px;background:none;color:var(--deep)}.seg button.on{background:var(--purple);color:#fff}
 .sbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#set .credits{margin:4px 6px 0;font-size:11px;line-height:1.5;opacity:.7;text-align:center;direction:auto}
 @media (max-height:380px){#king .lv small{display:none}}
 @media (max-width:720px){#king .lv{min-width:54px}#king{padding-right:6px}}
 #start .box{max-height:94vh;overflow-y:auto;padding:10px 22px 14px;gap:6px}#start .kav{width:58px;height:58px}#start h1{font-size:30px}#start p{font-size:14px;margin:0}
@@ -191,5 +192,5 @@ body.raiding #visit,body.raiding #mini,body.raiding #bCamp{display:none!importan
 #raidHud .rbtm{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px;pointer-events:auto}
 #raidHud .rbtm button{border:3px solid #fff;border-radius:16px;padding:10px 14px;font-weight:900;font-size:15px;color:#fff;background:linear-gradient(#9b6bff,#7a3fe0);box-shadow:0 4px 0 #4b22a0}#raidHud #rhRet{background:linear-gradient(#ffcf4a,#f2a900);color:#2a1f5c;box-shadow:0 4px 0 #b07800}
 #raidRes{display:none;position:absolute;inset:0;background:rgba(20,12,50,.55);place-items:center;z-index:50}#raidRes.on{display:grid}
-#raidRes .card{background:#fff;border-radius:22px;border:4px solid #ffd23f;padding:14px 20px;text-align:center;color:var(--deep);max-width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto}#raidRes .card.lose,#raidRes .card.retreat{border-color:#cbbfe6}
+#raidRes .card{display:block;width:min(440px,calc(100vw - 32px));gap:0;background:#fff;border-radius:22px;border:4px solid #ffd23f;padding:14px 20px;text-align:center;color:var(--deep);max-width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto}#raidRes .card.lose,#raidRes .card.retreat{border-color:#cbbfe6}
 #raidRes h2{margin:2px 0 6px;font-size:22px}#raidRes p{margin:4px 0;font-weight:700;font-size:14px}#raidRes .big{font-size:18px;font-weight:900}#raidRes .small{font-size:12px;opacity:.8}#raidRes .ok{margin-top:8px}

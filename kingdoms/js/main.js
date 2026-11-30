@@ -17,7 +17,7 @@ import { VillagerManager } from './villagers.js';
 import { MISSIONS } from './data/missions.js';
 import { ProgressManager, XP } from './progress.js';
 import { t, L } from './i18n.js';
-import { settings, sfx, music } from './audio.js';
+import { settings, sfx, music, musicMode } from './audio.js';
 import { BUILDINGS, levelMul } from './data/buildings.js';
 import { START } from './data/resources.js';
 import { START_ARMY, ARMY_V2_GIFT } from './data/units.js';
@@ -26,6 +26,7 @@ import { loadManifest } from './models.js';
 import { createPost } from './post.js';
 import { Net } from './net.js';
 import { RaidView } from './raid-view.js';
+import { WildHorses } from './animals.js';
 import { GIFT_RES, kingdomName } from './data/social.js';
 import { lang } from './i18n.js';
 const lootTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' })[k]).join(' ') || '—';
@@ -76,7 +77,7 @@ class GameManager {
     if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) { const u = this.army.units.find((o) => o.uid === s.uid); if (!u) continue; if (s.st === 'move' && s.g) this.army.moveGroup([u], s.g[0], s.g[1]); else if (s.st === 'defend') { this.combat.order([u], 'defend'); if (s.post) u.order.post = s.post; } } }
     else this.spawnNear(START_ARMY);
     if (this.state.armyV < 2) { this.spawnNear(ARMY_V2_GIFT, 3); this.state.armyV = 2; } // kingdoms saved before cavalry/catapult get one of each, once
-    this.enemy = new EnemyDirector(this); this.train = new TrainingManager(this);
+    this.enemy = new EnemyDirector(this); this.train = new TrainingManager(this); this.horses = new WildHorses(this.scene, this.world, this.bm.center(this.castle));
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(this.fromCloud ? t('cloudLoaded') : saved ? t('welcomeBack') : t('welcome')); music(true);
     this.save(); this.ui.netState(); this.claimRaids();
@@ -89,7 +90,7 @@ class GameManager {
     await this.beginVisit({ id: b.def.id, name: b.def.name, level: b.def.level, power: b.def.power, freed: 0, buildings: b.def.buildings, units: {} }, true);
     if (b.status === 'done') { this.ui.raidResult(b.result, true); return; } // already finished (e.g. on the other phone)
     const [gx, gz] = this.gate(); this.raid = new RaidView(this, b, [gx, gz + 14], [0, -1]); this.raidData = b;
-    this.cam.wantZoom = this.cam.zoom = 1.25; this.cam.resize(); this.cam.focus(gx, gz + 12, true); this.ui.raidHud(b); music(true);
+    this.cam.wantZoom = this.cam.zoom = 1.25; this.cam.resize(); this.cam.focus(gx, gz + 12, true); this.ui.raidHud(b); musicMode('raid'); music(true);
   }
   // the battle ended on screen, or the child pressed retreat: ask the server for the official result (only once)
   async finishRaid(retreat) {
@@ -191,6 +192,8 @@ class GameManager {
   // victories will come from the battle phase; this is the hook that gives XP and the achievement
   victory() { this.state.stats.wins++; this.progress.add(XP.victory, 'victory'); }
   applyQuality(first) { const hi = settings.quality === 'high'; this.post = null; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
+  // battle music while your soldiers fight (and 6 s after), raid drums in a kingdom raid, else the kingdom tune
+  musicCheck() { const A = this.army; if (!A) return; const on = (u) => u.state !== 'dead' && u.target && u.target.state !== 'dead' && u.target.hp > 0, fight = A.units.some(on) || A.foes.some((f) => on(f) && f.target.team === 'player'); if (fight) this.fightT = 6; else this.fightT = Math.max(0, (this.fightT || 0) - 1); musicMode(this.raid ? 'raid' : this.fightT > 0 ? 'battle' : 'home'); }
   toMenu() { this.save(); music(false); location.reload(); }
   save() { if (!this.playing || this.foreign) return; const s = this.state, data = ({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); this.saver.save(data); this.net.push(data, this.leaving); }
   // ---------- loop ----------
@@ -207,6 +210,8 @@ class GameManager {
       for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
       for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
       if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
+      if (this.horses) this.horses.tick(dt);
+      if ((this.musT = (this.musT || 0) + dt) > 1) { this.musT = 0; this.musicCheck(); }
       if (this.combat) { this.combat.tick(dt); this.combat.heal(dt, this.hospitals(), (b) => this.bm.center(b), levelMul); } this.army.tick(dt, this.cam.cam);
       if (this.enemy) { this.enemy.tick(dt); this.enemy.income(dt); } if (this.train) this.train.tick(dt);
       if (!this.practice && this.army.fallen.length && this.combat.t - (this.combat.lastFightT || 0) > 6) this.revive(); // after a real fight calms down, the fallen come back weak (hospital)

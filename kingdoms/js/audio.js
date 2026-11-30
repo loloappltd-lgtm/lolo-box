@@ -25,11 +25,23 @@ const lastSfx = {};
 export function sfx(n) { if (!settings.sound || !SFX[n]) return; const now = performance.now(); if (now - (lastSfx[n] || 0) < 70) return; lastSfx[n] = now; SFX[n](); } // the same sound at most every 70 ms
 // a soft desert tune: pentatonic notes over a low drone, looped
 const NOTES = [293.7, 329.6, 392, 440, 523.3, 440, 392, 329.6];
-export function music(on) {
+function synth(on) {
   if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-  if (!on || !settings.music) return; const c = ac(); if (!c) return; if (!musicGain) { musicGain = c.createGain(); musicGain.gain.value = 0.35; musicGain.connect(c.destination); }
+  if (!on) return; const c = ac(); if (!c) return; if (!musicGain) { musicGain = c.createGain(); musicGain.gain.value = 0.35; musicGain.connect(c.destination); }
   let k = 0; const step = () => { if (!settings.music) return; const n = NOTES[(k * 3 + (k >> 2)) % NOTES.length]; tone(n, 0.9, 'sine', 0.05, 0, musicGain); if (k % 4 === 0) tone(146.8, 2.2, 'triangle', 0.035, 0, musicGain); k++; };
   step(); musicTimer = setInterval(step, 620);
 }
+// music files (assets/music): the kingdom tune, a battle track while your soldiers fight, drums during a kingdom raid.
+// They load only when first needed and loop; switching fades one out and the other in. If a file can't play, the
+// small synthesized tune above is used for the kingdom.
+const TRACKS = { home: 'assets/music/kingdom.mp3', battle: 'assets/music/battle.mp3', raid: 'assets/music/raid.mp3' }, VOL = { home: 0.32, battle: 0.38, raid: 0.42 };
+const el = {}; let mode = 'home', want = false, fadeTimer = null;
+function fadeTo() { if (fadeTimer) clearInterval(fadeTimer); fadeTimer = setInterval(() => { let busy = false; for (const [k, a] of Object.entries(el)) { const goal = want && settings.music && k === mode ? VOL[k] : 0, v = a.volume + Math.sign(goal - a.volume) * 0.04; a.volume = Math.abs(goal - a.volume) < 0.04 ? goal : Math.min(1, Math.max(0, v)); if (a.volume !== goal) busy = true; else if (goal === 0 && !a.paused) a.pause(); } if (!busy) { clearInterval(fadeTimer); fadeTimer = null; } }, 50); }
+function play() { if (!want || !settings.music) return; let a = el[mode]; if (!a) { try { a = el[mode] = new Audio(TRACKS[mode]); a.loop = true; a.preload = 'auto'; a.volume = 0; } catch (e) { if (mode === 'home') synth(true); return; } }
+  const m = mode; if (a.paused) a.play().then(() => { if (m === 'home' || musicTimer) synth(false); }).catch(() => { if (m === 'home' && !musicTimer) synth(true); }); else if (m === 'home') synth(false); fadeTo(); }
+export function music(on) { want = !!on; if (!want || !settings.music) { synth(false); fadeTo(); return; } play(); }
+// which music: 'home' | 'battle' | 'raid'
+export function musicMode(m) { if (!TRACKS[m] || m === mode) return; mode = m; if (m !== 'home') synth(false); if (want && settings.music) play(); }
 // browsers only allow audio after the first touch
-addEventListener('pointerdown', () => { ac(); if (settings.music && !musicTimer && window.__KG && window.__KG.playing) music(true); }, { once: false, passive: true });
+addEventListener('pointerdown', () => { ac(); if (settings.music && window.__KG && window.__KG.playing && (!el[mode] || el[mode].paused)) music(true); }, { once: false, passive: true });
+export const musicState = () => ({ mode, want, loaded: Object.keys(el), playing: Object.entries(el).filter(([, a]) => !a.paused).map(([k]) => k) }); // for tests

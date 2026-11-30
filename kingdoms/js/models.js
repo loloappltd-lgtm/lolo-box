@@ -59,7 +59,7 @@ const BUILD = {
 // ---------------- real models (KayKit Medieval Hexagon, CC0) — each building is a small composition ----------------
 // [model, x, z, rotY, fit] ; fit: {w: longest ground side} or {h: height}; positions are relative to the footprint centre
 const H = 'assets/hex/';
-const url = (n) => (n.startsWith('k:') ? 'assets/castle/' + n.slice(2) + '.glb' : H + n + '.gltf');
+const url = (n) => (n.startsWith('k:') ? 'assets/castle/' + n.slice(2) + '.glb' : n.startsWith('p:') ? 'assets/pack/' + n.slice(2) + '.glb' : H + n + '.gltf');
 const COMPOSE = {
   castle: (c) => { // KayKit keep inside Kenney sandstone walls: 4 corner towers, a gatehouse with a door, waving flags
     const L = [['building_dirt', 0, 0, 0, { w: 11.4 }], [`building_castle_${c}`, 0, -0.6, Math.PI / 6, { w: 7.2 }]], S = 1.7, E = 5.3;
@@ -74,7 +74,7 @@ const COMPOSE = {
   well: (c) => [[`building_well_${c}`, 0, 0, Math.PI / 6, { w: 3.2 }]],
   banner: (c) => [[`flag_${c}`, 0, 0, 0, { h: 3.2 }, 0, 'flag']],
   iron_mine: (c) => [[`building_mine_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_stone', 1.4, 1.5, 0.3, { w: 1.3 }]],
-  barracks: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_barracks_${c}`, 0, -0.4, Math.PI / 6, { w: 4.8 }], ['weaponrack', 2.2, 2.2, 0.3, { w: 1.4 }], ['target', -2.3, 2.1, 0.6, { h: 1.4 }]],
+  barracks: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_barracks_${c}`, 0, -0.4, Math.PI / 6, { w: 4.8 }], ['weaponrack', 2.2, 2.2, 0.3, { w: 1.4 }], ['target', -2.3, 2.1, 0.6, { h: 1.4 }], ['p:chariot', -2.3, -2.0, 0.6, { w: 2.2 }], ['p:hooked_blade', 1.2, 2.8, 0.3, { h: 0.95 }], ['p:stone_maul', 3.0, 1.0, -0.4, { h: 0.95 }], ['p:war_hammer', 3.0, 2.9, 0.2, { h: 0.85 }]],
   hospital: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_tavern_${c}`, 0, -0.4, Math.PI / 6, { w: 4.4 }], ['tent', 2.1, 2.1, 0.4, { w: 1.7 }], ['barrel', -2.2, 2.2, 0, { h: 0.8 }], ['crate_B_small', -1.6, 2.5, 0.6, { w: 0.6 }]],
   woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
 };

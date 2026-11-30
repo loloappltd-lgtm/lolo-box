@@ -3,6 +3,7 @@
 // sites, the other residents walk between buildings, and two guards patrol around the castle walls.
 // The number of visible people follows the population (capped for phone performance).
 import * as THREE from 'three';
+import { packLoad, packStatic } from './pack.js';
 import { clone as skClone } from './lib/utils/SkeletonUtils.js';
 import { loadModel, putModel, assetFile } from './models.js';
 import { BUILDINGS } from './data/buildings.js';
@@ -33,7 +34,9 @@ export class VillagerManager {
     const src = this.models[LOOK[role]]; const g = new THREE.Group(), body = skClone(src.scene); body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
     const bx = new THREE.Box3().setFromObject(src.scene); body.scale.setScalar(H / (bx.max.y - bx.min.y || 1)); g.add(body); this.root.add(g);
     const mixer = new THREE.AnimationMixer(body), act = {}; for (const [n, c] of [['idle', 'Idle_B'], ['walk', 'Walking_A'], ['work', 'Interact'], ['carry', 'Walking_B']]) if (this.clips[c]) act[n] = mixer.clipAction(this.clips[c]);
-    const v = { role, g, body, mixer, act, cur: null, path: null, wait: Math.random() * 2, phase: 'go', yaw: 0 }; this.play(v, 'idle'); this.list.push(v); return v;
+    const v = { role, g, body, mixer, act, cur: null, path: null, wait: Math.random() * 2, phase: 'go', yaw: 0 }; this.play(v, 'idle'); this.list.push(v);
+    if (role === 'mine') packLoad('war_pick').then((gl) => { const slot = body.getObjectByName('handslot.r') || body.getObjectByName('handslotr'); if (!slot) return; body.updateMatrixWorld(true); const ws = slot.getWorldScale(new THREE.Vector3()).x || 1, w = packStatic(gl, { h: 0.75 }); w.scale.multiplyScalar(1 / ws); slot.add(w); }).catch(() => {}); // miners carry a pick
+    return v;
   }
   play(v, n) { if (v.cur === n || !v.act[n]) return; const to = v.act[n].reset().play(); if (v.cur && v.act[v.cur]) to.crossFadeFrom(v.act[v.cur], 0.25, false); v.cur = n; }
   carry(v, on) { if (on && !v.logM && this.log) { const s = this.log.scene.clone(true), b = new THREE.Box3().setFromObject(this.log.scene), k = 0.9 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z); s.scale.setScalar(k / v.body.scale.x); const w = new THREE.Group(); w.add(s); w.rotation.set(0, Math.PI / 2, 0); const slot = v.body.getObjectByName('handslot.r') || v.body; slot.add(w); v.logM = w; } if (!on && v.logM) { v.logM.parent.remove(v.logM); v.logM = null; } }

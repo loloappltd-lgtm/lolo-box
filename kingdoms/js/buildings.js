@@ -1,5 +1,6 @@
 // LOLO KINGDOMS — BuildingManager: placement rules, construction over time, upgrades, meshes and picking.
 import * as THREE from 'three';
+import { packLoad, rigged } from './pack.js';
 import { BUILDINGS, upgradeCost } from './data/buildings.js';
 import { N, T, tileToWorld, worldToTile } from './world.js';
 import { t } from './i18n.js';
@@ -47,6 +48,7 @@ export class BuildingManager {
       heart = new THREE.Group(); const hm = new THREE.MeshStandardMaterial({ color: '#ff5fa8', emissive: '#ff2a8a', emissiveIntensity: 0.35, roughness: 0.5 });
       for (const sx of [-0.32, 0.32]) { const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), hm); b2.position.set(sx, 0.18, 0); heart.add(b2); }
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.9, 16), hm); tip.rotation.z = Math.PI; tip.position.y = -0.32; tip.scale.z = 0.7; heart.add(tip); heart.position.y = 6.2; heart.traverse((m) => { if (m.isMesh) m.castShadow = true; }); g.add(heart);
+      packLoad('dwarf_priest').then((gl) => { const R = rigged(gl, { height: 1.3, front: ['LeftFoot', 'LeftToeBase'] }); R.g.position.set(0.5, 0, 2.7); g.add(R.g); g.userData.healer = R; }).catch(() => {}); // the healer: a dwarf priest at the door
       const ring = new THREE.Mesh(new THREE.RingGeometry(d.heal.radius - 0.35, d.heal.radius, 48), new THREE.MeshBasicMaterial({ color: '#ff8ac4', transparent: true, opacity: 0.35, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring); }
     this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg, heart }); this.decorLevel(b); this.apply(b);
   }
@@ -62,6 +64,7 @@ export class BuildingManager {
       else if (b.up) { b.up = Math.min(1, b.up + dt / (d.time ? d.time * 0.8 : 10)); this.apply(b); if (b.up >= 1) { b.up = 0; b.level++; this.mesh(b); done.push(Object.assign({ upgraded: true }, b)); } }
       if (v && v.bar.visible) v.bar.quaternion.copy(cam.quaternion);
       if (v && v.pbar) { const k = (b.acc || 0) / 5; v.pfg.scale.x = Math.max(0.01, k); v.pfg.position.x = -1.15 * (1 - k); v.pbar.quaternion.copy(cam.quaternion); v.pbar.visible = (b.workers || 0) > 0; }
+      if (v && v.g.userData.healer) v.g.userData.healer.mixer.update(dt);
       if (v && v.heart) { const k = 1 + Math.max(0, Math.sin(t * 5)) * 0.12; v.heart.scale.setScalar(k); v.heart.rotation.y = t * 0.8; }
       if (v && v.g.userData.flags) v.g.userData.flags.forEach((f, n) => { f.rotation.y = f.userData.ry + Math.sin(t * 2.6 + n * 1.3) * 0.28; f.rotation.z = Math.sin(t * 3.1 + n) * 0.04; });
       if (v && b.type === 'farm' && b.progress >= 1) { const rows = v.g.userData.inner.userData.crops; if (rows) { const grow = 0.3 + ((t * 0.08 * (b.workers || 0) / 2 + b.uid * 0.37) % 1) * 0.9; rows.forEach((r) => (r.scale.y = grow)); } }

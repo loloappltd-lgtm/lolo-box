@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOLO KINGDOMS — pack check</title>
+<style>body{margin:0;background:#f7dcaa;font:12px system-ui}#l{position:fixed;inset:0;pointer-events:none}#l div{position:absolute;transform:translate(-50%,0);background:#fff;border-radius:6px;padding:1px 5px;white-space:nowrap}</style>
+<script type="importmap">{"imports":{"three":"./js/lib/three.module.js"}}</script></head><body><div id="l"></div>
+<script type="module">
+// Shows every model of assets/pack/ with the game's lights next to a 1.6 m KayKit knight; a red arrow marks +Z (the game's "forward").
+import * as THREE from 'three';
+import { loadModel } from './js/models.js';
+const files = ['horse_barded', 'horse_wild', 'orc_berserker', 'dwarf_priest', 'war_pick', 'war_hammer', 'hooked_blade', 'stone_maul', 'chariot', 'drum_stand', 'drum_cart'];
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#f7dcaa'); sc.add(new THREE.HemisphereLight('#fff4e0', '#c9a06a', 1.8)); const sun = new THREE.DirectionalLight('#fff2d6', 2.4); sun.position.set(-30, 60, 22); sc.add(sun);
+const cols = 4, S = 5, asp = innerWidth / innerHeight, V = 15, cam = new THREE.OrthographicCamera(-V * asp / 2, V * asp / 2, V / 2, -V / 2, 0.1, 500); cam.position.set(40, 34, 40); cam.lookAt(0, 0, 0);
+const out = {}; const lab = document.getElementById('l');
+const knight = await loadModel('assets/units/Knight.glb');
+await Promise.all(files.map(async (f, k) => { const x = (k % cols - 1.5) * S, z = (Math.floor(k / cols) - 1) * S; let info = { f };
+  try { const g = await loadModel('assets/pack/' + f + '.glb'), o = g.scene; sc.add(o); o.position.set(x, 0, z); const b = new THREE.Box3().setFromObject(o); o.position.y -= b.min.y; const s = b.getSize(new THREE.Vector3());
+    info = { f, size: s.toArray().map((v) => +v.toFixed(2)), anims: g.animations.map((a) => a.name + ':' + a.duration.toFixed(2)), bones: (() => { const n = []; o.traverse((m) => { if (m.isBone) n.push(m.name); }); return n.slice(0, 40); })() };
+    if (g.animations.length) { const mx = new THREE.AnimationMixer(o); mx.clipAction(g.animations.find((a) => /walk/i.test(a.name)) || g.animations[0]).play(); mx.update(0.3); }
+  } catch (e) { info.err = String(e); }
+  const kn = knight.scene.clone(true), kb = new THREE.Box3().setFromObject(knight.scene); kn.scale.setScalar(1.6 / (kb.max.y - kb.min.y)); kn.position.set(x + 2, 0, z + 1.6); sc.add(kn);
+  const ar = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(x, 0.05, z), 2.2, 0xff2222); sc.add(ar); out[f] = info; }));
+r.render(sc, cam);
+for (const [k, f] of files.entries()) { const x = (k % cols - 1.5) * S, z = (Math.floor(k / cols) - 1) * S, v = new THREE.Vector3(x, 0, z + 1.8).project(cam), el = document.createElement('div'); el.textContent = f; el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; lab.appendChild(el); }
+window.__OUT = out; document.title = 'done';
+</script></body></html>

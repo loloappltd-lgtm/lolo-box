@@ -16,10 +16,12 @@ import { XP } from './progress.js';
 import { tileToWorld, worldToTile } from './world.js';
 import { findPath, nearestFree } from './path.js';
 import { putModel } from './models.js';
+import { packLoad, rigged } from './pack.js';
 import { textSprite } from './sprites.js';
 import { t, L } from './i18n.js';
 import { sfx } from './audio.js';
 
+const ORC = new Set(['swordsman', 'spearman']); // bandits' foot soldiers are orcs (archers, horsemen and catapults stay as they are)
 const alive = (u) => u && u.state !== 'dead' && u.hp > 0;
 const dist = (a, x, z) => Math.hypot(a.g.position.x - x, a.g.position.z - z);
 
@@ -43,6 +45,7 @@ export class EnemyDirector {
   }
   makeCamp(d) {
     const at = this.st.pos[d.id]; if (!at) return; const [x, z] = at, free = this.st.captured.includes(d.id), g = new THREE.Group(); g.position.set(x, 0, z); this.root.add(g);
+    putModel(g, 'p:drum_stand', 2.9, 1.4, 0, { h: 1.7 }); if (d.id === 'fort') putModel(g, 'p:drum_cart', -3.9, 0.4, 0.3, { h: 2.6 }); // war drums (the bandit fort gets the big one)
     putModel(g, 'tent', -1.6, -1.2, 0.5, { w: 2.6 }); putModel(g, 'tent', 1.8, -0.6, -0.4, { w: 2.2 }); putModel(g, 'weaponrack', 0.2, 1.8, 0, { w: 1.4 }); putModel(g, 'barrel', -2.4, 1.4, 0, { h: 0.8 });
     const flag = new THREE.Group(); flag.position.set(0.2, 0, -2.4); g.add(flag); putModel(flag, free ? 'flag_blue' : 'flag_red', 0, 0, 0, { h: 3.2 });
     // campfire (only while the enemy is there)
@@ -52,16 +55,17 @@ export class EnemyDirector {
     const ring = new THREE.Mesh(new THREE.RingGeometry(CAMP.aggro - 0.3, CAMP.aggro, 64), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.4, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.visible = !free; g.add(ring);
     const label = textSprite(d.i + ' ' + L(d), 1.1, free ? '#bfe3ff' : '#ffffff', free ? '#2f6fd6' : '#b3232b'); label.position.y = 5.2; g.add(label);
     const camp = { d, x, z, g, flag, fire, ring, label, units: [], alert: false, lastAlarm: -99 }; this.camps.push(camp);
+    if (d.id === 'fort') packLoad('daimyo_lord').then((gl) => { const R = rigged(gl, { height: 1.95, front: ['LeftFoot', 'LeftToeBase'] }); R.g.position.set(-1.0, 0, 2.9); g.add(R.g); camp.chief = R; }).catch(() => {}); // the bandit chief stands by the fire (decoration; leaves when the fort is freed)
     if (!free && this.status(d.id) === 'open') this.spawnCamp(camp); else if (!free) { ring.visible = false; fire.visible = false; this.relabel(camp); } // a locked camp shows only its tents and a 🔒 name; its soldiers come when it opens
   }
   spawnCamp(camp) {
     const n = camp.d.army.length; camp.units = camp.d.army.map((ty, k) => { const a = k / n * 6.283 + 0.4, r = ty === 'catapult' ? 2.2 : 3.4, [ti, tj] = worldToTile(camp.x + Math.cos(a) * r, camp.z + Math.sin(a) * r), f = nearestFree(this.g.world, ti, tj, 4) || [ti, tj], [px, pz] = tileToWorld(...f);
-      const u = this.army.spawn(ty, px, pz, null, null, 'foe'); if (!u) return null; u.group = 'camp:' + camp.d.id; u.post = [px, pz]; u.yaw = Math.atan2(px - camp.x, pz - camp.z); u.g.rotation.y = u.yaw; return u; }).filter(Boolean);
+      const u = this.army.spawn(ty, px, pz, null, null, 'foe', ORC.has(ty) ? 'orc' : null); if (!u) return null; u.group = 'camp:' + camp.d.id; u.post = [px, pz]; u.yaw = Math.atan2(px - camp.x, pz - camp.z); u.g.rotation.y = u.yaw; return u; }).filter(Boolean);
   }
   relabel(camp) { camp.g.remove(camp.label); const free = this.st.captured.includes(camp.d.id), lock = !free && this.status(camp.d.id) === 'locked'; camp.label = textSprite((lock ? '🔒 ' : camp.d.i + ' ') + L(camp.d), 1.1, free ? '#bfe3ff' : '#ffffff', free ? '#2f6fd6' : '#b3232b'); camp.label.position.y = 5.2; camp.g.add(camp.label); }
   // ---------- per frame ----------
   tick(dt) {
-    const T = this.combat.t; for (const c of this.camps) { if (c.fire.visible) { const k = 1 + Math.sin(T * 13 + c.x) * 0.15; c.fire.userData.fl.scale.set(k, 1 + Math.sin(T * 9) * 0.2, k); } c.ring.material.opacity = c.alert ? 0.55 + Math.sin(T * 8) * 0.2 : 0.35; }
+    const T = this.combat.t; for (const c of this.camps) { if (c.chief) { c.chief.g.visible = c.fire.visible; if (c.fire.visible) c.chief.mixer.update(dt); } if (c.fire.visible) { const k = 1 + Math.sin(T * 13 + c.x) * 0.15; c.fire.userData.fl.scale.set(k, 1 + Math.sin(T * 9) * 0.2, k); } c.ring.material.opacity = c.alert ? 0.55 + Math.sin(T * 8) * 0.2 : 0.35; }
     this.thinkT -= dt; if (this.thinkT > 0) return; const step = 0.25 - this.thinkT; this.thinkT = 0.25; // decisions 4× per second; movement / attacks run every frame in army.js / combat.js
     for (const c of this.camps) this.thinkCamp(c, step);
     this.thinkRaid(step);
@@ -125,7 +129,7 @@ export class EnemyDirector {
   startRaid() {
     const s = this.st; s.raidIn = RAID.interval + (Math.random() * 2 - 1) * RAID.jitter; const from = this.warned || this.edge(); this.warned = null; if (!from) return;
     const list = RAID.army[Math.min(RAID.army.length - 1, s.captured.length - 1)], [gx, gz] = this.g.gate();
-    const units = list.map((ty, k) => { const f = nearestFree(this.g.world, ...worldToTile(from[0] + (k % 3) * 2 - 2, from[1] + ((k / 3) | 0) * 2), 4); if (!f) return null; const [x, z] = tileToWorld(...f), u = this.army.spawn(ty, x, z, null, null, 'foe'); if (u) u.group = 'raid'; return u; }).filter(Boolean);
+    const units = list.map((ty, k) => { const f = nearestFree(this.g.world, ...worldToTile(from[0] + (k % 3) * 2 - 2, from[1] + ((k / 3) | 0) * 2), 4); if (!f) return null; const [x, z] = tileToWorld(...f), u = this.army.spawn(ty, x, z, null, null, 'foe', ORC.has(ty) ? 'orc' : null); if (u) u.group = 'raid'; return u; }).filter(Boolean);
     // rally point: just outside the safe zone, on the side the raid comes from
     const [cx, cz] = this.g.bm.center(this.g.castle), dx = from[0] - cx, dz = from[1] - cz, dd = Math.hypot(dx, dz) || 1, rf = nearestFree(this.g.world, ...worldToTile(cx + dx / dd * (RAID.safeCastle + 6), cz + dz / dd * (RAID.safeCastle + 6)), 6), rally = rf ? tileToWorld(...rf) : [gx, gz + 8];
     if (!units.length) return; this.army.moveGroup(units, rally[0], rally[1]); this.raid = { units, from, rally, wait: 0 }; sfx('horn'); this.g.ui.toast(t('raidHere'));
