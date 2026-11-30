@@ -1,6 +1,8 @@
 // LOLO KINGDOMS — UIManager: king + level bar, resource bar, mini map, side buttons (army / map / missions / castle /
 // achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
 // level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
+import { wt } from './worlds-ui.js';
+import { worldAt } from './data/worlds.js';
 import { voice } from './voice.js';
 import { portrait } from './portraits.js';
 import { RESOURCES } from './data/resources.js';
@@ -40,7 +42,7 @@ export class UIManager {
       <div id="cap"></div>
       <div id="side"><button id="bArmy" class="act-btn"><img class="bimg" src="assets/ui/btn_army.png" alt="" draggable="false"><i class="bemo">⚔️</i><small>${t('army')}</small></button><button id="bMap" class="act-btn on"><img class="bimg" src="assets/ui/btn_map.png" alt="" draggable="false"><i class="bemo">🗺️</i><small>${t('map')}</small></button><button id="bMis" class="act-btn"><img class="bimg" src="assets/ui/btn_missions.png" alt="" draggable="false"><i class="bemo">📜</i><small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn"><img class="bimg" src="assets/ui/btn_castle.png" alt="" draggable="false"><i class="bemo">🏰</i><small>${t('castle')}</small></button><button id="bAch" class="act-btn"><img class="bimg" src="assets/ui/btn_achievements.png" alt="" draggable="false"><i class="bemo">🏆</i><small>${t('achievements')}</small></button></div>
       <button id="bBuild"><img class="bimg" src="assets/ui/btn_build.png" alt="" draggable="false"><i class="bemo">🏗️</i><span>${t('build')}</span></button>
-      <button id="bSet" aria-label="${t('settings')}"><img class="bimg" src="assets/ui/btn_settings.png" alt="" draggable="false"><i class="bemo">⚙️</i></button><button id="bCamp" aria-label="${t('campaign')}"><img class="bimg" src="assets/ui/btn_campaign.png" alt="" draggable="false"><i class="bemo">🚩</i><small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}"><img class="bimg" src="assets/ui/btn_online.png" alt="" draggable="false"><i class="bemo">🌍</i><small>${t('online')}</small><em id="netBadge"></em></button><button id="bRealm" aria-label="${t('realmBtn')}"><img class="bimg" src="assets/ui/btn_world_map.png" alt="" draggable="false"><i class="bemo">🗺️</i><small>${t('realmBtn')}</small></button><button id="bAlly" aria-label="${t('allyBtn')}"><img class="bimg" src="assets/ui/btn_alliance.png" alt="" draggable="false"><i class="bemo">🤝</i><small>${t('allyBtn')}</small></button>
+      <button id="bSet" aria-label="${t('settings')}"><img class="bimg" src="assets/ui/btn_settings.png" alt="" draggable="false"><i class="bemo">⚙️</i></button><button id="bCamp" aria-label="${t('campaign')}"><img class="bimg" src="assets/ui/btn_campaign.png" alt="" draggable="false"><i class="bemo">🚩</i><small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}"><img class="bimg" src="assets/ui/btn_online.png" alt="" draggable="false"><i class="bemo">🌍</i><small>${t('online')}</small><em id="netBadge"></em></button><button id="bRealm" aria-label="${t('realmBtn')}"><img class="bimg" src="assets/ui/btn_world_map.png" alt="" draggable="false"><i class="bemo">🗺️</i><small>${t('realmBtn')}</small></button><button id="bAlly" aria-label="${t('allyBtn')}"><img class="bimg" src="assets/ui/btn_alliance.png" alt="" draggable="false"><i class="bemo">🤝</i><small>${t('allyBtn')}</small></button><button id="bWorlds" aria-label="${wt('btn')}"><i class="wglobe">🌍</i><small>${wt('btn')}</small><em id="worldsBadge"></em></button>
       <div id="net" class="panel"><div class="hd">${t('onlineTitle')}<button class="x" data-x="net">✕</button></div><div class="ntabs"><button data-nt="board" class="on">🏆 ${t('ntBoard')}</button><button data-nt="inbox">📬 ${t('ntInbox')}</button><button data-nt="raid">⚔️ ${t('ntRaid')}</button><button data-nt="name">🏰 ${t('ntName')}</button></div><div class="list"></div></div>
       <div id="visit"></div><div id="raidHud"></div><div id="raidRes" class="modal"></div>
       <div id="camp" class="panel"><div class="hd">${t('campTitle')}<button class="x" data-x="camp">✕</button></div><div class="inc"></div><div class="list"></div></div>
@@ -60,7 +62,7 @@ export class UIManager {
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
     document.body.appendChild(root); startResIcons(); if (UIManager.lvPic === undefined) { UIManager.lvPic = false; const lp = new Image(); lp.onload = () => { UIManager.lvPic = true; }; lp.src = 'assets/ui/level_up_popup.png'; } { const f = new Image(); f.onload = () => { const m = $('#mis'); if (m) m.classList.add('fr'); }; f.src = 'assets/ui/panel_frame/frame.png'; } this.bind(); // asset 05: designed frame on the missions panel when its picture loads if (this.g.playing) this.update();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); const wp = document.getElementById('worldsp'); if (wp && keep !== 'worldsp') wp.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
@@ -70,6 +72,7 @@ export class UIManager {
     $('#bArmy').onclick = () => { this.closeAll(); g.cancelPlace(); g.setArmyMode(!g.armyMode); sfx('click'); };
     $('#bHome').onclick = () => { g.focusCastle(); sfx('click'); };
     $('#bMis').onclick = () => this.toggle('mis', () => this.renderMissions());
+    $('#bWorlds').onclick = () => { if (g.wui) g.wui.open(); }; // the 21 worlds
     $('#bAch').onclick = () => this.toggle('ach', () => this.renderAch());
     $('#bSet').onclick = () => this.toggle('set', () => this.renderSettings());
     $('#bCamp').onclick = () => this.toggle('camp', () => this.renderCamp());
@@ -127,7 +130,7 @@ export class UIManager {
   renderLevelUp(e) {
     $('#lvUp .box').classList.toggle('pop', !!UIManager.lvPic); // asset 19: designed level-up background, only for a real level up (display only)
     $('#lvUp h2').textContent = t('levelUp'); $('#lvUp .m').textContent = t('levelUpMsg', { l: e.level });
-    $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(e.reward)}</div>` + (e.unlocks.length ? `<div>${t('unlocked')} ${e.unlocks.map((d) => d.i + ' ' + L(d)).join('، ')}</div>` : '');
+    $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(e.reward)}</div>` + (e.unlocks.length ? `<div>${t('unlocked')} ${e.unlocks.map((d) => d.i + ' ' + L(d)).join('، ')}</div>` : ''); { const nw = worldAt(e.level); if (nw) $('#lvUp .rw').innerHTML += `<div class="nwl">${wt('newW', { n: lang() === 'en' ? nw.en : nw.n })}</div>`; } // a new world opens with this level
   }
   update() {
     const s = this.g.state, eco = this.g.eco, pop = this.g.pop, cap = eco.capacity();
@@ -135,7 +138,7 @@ export class UIManager {
     document.querySelector('[data-r="pop"] b').textContent = `${s.pop}/${pop.housing()}`;
     document.querySelector('[data-r="happy"] i').textContent = s.happy > 65 ? '😊' : s.happy > 40 ? '🙂' : s.happy > 20 ? '😟' : '😢';
     document.querySelector('[data-r="happy"] b').textContent = Math.round(s.happy) + '%';
-    const pr = this.g.progress; $('#lvN').textContent = s.level; const gq = document.querySelector('[data-r="gems"] b'); if (gq) gq.textContent = Math.floor(s.gems || 0); $('#xpB').style.width = Math.min(100, (s.xp / pr.need()) * 100) + '%'; $('#xpT').textContent = `${Math.floor(s.xp)}/${pr.need()} XP`;
+    const pr = this.g.progress; $('#lvN').textContent = s.level; if (this.g.wui) this.g.wui.badge(); const gq = document.querySelector('[data-r="gems"] b'); if (gq) gq.textContent = Math.floor(s.gems || 0); $('#xpB').style.width = Math.min(100, (s.xp / pr.need()) * 100) + '%'; $('#xpT').textContent = `${Math.floor(s.xp)}/${pr.need()} XP`;
     $('#cap').textContent = t('capLine', { cap, free: pop.available() });
     const ready = this.g.missionsReady(); $('#misBadge').textContent = ready || ''; $('#misBadge').style.display = ready ? 'grid' : 'none';
     if (this.infoB) this.renderInfo(this.infoB, true);

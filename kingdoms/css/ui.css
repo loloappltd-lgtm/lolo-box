@@ -343,3 +343,34 @@ body.visiting #bAlly{display:none!important}
 #start .royal .langs{margin-top:2px}#start .royal .langs button{padding:clamp(2px,1vh,5px) 14px}
 [dir=rtl] #start .royal [data-lang=ar],[dir=ltr] #start .royal [data-lang=en]{background:linear-gradient(#9b6bff,#7a3fe0);border-color:#7a3fe0;color:#fff}
 @media (max-height:430px){#start .box.royal{margin-top:22px;padding:26px 22px 9px;gap:5px}#start .royal .kav{width:56px;height:56px;transform:translate(-50%,-56%)}#start .royal p{line-height:1.25}}
+/* LOLO WORLDS: the worlds button and the worlds screen (21 worlds, each with its hero and tool) */
+#bWorlds{position:absolute;top:calc(var(--miniW) + 122px + env(safe-area-inset-top));right:calc(60px + 224px + env(safe-area-inset-right));height:44px;padding:0 10px;border-radius:15px;background:linear-gradient(#5ee0c8,#1fa58f);border:3px solid #fff;box-shadow:0 4px 0 #137a69;color:#fff;font-size:20px;display:flex;align-items:center;gap:4px}
+#bWorlds small{font-size:12px;font-weight:800}#bWorlds .wglobe{font-style:normal}body:has(#mini:not(.on)) #bWorlds{top:calc(112px + env(safe-area-inset-top))}#mini.big~#bWorlds{display:none}
+#bWorlds em{position:absolute;top:-7px;left:-7px;min-width:22px;height:22px;border-radius:11px;background:#ff4b4b;color:#fff;font-style:normal;font-size:12px;display:none;place-items:center;border:2px solid #fff;padding:0 4px}
+@media (max-width:760px){#bWorlds small{display:none}#bWorlds{right:calc(60px + 120px + env(safe-area-inset-right))}}
+body.visiting #bWorlds,body.raiding #bWorlds{display:none!important}
+#worldsp{width:min(97vw,900px);height:min(92vh,560px);max-height:none;gap:6px;z-index:46;padding:8px 10px 10px}#worldsp.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+#worldsp .hd{flex:none}#worldsp .wcount{font-size:12px;font-weight:700;opacity:.7;margin-inline-start:6px}
+#worldsp .wbody{flex:1;min-height:0;display:flex;gap:10px}
+#worldsp .wgrid{flex:1.05;min-width:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px;align-content:start;padding:2px}
+#worldsp .wc{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:#fff;border:3px solid #e2d6ff;border-radius:14px;padding:3px;text-align:center}
+#worldsp .wc .wi{display:block;aspect-ratio:1;border-radius:10px;background:#efe6ff center/cover no-repeat}
+#worldsp .wc b{font-size:11px;line-height:1.15;color:var(--deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#worldsp .wc small{font-size:10px;font-weight:800;color:#7a3fe0;min-height:13px}
+#worldsp .wc.l .wi{filter:grayscale(.85) brightness(.85)}#worldsp .wc.l{background:#f3f0f8}#worldsp .wc.sel{border-color:#ffd23f;box-shadow:0 0 0 2px #7a3fe0}
+#worldsp .nw{font-style:normal;background:#ff4b4b;color:#fff;border-radius:6px;padding:0 5px;font-size:9px}
+#worldsp .wd{flex:1.35;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+#worldsp .wart{position:relative;flex:1;min-height:110px;border-radius:16px;background:#2a1f5c center/cover no-repeat;border:3px solid #ffd23f;box-shadow:0 3px 0 #b07800}
+#worldsp .wname{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);background:rgba(42,31,92,.85);color:#fff;font-weight:900;font-size:16px;padding:3px 14px;border-radius:999px;white-space:nowrap;border:2px solid #ffd23f}
+#worldsp .wlock{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;background:rgba(42,31,92,.45);border-radius:13px}
+#worldsp .wd.locked .wart{filter:grayscale(.6)}
+#worldsp .wrow{display:flex;gap:6px;flex:none}
+#worldsp .whero,#worldsp .wtool{display:flex;align-items:center;gap:6px;background:#fff;border:3px solid #e2d6ff;border-radius:14px;padding:4px;min-width:0}
+#worldsp .whero{flex:1.5}#worldsp .wtool{flex:1}
+#worldsp .whero img{width:clamp(54px,15vh,84px);height:clamp(54px,15vh,84px);object-fit:cover;border-radius:12px;flex:none;border:2px solid #ffd23f}
+#worldsp .wtool img{width:clamp(44px,12vh,66px);height:clamp(44px,12vh,66px);object-fit:cover;border-radius:12px;flex:none;border:2px solid #9b6bff}
+#worldsp .whero div,#worldsp .wtool div{display:flex;flex-direction:column;min-width:0}#worldsp .whero small,#worldsp .wtool small{font-size:10px;font-weight:800;color:#7a3fe0}
+#worldsp .whero b,#worldsp .wtool b{font-size:15px;color:var(--deep)}#worldsp .whero p{margin:1px 0 0;font-size:11px;font-weight:700;opacity:.8;line-height:1.25}#worldsp .wtool b{font-size:13px}
+#worldsp .wd.locked .whero img,#worldsp .wd.locked .wtool img{filter:grayscale(1) brightness(.8)}
+#worldsp .wnote{margin:0;flex:none;font-size:12px;font-weight:800;text-align:center;color:#7a3fe0}
+#lvUp .rw .nwl{color:#1fa58f}
+@media (max-height:420px){#worldsp .wgrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}#worldsp .wart{min-height:90px}#worldsp .whero p{font-size:10px}}
