@@ -30,6 +30,12 @@ export class Net {
   raidStart(target) { return this.call('POST', 'raid/start', { target }); }
   raidBattle(id) { return this.call('GET', 'raid/battle/' + encodeURIComponent(id)); }
   raidFinish(id, retreatAt) { return this.call('POST', 'raid/finish', { id, retreatAt: retreatAt == null ? null : retreatAt }); }
+  // territory map + castle sieges (the server keeps who owns each region and decides every siege)
+  realm() { return this.call('GET', 'realm'); }
+  realmClaim(region) { return this.call('POST', 'realm/claim', { region }); }
+  siegeStart(region, army) { return this.call('POST', 'siege/start', { region, army }); }
+  siegeFinish(id, orders, retreatAt) { return this.call('POST', 'siege/finish', { id, orders, retreatAt: retreatAt == null ? null : retreatAt }); }
+  siegeGet(id) { return this.call('GET', 'siege/battle/' + encodeURIComponent(id)); }
   pushNow(save) { this.lastPush = Date.now(); return this.call('PUT', 'kingdom', { save }); }
   inbox() { return this.call('GET', 'inbox').then((j) => j.items || []); }
   claim(ns) { return this.call('POST', 'inbox/claim', { n: ns }).then((j) => j.items || []); }

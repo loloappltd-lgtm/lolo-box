@@ -58,6 +58,9 @@ function leaderboard() { if (board.dirty || Date.now() - board.at > 30000) { boa
 // ---------- raids (stage 2): the shared battle simulator is an ES module in js/ — loaded once at start ----------
 let RAIDS = null;
 const simReady = import(pathToFileURL(path.join(__dirname, '..', 'js', 'battle-sim.js')).href).then((sim) => { RAIDS = require('./raids.js')({ DATA, load, store, all, pushInbox: (...a) => pushInbox(...a), summary, sim }); });
+// castle sieges & the shared territory map (same simulator file as the game: js/siege-sim.js)
+let SIEGES = null; const js = (f) => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
+const siegeReady = Promise.all([js('siege-sim.js'), js('data/sieges.js')]).then(([sim, data]) => { SIEGES = require('./sieges.js')({ DATA, load, store, pushInbox: (...a) => pushInbox(...a), sim, data }); });
 // ---------- simple rate limit: 120 requests per minute per player ----------
 const hits = new Map();
 function limited(id) { const now = Date.now(), h = hits.get(id) || { t: now, n: 0 }; if (now - h.t > 60000) { h.t = now; h.n = 0; } h.n++; hits.set(id, h); return h.n > 120; }
@@ -106,6 +109,14 @@ const server = http.createServer(async (req, res) => {
       if (M === 'POST' && q === 'start') { const b = await readBody(req), r2 = RAIDS.start(me, b.target); return send(res, r2.code || 200, r2, origin); }
       if (M === 'POST' && q === 'finish') { const b = await readBody(req), r2 = RAIDS.finish(me, b.id, b.retreatAt == null ? null : b.retreatAt); return send(res, r2.code || 200, r2, origin); }
       if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const v = RAIDS.battle(me, parts[3]); return v ? send(res, 200, v, origin) : send(res, 404, { error: 'none' }, origin); }
+      return send(res, 404, { error: 'not found' }, origin); }
+    // ---------- territory map & sieges ----------
+    if (parts[1] === 'realm' || parts[1] === 'siege') { await siegeReady; const q = parts.slice(1).join('/');
+      if (M === 'GET' && q === 'realm') return send(res, 200, SIEGES.view(me), origin);
+      if (M === 'POST' && q === 'realm/claim') { const b = await readBody(req), r2 = SIEGES.claim(me, String(b.region || '')); return send(res, r2.code || 200, r2, origin); }
+      if (M === 'POST' && q === 'siege/start') { const b = await readBody(req), r2 = SIEGES.start(me, String(b.region || ''), b.army && typeof b.army === 'object' ? b.army : {}); return send(res, r2.code || 200, r2, origin); }
+      if (M === 'POST' && q === 'siege/finish') { const b = await readBody(req), r2 = SIEGES.finish(me, b.id, Array.isArray(b.orders) ? b.orders : [], b.retreatAt == null ? null : b.retreatAt); return send(res, r2.code || 200, r2, origin); }
+      if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const v = SIEGES.battle(me, parts[3]); return v ? send(res, 200, v, origin) : send(res, 404, { error: 'none' }, origin); }
       return send(res, 404, { error: 'not found' }, origin); }
     if (M === 'GET' && r === 'inbox') return send(res, 200, { items: me.inbox.slice().reverse() }, origin);
     // claim: marks items done; gifts are returned once so the game adds them (a second claim returns nothing)

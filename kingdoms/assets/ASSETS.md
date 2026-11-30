@@ -46,15 +46,15 @@ Files given by LOLO KIDS (Nov 2026). Where they are used: see `js/pack.js` and t
 | `pack/hooked_blade.glb` | barracks decoration | **CC BY 4.0** — "Hooked Blade" by Polyfork |
 | `pack/drum_stand.glb` | enemy camps | **CC BY 4.0** — "War Drum on Stand" by Polyfork |
 | `pack/daimyo_lord.glb` | chief at the bandit fort | **CC BY 4.0** — "Daimyo Lord" by Polyfork |
-| `pack/horse_barded.glb` | cavalry horse | not in the file — **to confirm** |
-| `pack/horse_wild.glb` | wild horses near the castle | not in the file — **to confirm** |
-| `pack/orc_berserker.glb` | camp bandits | not in the file — **to confirm** |
-| `pack/dwarf_priest.glb` | hospital healer | not in the file — **to confirm** |
-| `pack/chariot.glb`, `pack/stone_maul.glb` | barracks decoration | not in the file — **to confirm** |
-| `pack/drum_cart.glb` | bandit fort | not in the file — **to confirm** |
-| `music/kingdom.mp3` | kingdom music (from the untitled .ogg) | **to confirm** |
-| `music/battle.mp3` | battles ("Act of War") | **to confirm** |
-| `music/raid.mp3` | kingdom raids ("Loop_Jungle_War_Drums_00", Victory War & Battle Music Loops) | **to confirm** |
+| `pack/horse_barded.glb` | cavalry horse | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `pack/horse_wild.glb` | wild horses near the castle | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `pack/orc_berserker.glb` | camp bandits | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `pack/dwarf_priest.glb` | hospital healer | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `pack/chariot.glb`, `pack/stone_maul.glb` | barracks decoration | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `pack/drum_cart.glb` | bandit fort | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `music/kingdom.mp3` | kingdom music (from the untitled .ogg) | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `music/battle.mp3` | battles ("Act of War") | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
+| `music/raid.mp3` | kingdom raids ("Loop_Jungle_War_Drums_00", Victory War & Battle Music Loops) | CC0 — confirmed by LOLO KIDS (Nov 30, 2026) |
 
 CC BY 4.0 needs the credit line; it is shown in the game's Settings panel (`credits` in `js/i18n.js`).
 Not used (modern / WWII look, doesn't fit the kingdom, or not for kids): aircrew pilot, field medic, camouflage net,

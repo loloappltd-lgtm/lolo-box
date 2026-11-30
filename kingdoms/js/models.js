@@ -79,7 +79,7 @@ const COMPOSE = {
   woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
 };
 export const STAGES = ['building_stage_A', 'building_stage_B', 'building_stage_C'];
-function fitModel(src, fit) { const o = src.clone(true); const b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), k = fit.s ? fit.s : fit.h ? fit.h / (sz.y || 1) : fit.w / (Math.max(sz.x, sz.z) || 1), c = fit.s ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3()); if (fit.s) b.min.y = 0; o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); const w = new THREE.Group(); w.add(o); return w; }
+export function fitModel(src, fit) { const o = src.clone(true); const b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), k = fit.s ? fit.s : fit.h ? fit.h / (sz.y || 1) : fit.w / (Math.max(sz.x, sz.z) || 1), c = fit.s ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3()); if (fit.s) b.min.y = 0; o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); const w = new THREE.Group(); w.add(o); return w; }
 export function putModel(parent, name, x, z, ry, fit, done) { loadModel(url(name)).then((gl) => { const w = fitModel(gl.scene, fit); w.position.set(x, 0, z); w.rotation.y = ry || 0; parent.add(w); if (done) done(w); }).catch(() => {}); }
 // colour: 'blue' = the player, 'red' = rival kingdoms (next phase)
 export function buildingMesh(type, o = {}) {
