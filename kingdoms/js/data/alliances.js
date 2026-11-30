@@ -13,7 +13,7 @@ export const ALLY_B = [
 export const EMBLEMS = ['🦁', '🦅', '🐺', '🐉', '⭐', '🌙', '🛡️', '⚔️', '🏰', '🌴', '🔥', '💎', '🐪', '🦄', '🌟', '👑'];
 export const MOTTOS = [
   { id: 'friends', n: 'بنلعب سوا وبنساعد بعض', en: 'We play together and help each other' },
-  { id: 'builders', n: 'بنبني أقوى ممالك', en: 'We build the strongest kingdoms' },
+  { id: 'builders', n: 'بنبني أقوى عوالم', en: 'We build the strongest worlds' },
   { id: 'defend', n: 'بندافع عن أراضينا', en: 'We defend our lands' },
   { id: 'explore', n: 'بنستكشف الأراضي الجديدة', en: 'We explore new lands' },
   { id: 'campaigns', n: 'بنحب الحملات الكبيرة', en: 'We love big campaigns' },
