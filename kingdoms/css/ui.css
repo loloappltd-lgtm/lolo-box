@@ -300,3 +300,7 @@ body.visiting #bAlly{display:none!important}
 #bSet .bimg{width:92%;height:92%;margin:auto;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}#bSet.noimg .bemo{margin:auto}
 /* asset 16: king portrait in the king card (same size and place); the old drawing if the picture can't load */
 #king .av:not(.noimg){border-color:transparent;background:none;overflow:visible}#king .av:not(.noimg) svg{display:none}#king .av .kimg{width:116%;height:116%;margin:-8%;display:block;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}#king .av.noimg .kimg{display:none}
+/* asset 17: XP bar frame (assets/ui/xp_bar.png) with the fill as its own element on top, following the real XP; the old bar if the picture can't load */
+#king .xb:not(.noimg){position:relative;height:auto;width:clamp(60px,9.5vw,96px);aspect-ratio:1024/341;border:0;border-radius:0;background:none;overflow:visible}#king .xb .xbf{display:block;width:100%;height:100%;pointer-events:none}
+#king .xb:not(.noimg) .xtr{position:absolute;left:25.8%;width:69.5%;top:40.4%;height:27.2%;border-radius:99px;overflow:hidden}#king .xb:not(.noimg) #xpB{background:linear-gradient(#ffe680,#ffb21a 60%,#f08a00);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);border-radius:99px}
+#king .xb.noimg .xbf{display:none}#king .xb.noimg .xtr{display:contents}
