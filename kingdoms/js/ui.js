@@ -194,7 +194,7 @@ export class UIManager {
   }
   renderAch() {
     const got = this.g.state.ach;
-    const html = ACHIEVEMENTS.map((a) => { const [c, tt] = a.check(this.g), done = got.includes(a.id); return `<div class="mi ${done ? 'ready' : ''}"><span class="ic">${done ? a.i : '🔒'}</span><div class="tx"><b>${L(a)}</b><small>${costTxt(a.reward)} · ⭐ ${a.xp} XP</small><div class="pr"><i style="width:${done ? 100 : Math.min(100, (c / tt) * 100)}%"></i></div></div><div class="rw">${done ? '🏆' : `<span>${Math.min(c, tt)}/${tt}</span>`}</div></div>`; }).join('');
+    const html = ACHIEVEMENTS.map((a) => { const [c, tt] = a.check(this.g), done = got.includes(a.id); return `<div class="mi ${done ? 'ready' : ''}"><span class="ic">${done ? a.i : '🔒'}</span><div class="tx"><b>${L(a)}</b><small>${costTxt(a.reward)} · ⭐ ${a.xp} XP</small><div class="pr"><i style="width:${done ? 100 : Math.min(100, (c / tt) * 100)}%"></i></div></div><div class="rw">${done ? '<span class="achb"><img src="assets/ui/achievement_badge.png" alt="" draggable="false" onerror="this.parentNode.classList.add(\'noimg\')"><i>🏆</i></span>' : `<span>${Math.min(c, tt)}/${tt}</span>`}</div></div>`; }).join('');
     if (this.lastAch === html) return; this.lastAch = html; $('#ach .list').innerHTML = html;
   }
   // ---------- online ----------
