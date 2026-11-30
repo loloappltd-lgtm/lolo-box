@@ -6,7 +6,8 @@
 // Damage shows in steps: cracks and fallen stones (below 2/3), a lower, tilted, smoking part (below 1/3), then it
 // crumbles into rubble you can walk over (a breach). One hit never makes a part disappear.
 import * as THREE from 'three';
-import { createSiege, tick, progress, SIEGE } from './siege-sim.js';
+import { createSiege, tick, progress, summarize, SIEGE } from './siege-sim.js';
+import { createBattle, tick as tickField, summarize as sumField } from './battle-sim.js';
 import { PARTS, CASTLES } from './data/sieges.js';
 import { loadModel, fitModel } from './models.js';
 import { animTo } from './pack.js';
@@ -25,20 +26,21 @@ export class SiegeView {
     this.root = new THREE.Group(); this.root.position.set(O[0], 0, O[1]); this.root.rotation.y = ANG; game.scene.add(this.root); // sim space
     this.fxRoot = new THREE.Group(); game.scene.add(this.fxRoot); this.shots = []; this.orders = []; this.sel = -1; this.smokeT = 0;
     this.mat = { arrow: new THREE.MeshStandardMaterial({ color: '#7a4a22' }), rock: new THREE.MeshStandardMaterial({ color: '#8f8a82', roughness: 1 }) };
-    this.ground(); this.reset(battle.A); this.castle(); this.camp();
+    this.field = !!battle.field; this.ground(); this.reset(battle.A); if (!this.field) this.castle(); else this.pv = []; this.camp();
   }
   w(x, z) { return [O[0] + F[0] * x + RR[0] * z, O[1] + F[1] * x + RR[1] * z]; }            // sim → world
   s(wx, wz) { const dx = wx - O[0], dz = wz - O[1]; return [dx * F[0] + dz * F[1], dx * RR[0] + dz * RR[1]]; } // world → sim
   // a new simulator + soldiers for this army (the "prepare the army" button can change it before the start)
   reset(A) {
     if (this.vis) for (const u of this.vis) if (u) { this.army.root.remove(u.g); const L = u.team === 'foe' ? this.army.foes : this.army.units, k = L.indexOf(u); if (k >= 0) L.splice(k, 1); }
-    this.data.A = A; this.B = createSiege(this.data.seed, A, this.data.D, this.data.castle); this.ev = 0; this.orders = []; this.sel = -1;
+    this.data.A = A; if (this.data.field) { this.B = createBattle(this.data.seed, A, this.data.D); this.B.parts = []; this.B.flag = [14, 0]; this.B.hold = 0; } else this.B = createSiege(this.data.seed, A, this.data.D, this.data.castle); this.ev = 0; this.orders = []; this.sel = -1;
     this.vis = this.B.units.map((s) => { const [x, z] = this.w(s.x, s.z), u = this.army.spawn(s.type, x, z, s.hp, null, s.side === 'A' ? 'player' : 'foe'); if (u) { u.raid = true; u.yaw = s.side === 'A' ? Math.atan2(F[0], F[1]) : Math.atan2(-F[0], -F[1]); u.g.rotation.y = u.yaw; u.maxHp = s.maxHp; u.hp = s.hp; this.army.setHp(u); } return u; });
     this.prev = this.B.units.map((s) => [s.x, s.z]); if (this.pv) for (const p of this.pv) this.stage(p, true);
   }
   get seconds() { return this.B.t * SIEGE.dt; }
   totals() { const t = { A: [0, 0, 0, 0], D: [0, 0, 0, 0] }; for (const s of this.B.units) { const k = t[s.side]; k[0] += s.hp; k[1] += s.maxHp; k[2] += s.alive ? 1 : 0; k[3]++; } return t; }
-  progress() { return progress(this.B); }
+  progress() { if (this.field) { const D = this.B.units.filter((u) => u.side === 'D'), tot = D.reduce((n, u) => n + u.maxHp, 0) || 1; return Math.round(100 * D.reduce((n, u) => n + u.maxHp - u.hp, 0) / tot); } return progress(this.B); }
+  summary() { if (this.field) { const S = sumField(this.B); return { ...S, parts: [], breaches: [] }; } return summarize(this.B); }
   // ---------- the scene ----------
   ground() {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(130, 100), new THREE.MeshStandardMaterial({ color: '#e3bf7f', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.set(12, -0.02, 0); g.receiveShadow = true; this.root.add(g);
@@ -116,7 +118,7 @@ export class SiegeView {
   start() { this.started = true; if (this.arrow) this.arrow.visible = false; sfx('horn'); }
   order(u, p) { if (this.done) return; const o = { t: this.B.t, u, p }; this.orders.push(o); this.B.orders.push(o); } // applied at the start of the next step (same as the server)
   update(dt) {
-    if (this.started && !this.done) { this.acc += dt * this.speed; while (this.acc >= SIEGE.dt && !this.B.over) { this.acc -= SIEGE.dt; this.prev = this.B.units.map((s) => [s.x, s.z]); tick(this.B); this.events(); } if (this.B.over) { this.done = true; this.acc = SIEGE.dt; this.win(); } }
+    if (this.started && !this.done) { this.acc += dt * this.speed; while (this.acc >= SIEGE.dt && !this.B.over) { this.acc -= SIEGE.dt; this.prev = this.B.units.map((s) => [s.x, s.z]); if (this.field) tickField(this.B); else tick(this.B); this.events(); } if (this.B.over) { this.done = true; this.acc = SIEGE.dt; this.win(); } }
     const k = this.started ? Math.min(1, this.acc / SIEGE.dt) : 1, cam = this.g.cam.cam;
     this.B.units.forEach((s, i) => { const u = this.vis[i]; if (!u || u.state === 'dead') return; const [px, pz] = this.prev[i], x = px + (s.x - px) * k, z = pz + (s.z - pz) * k, [wx, wz] = this.w(x, z);
       const mx = wx - u.g.position.x, mz = wz - u.g.position.z, sp = Math.hypot(mx, mz) / Math.max(dt, 1e-3); u.g.position.set(wx, 0, wz);

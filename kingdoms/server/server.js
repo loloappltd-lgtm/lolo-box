@@ -61,6 +61,9 @@ const simReady = import(pathToFileURL(path.join(__dirname, '..', 'js', 'battle-s
 // castle sieges & the shared territory map (same simulator file as the game: js/siege-sim.js)
 let SIEGES = null; const js = (f) => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
 const siegeReady = Promise.all([js('siege-sim.js'), js('data/sieges.js')]).then(([sim, data]) => { SIEGES = require('./sieges.js')({ DATA, load, store, pushInbox: (...a) => pushInbox(...a), sim, data }); });
+// alliances (Phase 10): field battles with battle-sim.js, castle stages with siege-sim.js
+let ALLY = null; const allyReady = Promise.all([js('battle-sim.js'), js('siege-sim.js'), js('data/alliances.js')]).then(([bsim, ssim, data]) => { ALLY = require('./alliances.js')({ DATA, load, store, all, pushInbox: (...a) => pushInbox(...a), bsim, ssim, data }); });
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
 // ---------- simple rate limit: 120 requests per minute per player ----------
 const hits = new Map();
 function limited(id) { const now = Date.now(), h = hits.get(id) || { t: now, n: 0 }; if (now - h.t > 60000) { h.t = now; h.n = 0; } h.n++; hits.set(id, h); return h.n > 120; }
@@ -76,6 +79,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (parts[0] !== 'api') return send(res, 404, { error: 'not found' }, origin);
     if (parts[1] === 'health') return send(res, 200, { ok: true, dev: DEV }, origin);
+    // admin tools (reports, mute, remove from alliance) — only with the ADMIN_KEY set on the server
+    if (parts[1] === 'admin') { const M = req.method; if (!ADMIN_KEY || req.headers['x-admin-key'] !== ADMIN_KEY) return send(res, 403, { error: 'admin' }, origin); await allyReady; const q = parts.slice(2).join('/'), b = M === 'POST' ? await readBody(req) : {};
+      if (M === 'GET' && q === 'reports') return send(res, 200, { reports: ALLY.admin.reports() }, origin); if (M === 'POST' && q === 'mute') return send(res, 200, ALLY.admin.mute(String(b.player || ''), b.hours), origin);
+      if (M === 'POST' && q === 'kick') return send(res, 200, ALLY.admin.kick(String(b.player || '')), origin); if (M === 'POST' && q === 'close') return send(res, 200, ALLY.admin.close(b.n), origin); return send(res, 404, { error: 'not found' }, origin); }
     const id = playerId((req.headers.authorization || '').replace(/^Bearer\s+/i, '')); if (!id) return send(res, 401, { error: 'login' }, origin);
     if (limited(id)) return send(res, 429, { error: 'slow down' }, origin);
     const me = load(id) || newPlayer(id); dayReset(me); const r = parts.slice(1).join('/'), M = req.method;
@@ -110,6 +117,15 @@ const server = http.createServer(async (req, res) => {
       if (M === 'POST' && q === 'finish') { const b = await readBody(req), r2 = RAIDS.finish(me, b.id, b.retreatAt == null ? null : b.retreatAt); return send(res, r2.code || 200, r2, origin); }
       if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const v = RAIDS.battle(me, parts[3]); return v ? send(res, 200, v, origin) : send(res, 404, { error: 'none' }, origin); }
       return send(res, 404, { error: 'not found' }, origin); }
+    // ---------- alliances ----------
+    if (parts[1] === 'ally') { await allyReady; const q = parts.slice(2).join('/'), body = M === 'POST' ? await readBody(req) : {}; let r2 = null;
+      if (M === 'GET' && q === '') r2 = ALLY.get(me); else if (M === 'GET' && q === 'rank') r2 = { rank: ALLY.ranking() };
+      else if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const b = ALLY.battle(me, parts[3]); r2 = b || { error: 'none', code: 404 }; }
+      else if (M === 'POST') { const f = { create: () => ALLY.create(me, body), request: () => ALLY.request(me, String(body.id || '')), decide: () => ALLY.decide(me, String(body.player || ''), !!body.ok), deputy: () => ALLY.deputy(me, String(body.player || ''), !!body.on),
+          remove: () => ALLY.remove(me, String(body.player || '')), leave: () => ALLY.leave(me), settings: () => ALLY.settings(me, body), chat: () => ALLY.chat(me, body.m), report: () => ALLY.report(me, body.n),
+          'campaign/start': () => ALLY.startCampaign(me, String(body.t || '')), 'campaign/join': () => ALLY.join(me, body.army && typeof body.army === 'object' ? body.army : {}), 'campaign/fight': () => ALLY.fight(me),
+          aid: () => ALLY.aid(me, String(body.to || ''), String(body.res || ''), +body.amount, body.req) }[q]; r2 = f ? f() : null; }
+      if (!r2) return send(res, 404, { error: 'not found' }, origin); return send(res, r2.code || 200, r2, origin); }
     // ---------- territory map & sieges ----------
     if (parts[1] === 'realm' || parts[1] === 'siege') { await siegeReady; const q = parts.slice(1).join('/');
       if (M === 'GET' && q === 'realm') return send(res, 200, SIEGES.view(me), origin);

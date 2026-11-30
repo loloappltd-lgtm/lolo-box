@@ -37,7 +37,7 @@ export class UIManager {
       <div id="cap"></div>
       <div id="side"><button id="bArmy" class="act-btn">⚔️<small>${t('army')}</small></button><button id="bMap" class="act-btn on">🗺️<small>${t('map')}</small></button><button id="bMis" class="act-btn">📜<small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>${t('castle')}</small></button><button id="bAch" class="act-btn">🏆<small>${t('achievements')}</small></button></div>
       <button id="bBuild">🏗️<span>${t('build')}</span></button>
-      <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}">🌍<small>${t('online')}</small><em id="netBadge"></em></button><button id="bRealm" aria-label="${t('realmBtn')}">🗺️<small>${t('realmBtn')}</small></button>
+      <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}">🌍<small>${t('online')}</small><em id="netBadge"></em></button><button id="bRealm" aria-label="${t('realmBtn')}">🗺️<small>${t('realmBtn')}</small></button><button id="bAlly" aria-label="${t('allyBtn')}">🤝<small>${t('allyBtn')}</small></button>
       <div id="net" class="panel"><div class="hd">${t('onlineTitle')}<button class="x" data-x="net">✕</button></div><div class="ntabs"><button data-nt="board" class="on">🏆 ${t('ntBoard')}</button><button data-nt="inbox">📬 ${t('ntInbox')}</button><button data-nt="raid">⚔️ ${t('ntRaid')}</button><button data-nt="name">🏰 ${t('ntName')}</button></div><div class="list"></div></div>
       <div id="visit"></div><div id="raidHud"></div><div id="raidRes" class="modal"></div>
       <div id="camp" class="panel"><div class="hd">${t('campTitle')}<button class="x" data-x="camp">✕</button></div><div class="inc"></div><div class="list"></div></div>
@@ -57,7 +57,7 @@ export class UIManager {
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
     document.body.appendChild(root); this.bind(); if (this.g.playing) this.update();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
@@ -69,6 +69,7 @@ export class UIManager {
     $('#bSet').onclick = () => this.toggle('set', () => this.renderSettings());
     $('#bCamp').onclick = () => this.toggle('camp', () => this.renderCamp());
     $('#bRealm').onclick = () => { if (!g.sui) return; this.closeAll(); sfx('click'); g.sui.openRealm(); };
+    $('#bAlly').onclick = () => { if (!g.aui) return; this.closeAll(); sfx('click'); g.aui.open(); };
     $('#bNet').onclick = () => this.toggle('net', () => this.renderNet(this.nt || 'board'));
     document.querySelectorAll('[data-nt]').forEach((b) => (b.onclick = () => { this.renderNet(b.dataset.nt); sfx('click'); }));
     $('#net').addEventListener('click', (e) => { const v = e.target.closest('[data-visit]'); if (v) { g.visit(v.dataset.visit); return; } const ra = e.target.closest('[data-raid]'); if (ra) { ra.disabled = true; g.startRaid(ra.dataset.raid); return; }

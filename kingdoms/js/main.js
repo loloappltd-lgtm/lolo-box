@@ -29,6 +29,8 @@ import { RaidView } from './raid-view.js';
 import { WildHorses } from './animals.js';
 import { SiegeView } from './siege-view.js';
 import { SiegeUI, st } from './siege-ui.js';
+import { AllianceUI, allyT } from './alliance-ui.js';
+import { allyName } from './data/alliances.js';
 import { Realm, regionById } from './realm.js';
 import { summarize as siegeSummary } from './siege-sim.js';
 import { UNIT_ORDER } from './data/units.js';
@@ -44,7 +46,7 @@ class GameManager {
     // light: a blue sky fill + warm ground bounce, and a strong warm sun for deep, coloured shadows
     sc.add(new THREE.HemisphereLight('#bfe3ff', '#c98a4a', 1.25)); sc.add(new THREE.AmbientLight('#fff1d8', 0.25));
     const sun = new THREE.DirectionalLight('#ffe7bf', 3.1); sun.position.set(-40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); this.sun = sun;
-    this.saver = new SaveManager(); this.net = new Net(); try { const q0 = new URLSearchParams(location.search); this.visitId = q0.get('visit') || null; this.raidId = q0.get('raid') || null; this.siegeRegion = q0.get('siege') || null; } catch (e) {} this.armyMode = false; this.placing = null; this.t = 0; this.uiT = 0; this.saveT = 0;
+    this.saver = new SaveManager(); this.net = new Net(); try { const q0 = new URLSearchParams(location.search); this.visitId = q0.get('visit') || null; this.raidId = q0.get('raid') || null; this.siegeRegion = q0.get('siege') || null; this.allyBattleId = q0.get('allyBattle') || null; } catch (e) {} this.armyMode = false; this.placing = null; this.t = 0; this.uiT = 0; this.saveT = 0;
     this.world = new WorldManager(sc);
     this.cam = new CameraController(r, N * T / 2 - 6);
     this.cam.onTap = (x, y) => this.tap(x, y); this.cam.onBox = (a, b, c, d) => this.box(a, b, c, d); this.cam.boxMode = () => this.armyMode;
@@ -55,12 +57,13 @@ class GameManager {
     this.applyQuality(true); this.ui = new UIManager(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
     this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
     // a visit, or coming back home from one, starts straight away (no start screen)
-    let auto = false; try { const q = new URLSearchParams(location.search); auto = !!this.visitId || !!this.raidId || !!this.siegeRegion || q.get('play') === '1'; if (q.get('play')) { q.delete('play'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) {}
+    let auto = false; try { const q = new URLSearchParams(location.search); auto = !!this.visitId || !!this.raidId || !!this.siegeRegion || !!this.allyBattleId || q.get('play') === '1'; if (q.get('play')) { q.delete('play'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) {}
     if (auto) { const st = document.getElementById('start'); if (st) st.classList.add('off'); this.begin(false); }
     addEventListener('pagehide', () => { this.leaving = true; this.save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
   // start (continue the saved kingdom, or a fresh one)
   async begin(fresh) {
+    if (this.allyBattleId) return this.beginAllyBattle();
     if (this.siegeRegion) return this.beginSiege();
     if (this.raidId) return this.beginRaid();
     if (this.visitId) return this.beginVisit();
@@ -86,7 +89,7 @@ class GameManager {
     this.enemy = new EnemyDirector(this); this.train = new TrainingManager(this); this.horses = new WildHorses(this.scene, this.world, this.bm.center(this.castle));
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(this.fromCloud ? t('cloudLoaded') : saved ? t('welcomeBack') : t('welcome')); music(true);
-    this.realm = new Realm(this.state, this.net); this.sui = new SiegeUI(this); this.siegeRewards();
+    this.realm = new Realm(this.state, this.net); this.sui = new SiegeUI(this); this.aui = new AllianceUI(this); this.siegeRewards();
     this.save(); this.ui.netState(); this.claimRaids();
   }
   // ---------- visiting another kingdom (read-only: nothing here is saved, nothing can be built or moved) ----------
@@ -114,7 +117,7 @@ class GameManager {
   // (retried: right after the game opens a slow phone may be too busy and a request can time out)
   async claimRaids(tries = 3) {
     if (!this.net.me || this.claiming || this.foreign) return; this.claiming = true; let got = null;
-    try { for (let k = 0; k < tries && !got; k++) { try { const items = (await this.net.inbox()).filter((x) => !x.done && ['raidWin', 'raided', 'defended', 'raidLost', 'siegeWin', 'regionLost'].includes(x.kind)); got = items.length ? await this.net.claim(items.map((x) => x.n)) : []; } catch (e) { await new Promise((r) => setTimeout(r, 3000)); } } } finally { this.claiming = false; }
+    try { for (let k = 0; k < tries && !got; k++) { try { const items = (await this.net.inbox()).filter((x) => !x.done && ['raidWin', 'raided', 'defended', 'raidLost', 'siegeWin', 'regionLost', 'aid', 'allyReward', 'allyJoined', 'allyRefused', 'allyRemoved'].includes(x.kind)); got = items.length ? await this.net.claim(items.map((x) => x.n)) : []; } catch (e) { await new Promise((r) => setTimeout(r, 3000)); } } } finally { this.claiming = false; }
     if (!got || !got.length) return;
     const msgs = []; for (const x of got) {
       if (x.kind === 'raidWin') { for (const k in x.loot || {}) this.eco.add(k, x.loot[k]); if (x.xp) this.progress.add(x.xp, 'raid'); msgs.push(t('inRaidWin', { n: kingdomName(x.vs, lang()), l: lootTxt(x.loot), x: x.xp })); }
@@ -122,6 +125,9 @@ class GameManager {
       else if (x.kind === 'defended') { if (x.xp) this.progress.add(x.xp, 'defend'); if (x.gold) this.eco.add('gold', x.gold); msgs.push(t('inDefended', { n: kingdomName(x.vs, lang()), x: x.xp, g: x.gold })); }
       else if (x.kind === 'raidLost') msgs.push(t('inRaidLost', { n: kingdomName(x.vs, lang()) }));
       else if (x.kind === 'siegeWin') { for (const k in x.res || {}) this.eco.add(k, x.res[k]); if (x.xp) this.progress.add(x.xp, 'siege'); const r = regionById(x.region); msgs.push(t('inSiegeWin', { n: r ? L(r) : x.region, l: lootTxt(x.res), x: x.xp || 0 })); }
+      else if (x.kind === 'aid' && ['food', 'wood', 'stone', 'gold'].includes(x.res)) { this.eco.add(x.res, x.amount); msgs.push(t('inAid', { n: kingdomName(x.fromName, lang()), a: lootTxt({ [x.res]: x.amount }) })); }
+      else if (x.kind === 'allyReward') { for (const k in x.res || {}) this.eco.add(k, x.res[k]); if (x.xp) this.progress.add(x.xp, 'alliance'); msgs.push(t(x.top ? 'inAllyTop' : 'inAllyReward', { l: lootTxt(x.res), x: x.xp || 0 })); }
+      else if (x.kind === 'allyJoined') msgs.push(t('inAllyJoined', { n: allyName(x.name, lang()) })); else if (x.kind === 'allyRefused') msgs.push(t('inAllyRefused', { n: allyName(x.name, lang()) })); else if (x.kind === 'allyRemoved') msgs.push(t('inAllyRemoved', { n: allyName(x.name, lang()) }));
       else if (x.kind === 'regionLost') { const r = regionById(x.region); msgs.push(t('inRegionLost', { n: r ? L(r) : x.region, k: kingdomName(x.vs, lang()) })); } }
     msgs.forEach((m, k) => setTimeout(() => this.ui.toast(m), 1200 + k * 3200)); this.save(); this.ui.netState();
   }
@@ -170,6 +176,7 @@ class GameManager {
   // the siege ended on screen, or the child retreated. Online: the server replays it with the same orders and decides.
   async finishSiege(retreat) {
     const V = this.siege; if (!V || this.siegeSent) return; if (!V.started) { if (retreat) this.goHome(); return; } this.siegeSent = true; if (retreat) { V.done = true; V.B.over = 'retreat'; }
+    if (this.siegeData.watch) { const S2 = V.summary(); this.sui.result({ ...S2, result: S2.result === 'time' ? 'lose' : S2.result }, { watch: true }); return; }
     const id = this.siegeRegion, S = siegeSummary(V.B); let res = null, o = {};
     if (!this.siegeData.local) { for (let k = 0; k < 3 && !res; k++) { try { const j = await this.net.siegeFinish(this.siegeData.id, V.orders, retreat ? V.B.t : null); res = j.result; o = { reward: j.result.reward, lostRace: j.result.lostRace }; } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } }
       if (!res) { this.siegeSent = false; this.ui.toast(t('netFail')); return; } }
@@ -190,7 +197,21 @@ class GameManager {
   // offline siege wins: their rewards wait in the save until the kingdom opens (added once, then removed)
   siegeRewards() { const s = this.realm.s; if (s.active) { this.realm.log({ region: s.active.region, result: 'retreat', local: true }); s.active = null; }
     const list = s.pending.splice(0); for (const p of list) { for (const k in p.res || {}) this.eco.add(k, p.res[k]); if (p.xp) this.progress.add(p.xp, 'siege'); const r = regionById(p.region); setTimeout(() => this.ui.toast(t('inSiegeWin', { n: r ? L(r) : p.region, l: lootTxt(p.res), x: p.xp || 0 })), 1500); } }
-  goHome() { const q = new URLSearchParams(location.search); q.delete('visit'); q.delete('raid'); q.delete('siege'); q.set('play', '1'); location.search = q.toString(); }
+  // ---------- alliances ----------
+  siegeHaveHome() { const c = {}; for (const u of this.army.units) if (UNIT_ORDER.includes(u.type)) c[u.type] = (c[u.type] || 0) + 1; return c; }
+  async pushSave() { this.save(); const sv = this.saver.load(); if (sv && this.net.canLogin) await this.net.pushNow(sv).catch(() => {}); }
+  watchAllyBattle(id) { this.save(); const q = new URLSearchParams(location.search); q.set('allyBattle', id); location.search = q.toString(); }
+  // watch an alliance battle the server already fought (field: RaidView; castle: SiegeView) — nothing is saved here
+  async beginAllyBattle() {
+    let b = null; if (this.net.canLogin) { await this.net.hello(); try { b = await this.net.allyBattle(this.allyBattleId); } catch (e) {} } if (!b) { this.ui.toast(t('visitFail')); setTimeout(() => this.goHome(), 1800); return; }
+    const st0 = { moves: 0, built: 0, foodMade: 0, woodMade: 0, missionsDone: 0, wins: 0, maxPop: 0 }; this.state = { res: { food: 0, wood: 0, stone: 0, gold: 0, iron: 0 }, pop: 0, happy: 70, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2, level: 1, xp: 0, ach: [], missions: { claimed: [] }, stats: st0, camp: { captured: [] } };
+    this.foreign = { watch: true }; this.world.root.visible = false; this.scene.background = new THREE.Color('#bfe3ff'); this.progress = new ProgressManager(this.state); this.eco = new EconomyManager(this.state);
+    this.army = new ArmyManager(this.scene, this.world, this.state); try { await this.army.ready; } catch (e) {} this.combat = new CombatSystem(this.scene, this.army); this.sui = new SiegeUI(this); this.ui.siegeToast = () => {};
+    this.siege = new SiegeView(this, { region: 'ally', castle: b.castle || 'test', seed: b.seed, A: b.A, D: b.D, field: b.kind !== 'siege' }); this.siege.watch = true;
+    const [fx, fz] = this.siege.w(b.kind === 'siege' ? 12 : 4, b.kind === 'siege' ? -5 : 0); this.cam.wantZoom = this.cam.zoom = b.kind === 'siege' ? 0.82 : 1.2; this.cam.resize(); this.cam.focus(fx, fz, true);
+    this.playing = true; document.body.classList.add('visiting', 'raiding', 'sieging'); this.sui.hud(allyT('title'), b.kind === 'siege' ? '🏰' : '🏴'); this.sui.running(); this.siegeData = { local: true, watch: true }; this.siege.start(); musicMode('battle'); music(true);
+  }
+  goHome() { const q = new URLSearchParams(location.search); q.delete('visit'); q.delete('raid'); q.delete('siege'); q.delete('allyBattle'); q.set('play', '1'); location.search = q.toString(); }
   visit(id) { this.save(); const q = new URLSearchParams(location.search); q.set('visit', id); location.search = q.toString(); }
   // a gift is paid from YOUR kingdom (read from this device's save while visiting)
   async sendGift(to, res) {

@@ -113,7 +113,7 @@ export class SiegeUI {
   result(r, o = {}) {
     const el = this.el('siegeRes', 'modal'), win = r.result === 'win', V = this.g.siege, N = r.parts ? r.parts.length : 0, n = r.breaches ? r.breaches.length : 0;
     el.innerHTML = `<div class="card ${r.result}"><h2>${st('res_' + r.result)}</h2><p>${st('resArmy', { a: r.attackersLeft, A: r.attackers, d: r.defendersLeft, D: r.defenders, s: r.seconds })}</p><p>${st('resParts', { n, N })}</p>
-      ${win ? (o.reward ? `<p class="big">${st('resReward', { r: resTxt(o.reward.res), x: o.reward.xp })}</p><p class="small">${st('resRewardHome')}</p>` : o.lostRace ? `<p>${st('resLost')}</p>` : `<p>${st('resNoReward')}</p>`) : r.result !== 'retreat' ? `<p class="small">${st('resRetry')}</p>` : ''}
+      ${o.watch ? '' : win ? (o.reward ? `<p class="big">${st('resReward', { r: resTxt(o.reward.res), x: o.reward.xp })}</p><p class="small">${st('resRewardHome')}</p>` : o.lostRace ? `<p>${st('resLost')}</p>` : `<p>${st('resNoReward')}</p>`) : r.result !== 'retreat' ? `<p class="small">${st('resRetry')}</p>` : ''}
       <p class="small">${st('resSafe')}</p>${o.test ? `<p class="small">${st('resTest')}</p>` : ''}<button class="ok" id="srHome">${st('home')}</button></div>`;
     el.classList.add('on'); $('#siegeHud').classList.remove('on'); $('#srHome').onclick = () => this.g.goHome(); sfx(win ? 'level' : 'click'); if (V) V.speed = 1;
   }

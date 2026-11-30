@@ -36,6 +36,11 @@ export class Net {
   siegeStart(region, army) { return this.call('POST', 'siege/start', { region, army }); }
   siegeFinish(id, orders, retreatAt) { return this.call('POST', 'siege/finish', { id, orders, retreatAt: retreatAt == null ? null : retreatAt }); }
   siegeGet(id) { return this.call('GET', 'siege/battle/' + encodeURIComponent(id)); }
+  // alliances (the server checks every role and limit)
+  ally() { return this.call('GET', 'ally'); }
+  allyRank() { return this.call('GET', 'ally/rank').then((j) => j.rank || []); }
+  allyDo(what, body) { return this.call('POST', 'ally/' + what, body || {}); }
+  allyBattle(id) { return this.call('GET', 'ally/battle/' + encodeURIComponent(id)); }
   pushNow(save) { this.lastPush = Date.now(); return this.call('PUT', 'kingdom', { save }); }
   inbox() { return this.call('GET', 'inbox').then((j) => j.items || []); }
   claim(ns) { return this.call('POST', 'inbox/claim', { n: ns }).then((j) => j.items || []); }
