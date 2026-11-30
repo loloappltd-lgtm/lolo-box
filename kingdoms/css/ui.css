@@ -284,3 +284,16 @@ body.visiting #bAlly{display:none!important}
 #side .act-btn .bimg{width:76%;height:auto;aspect-ratio:1;margin:-7px 0 -5px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
 .rico{display:inline-block!important;width:1.25em!important;height:1.25em!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;vertical-align:-.3em;object-fit:contain;pointer-events:none;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
 .res i .rico{width:112%!important;height:112%!important;vertical-align:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+/* asset 05: designed frame (assets/ui/panel_frame/*), tried first on the missions panel only. 9-slice for the frame;
+   the crown, banners and gems are drawn at their own size on top so they never stretch. Added by JS once the picture
+   loads, so without it the panel keeps its old look. */
+#mis.fr{border:0;border-radius:0;box-shadow:none;background:transparent;padding:8px 16px 10px;margin-top:14px;max-height:calc(84vh - 44px);
+  border-image:url(../assets/ui/panel_frame/frame.png) 107 51 118 fill / 53.6px 25.6px 59.2px / 36px 14px 16px stretch;filter:drop-shadow(0 6px 0 rgba(42,31,92,.25))}
+#mis.fr::after{content:'';position:absolute;inset:-36px -14px -16px;pointer-events:none;background:
+  url(../assets/ui/panel_frame/crown.png) center 0/144px 42.4px no-repeat,
+  url(../assets/ui/panel_frame/banner_l.png) left 0 top 46px/30.4px 39px no-repeat,
+  url(../assets/ui/panel_frame/banner_r.png) right 0 top 46px/30.4px 39px no-repeat,
+  url(../assets/ui/panel_frame/gem_l.png) left 3.5px top 90px/19px 21px no-repeat,
+  url(../assets/ui/panel_frame/gem_r.png) right 3.5px top 90px/19px 21px no-repeat,
+  url(../assets/ui/panel_frame/gem_b.png) center bottom 6px/22px 22px no-repeat}
+#mis.fr .list{position:relative;z-index:1}#mis.fr .hd{position:relative;z-index:2}
