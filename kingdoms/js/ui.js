@@ -2,6 +2,7 @@
 // achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
 // level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
 import { RESOURCES } from './data/resources.js';
+import { startResIcons } from './res-icons.js';
 import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.js';
 import { MISSIONS } from './data/missions.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
@@ -55,7 +56,7 @@ export class UIManager {
       <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button id="sCamp" class="ghost">${t('campaignStart')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
       <div id="confirm" class="modal"><div class="box"><p></p><button class="ok" data-c="1">${t('yes')}</button><button class="ghost" data-c="0">${t('no')}</button></div></div>
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
-    document.body.appendChild(root); this.bind(); if (this.g.playing) this.update();
+    document.body.appendChild(root); startResIcons(); this.bind(); if (this.g.playing) this.update();
   }
   closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
