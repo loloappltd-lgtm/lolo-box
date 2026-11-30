@@ -3,6 +3,7 @@
 // in the queue trains for the unit's time (data/units.js), then walks out of the barracks door and joins the army.
 // Tap a waiting soldier in the queue to cancel it and get its cost back. The army has a size limit that grows with the
 // barracks level (data/buildings.js → armyCap). The queue is saved with the barracks.
+import { voice } from './voice.js';
 import { BUILDINGS } from './data/buildings.js';
 import { UNITS, isReady } from './data/units.js';
 import { T, worldToTile, tileToWorld } from './world.js';
@@ -33,7 +34,7 @@ export class TrainingManager {
       const q = b.q; if (!q || !q.length) continue; const it = q[0]; it.t += dt; if (it.t < UNITS[it.type].time) continue;
       const [dx, dz] = this.door(b), f = nearestFree(this.g.world, ...worldToTile(dx, dz), 6); if (!f) continue; const [x, z] = tileToWorld(...f);
       const u = this.g.army.spawn(it.type, x, z); if (!u) continue; q.shift(); u.yaw = 0; u.g.rotation.y = 0;
-      this.g.ui.toast(t('trained', { i: UNITS[it.type].i, n: L(UNITS[it.type]) })); sfx('done'); this.g.save();
+      this.g.ui.toast(t('trained', { i: UNITS[it.type].i, n: L(UNITS[it.type]) })); sfx('done'); voice('ready'); this.g.save();
     }
   }
 }

@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — UIManager: king + level bar, resource bar, mini map, side buttons (army / map / missions / castle /
 // achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
 // level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
+import { voice } from './voice.js';
 import { portrait } from './portraits.js';
 import { RESOURCES } from './data/resources.js';
 import { startResIcons } from './res-icons.js';
@@ -122,7 +123,7 @@ export class UIManager {
   // big cards (level up, land freed) share one window: if one is open the next waits until OK is pressed
   card(render) { this.mq = this.mq || []; if ($('#lvUp').classList.contains('on')) { this.mq.push(render); return; } render(); $('#lvUp').classList.add('on'); }
   nextCard() { $('#lvUp').classList.remove('on'); const n = (this.mq || []).shift(); if (n) setTimeout(() => this.card(n), 250); }
-  levelUp(e) { this.card(() => this.renderLevelUp(e)); sfx('level'); }
+  levelUp(e) { this.card(() => this.renderLevelUp(e)); sfx('level'); setTimeout(() => voice('levelup', { force: true }), 700); }
   renderLevelUp(e) {
     $('#lvUp .box').classList.toggle('pop', !!UIManager.lvPic); // asset 19: designed level-up background, only for a real level up (display only)
     $('#lvUp h2').textContent = t('levelUp'); $('#lvUp .m').textContent = t('levelUpMsg', { l: e.level });

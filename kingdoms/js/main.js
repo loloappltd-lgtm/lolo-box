@@ -37,6 +37,7 @@ import { UNIT_ORDER } from './data/units.js';
 import { GIFT_RES, kingdomName } from './data/social.js';
 import { lang } from './i18n.js';
 import { GemChest } from './gem-chest.js';
+import { voice } from './voice.js';
 const lootTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' })[k]).join(' ') || '—';
 
 class GameManager {
@@ -238,23 +239,23 @@ class GameManager {
     if (this.siege) { const r = this.siege.tap(p.x, p.z, sx, sy); if (r) this.sui.hint(r); return; }
     if (this.foreign) { const b = this.bm.at(p.x, p.z); if (b) this.ui.openInfo(b); else this.ui.closeInfo(); return; } // visiting: look only
     if (this.placing) { const [i, j] = worldToTile(p.x, p.z), d = BUILDINGS[this.placing]; this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); return; }
-    if (!this.armyMode && this.chest && this.chest.hit(p.x, p.z)) { const n = this.chest.collect(); if (n) { this.ui.toast(t('gemGot', { n })); sfx('coin'); this.ui.update(); this.save(); } return; } // daily gem chest
+    if (!this.armyMode && this.chest && this.chest.hit(p.x, p.z)) { const n = this.chest.collect(); if (n) { this.ui.toast(t('gemGot', { n })); sfx('coin'); voice('gems', { force: true }); this.ui.update(); this.save(); } return; } // daily gem chest
     const u = this.army.pick(this.cam, sx, sy), foe = this.army.foes.length ? this.army.pick(this.cam, sx, sy, this.army.foes) : null;
-    if (this.armyMode && foe && (this.army.sel.size || this.attackArmed)) { if (!this.army.sel.size) { this.ui.toast(t('selFirst')); return; } this.attackArmed = false; const n = this.combat.attack([...this.army.sel], foe); if (n) this.ui.toast(t('attacking', { n, e: L(foe.d) })); this.ui.armyState(true); return; }
+    if (this.armyMode && foe && (this.army.sel.size || this.attackArmed)) { if (!this.army.sel.size) { this.ui.toast(t('selFirst')); return; } this.attackArmed = false; const n = this.combat.attack([...this.army.sel], foe); if (n) { this.ui.toast(t('attacking', { n, e: L(foe.d) })); voice('attack', { force: true }); } this.ui.armyState(true); return; }
     if (foe && !u) { this.ui.toast(t('foeInfo', { n: L(foe.d), a: Math.round(foe.hp), b: foe.maxHp })); if (!this.armyMode) return; }
     if (this.armyMode && this.attackArmed && !u) { this.ui.toast(t('pickFoe')); return; }
-    if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true); sfx('click'); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; sfx('click'); } else { this.ui.toast(t('cantGo')); sfx('error'); } } return; }
-    if (u) { this.ui.closeAll(); this.setArmyMode(true); this.army.select([u], false); this.ui.armyState(true); sfx('click'); return; }
+    if (this.armyMode) { if (u) { this.army.select([u], false); this.ui.armyState(true); sfx('click'); voice('select'); return; } if (this.army.sel.size) { if (this.army.moveTo(p.x, p.z)) { this.marker(p.x, p.z); this.state.stats.moves++; sfx('click'); voice('move'); } else { this.ui.toast(t('cantGo')); sfx('error'); } } return; }
+    if (u) { this.ui.closeAll(); this.setArmyMode(true); this.army.select([u], false); this.ui.armyState(true); sfx('click'); voice('select'); return; }
     const b = this.bm.at(p.x, p.z); if (b) this.ui.openInfo(b); else this.ui.closeInfo();
   }
-  box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); this.ui.armyState(true); if (!list.length) this.ui.toast(t('noUnits')); }
+  box(x0, y0, x1, y1) { const list = this.army.inBox(this.cam, x0, y0, x1, y1); this.army.select(list, false); if (list.length) voice('select'); this.ui.armyState(true); if (!list.length) this.ui.toast(t('noUnits')); }
   marker(x, z) { const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.6, 20), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); this.scene.add(m); this.marks = (this.marks || []).concat({ m, t: 0 }); }
   setArmyMode(on) { const was = this.armyMode; this.armyMode = on; this.attackArmed = false; if (!on) this.army && this.army.clear(); this.ui.armyState(on); if (on && !was && this.army && this.army.units.length) { let x = 0, z = 0; for (const u of this.army.units) { x += u.g.position.x; z += u.g.position.z; } const n = this.army.units.length; this.cam.focus(x / n, z / n + 3); } } // bring the army into view, above the army panel
   selectAll() { this.army.select(this.army.units, false); this.ui.armyState(true); }
   armyStop() { const n = this.army.sel.size; if (!n) return; this.army.stop(); this.combat.order([...this.army.sel], 'stop'); this.attackArmed = false; this.ui.toast(t('stopped', { n })); sfx('click'); }
   // battle buttons: attack waits for a tap on an enemy, defend holds the spot, retreat runs to the castle
   armyAttack() { if (!this.army.sel.size) { this.ui.toast(t('selFirst')); sfx('error'); return; } if (!this.army.foes.length) { this.ui.toast(t('pickFoe')); } this.attackArmed = !this.attackArmed; this.ui.armyState(true); sfx('click'); }
-  armyDefend() { const l = [...this.army.sel]; if (!l.length) { this.ui.toast(t('selFirst')); sfx('error'); return; } this.attackArmed = false; this.combat.order(l, 'defend'); this.ui.toast(t('defending', { n: l.length })); this.ui.armyState(true); sfx('click'); }
+  armyDefend() { const l = [...this.army.sel]; if (!l.length) { this.ui.toast(t('selFirst')); sfx('error'); return; } this.attackArmed = false; this.combat.order(l, 'defend'); this.ui.toast(t('defending', { n: l.length })); this.ui.armyState(true); sfx('click'); voice('defend', { force: true }); }
   // practice battle: a red squad that only defends (no enemy AI yet). Fallen soldiers come back when it ends.
   togglePractice() { if (this.practice) { this.endPractice(t('practiceOff')); return; }
     const [gx, gz] = this.gate(), W = this.world; let spot = null;
@@ -292,7 +293,7 @@ class GameManager {
     else if (this.playing && this.foreign) { this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.5) { this.uiT = 0; if (document.querySelector('#mini.on')) this.ui.drawMap(); } } // visiting: only animation (+ the mini map)
     else if (this.playing) {
       this.eco.tick(dt); this.pop.tick(dt);
-      for (const b of this.bm.tick(dt, this.t, this.cam.cam)) { this.ui.toast(b.upgraded ? t('upgraded', { n: L(BUILDINGS[b.type]), l: b.level + 1 }) : t('built', { n: L(BUILDINGS[b.type]) })); sfx('done'); if (b.upgraded) this.progress.add(XP.upgrade, 'upgrade'); else { this.state.stats.built++; this.progress.add(XP.build + XP.perSize * BUILDINGS[b.type].size, 'build'); } }
+      for (const b of this.bm.tick(dt, this.t, this.cam.cam)) { this.ui.toast(b.upgraded ? t('upgraded', { n: L(BUILDINGS[b.type]), l: b.level + 1 }) : t('built', { n: L(BUILDINGS[b.type]) })); sfx('done'); voice('built'); if (b.upgraded) this.progress.add(XP.upgrade, 'upgrade'); else { this.state.stats.built++; this.progress.add(XP.build + XP.perSize * BUILDINGS[b.type].size, 'build'); } }
       this.state.stats.maxPop = Math.max(this.state.stats.maxPop, this.state.pop);
       if ((this.achT = (this.achT || 0) + dt) > 1) { this.achT = 0; this.progress.checkAchievements(this); }
       for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
