@@ -325,3 +325,5 @@ body.visiting #bAlly{display:none!important}
 /* asset 23: alliance button picture, also in the alliance panel title */
 #bAlly .bimg{width:36px;height:36px;margin:-6px -5px -6px -2px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}[dir=ltr] #bAlly .bimg{margin:-6px -2px -6px -5px}
 #ally .hd .ahd{width:34px;height:34px;object-fit:contain;vertical-align:middle;margin:-6px 0}
+/* asset 24: world map (lands) button picture */
+#bRealm .bimg{width:36px;height:36px;margin:-6px -5px -6px -2px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}[dir=ltr] #bRealm .bimg{margin:-6px -2px -6px -5px}
