@@ -5,6 +5,7 @@
 // the 3D scene (the small "+5" that pops over a building) stay as they are.
 export const RES_ICONS = {
   '🪙': { id: 'gold', src: 'assets/resources/res_gold.png' },
+  '⛓️': { id: 'iron', src: 'assets/resources/res_iron.png' },
   '🪨': { id: 'stone', src: 'assets/resources/res_stone.png' },
   '🪵': { id: 'wood', src: 'assets/resources/res_wood.png' },
   '🍞': { id: 'food', src: 'assets/resources/res_food.png' },
