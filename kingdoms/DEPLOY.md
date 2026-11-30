@@ -25,3 +25,10 @@ set +H; cd /root/lolo-box-repo && bash kingdoms/tools/deploy/promote-production.
 ```
 Copies the tested staging build to `/home/backend/public/games/lolo-kingdoms/`, keeps a dated backup in `/root/lolo-kingdoms-backups/`.
 Rollback: `bash kingdoms/tools/deploy/rollback-production.sh`. Adding the game to the app (`game_url`) is a separate step in the admin panel.
+
+## Arabic voice-over (ElevenLabs) on staging
+On the server console (the key is typed, not shown or saved):
+```
+set +H; cd /root/lolo-box-repo && git fetch -q origin && git reset -q --hard origin/main && read -rs -p "ElevenLabs key: " K && echo && ELEVENLABS_API_KEY="$K" bash kingdoms/tools/voice/make-voices.sh; unset K; bash kingdoms/tools/deploy/deploy-staging.sh
+```
+Makes `kingdoms/assets/voice/ar/*.mp3` in the server's repo clone (lines already made are skipped; `FORCE=1` remakes them), then publishes staging.

@@ -24,3 +24,5 @@ A missing file is skipped (no error), so lines can be added one by one.
 | levelup_1.mp3 | level up | مستوى جديد! برافو يا ملك! |
 | gems_1.mp3 | gem chest opened | واو! جواهر! |
 | win_1.mp3 | (reserved) battle won | كسبنا المعركة! |
+
+On the server the lines can be made automatically with ElevenLabs (Egyptian voice): `kingdoms/tools/voice/make-voices.sh` (the owner types the key; see DEPLOY.md).
