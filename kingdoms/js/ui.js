@@ -36,7 +36,7 @@ export class UIManager {
         <div id="king"><div class="av">${KING_SVG}</div><div class="lv"><b id="lvT">${t('level')} 1</b><div class="xb"><i id="xpB"></i></div><small id="xpT">0/0</small></div></div></div>
       <div id="cap"></div>
       <div id="side"><button id="bArmy" class="act-btn">⚔️<small>${t('army')}</small></button><button id="bMap" class="act-btn on">🗺️<small>${t('map')}</small></button><button id="bMis" class="act-btn">📜<small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>${t('castle')}</small></button><button id="bAch" class="act-btn">🏆<small>${t('achievements')}</small></button></div>
-      <button id="bBuild">🏗️<span>${t('build')}</span></button>
+      <button id="bBuild"><img class="bimg" src="assets/ui/btn_build.png" alt="" draggable="false"><i class="bemo">🏗️</i><span>${t('build')}</span></button>
       <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}">🌍<small>${t('online')}</small><em id="netBadge"></em></button><button id="bRealm" aria-label="${t('realmBtn')}">🗺️<small>${t('realmBtn')}</small></button><button id="bAlly" aria-label="${t('allyBtn')}">🤝<small>${t('allyBtn')}</small></button>
       <div id="net" class="panel"><div class="hd">${t('onlineTitle')}<button class="x" data-x="net">✕</button></div><div class="ntabs"><button data-nt="board" class="on">🏆 ${t('ntBoard')}</button><button data-nt="inbox">📬 ${t('ntInbox')}</button><button data-nt="raid">⚔️ ${t('ntRaid')}</button><button data-nt="name">🏰 ${t('ntName')}</button></div><div class="list"></div></div>
       <div id="visit"></div><div id="raidHud"></div><div id="raidRes" class="modal"></div>
@@ -61,6 +61,8 @@ export class UIManager {
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
+    // picture buttons (assets/ui): if a picture can't load, the button shows its emoji instead
+    for (const im of document.querySelectorAll('img.bimg')) { const bad = () => im.parentNode.classList.add('noimg'); im.addEventListener('error', bad); if (im.complete && !im.naturalWidth) bad(); }
     $('#bBuild').onclick = () => { g.setArmyMode(false); g.cancelPlace(); this.toggle('menu', () => this.showCat(this.cat || 'homes')); };
     $('#bArmy').onclick = () => { this.closeAll(); g.cancelPlace(); g.setArmyMode(!g.armyMode); sfx('click'); };
     $('#bHome').onclick = () => { g.focusCastle(); sfx('click'); };
