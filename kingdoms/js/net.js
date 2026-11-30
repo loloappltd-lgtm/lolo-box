@@ -1,7 +1,7 @@
 // LOLO KINGDOMS — Net: talks to the multiplayer server (kingdoms/server). Everything online is optional: without the
 // Lolo token or without internet the game plays offline exactly as before.
 // Server address: same site at /kingdoms-api (behind nginx) — or http://localhost:8790 while testing on this computer.
-const TIMEOUT = 6000;
+const TIMEOUT = 12000; // generous: a phone can be busy for a few seconds right after the game opens
 function token() { try { return new URLSearchParams(location.search).get('token') || ''; } catch (e) { return ''; } }
 function base() { try { const o = localStorage.getItem('lolo_kingdoms_mp'); if (o) return o; } catch (e) {} return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8790/api' : '/kingdoms-api/api'; }
 export class Net {
@@ -25,6 +25,12 @@ export class Net {
   kingdom(id) { return this.call('GET', 'kingdom/' + encodeURIComponent(id)); }
   gift(to, res) { return this.call('POST', 'gift', { to, res }); }
   emote(to, e) { return this.call('POST', 'emote', { to, e }); }
+  // raids (the server decides the battle; the game only says when the attacker retreated)
+  raidTargets() { return this.call('GET', 'raid/targets'); }
+  raidStart(target) { return this.call('POST', 'raid/start', { target }); }
+  raidBattle(id) { return this.call('GET', 'raid/battle/' + encodeURIComponent(id)); }
+  raidFinish(id, retreatAt) { return this.call('POST', 'raid/finish', { id, retreatAt: retreatAt == null ? null : retreatAt }); }
+  pushNow(save) { this.lastPush = Date.now(); return this.call('PUT', 'kingdom', { save }); }
   inbox() { return this.call('GET', 'inbox').then((j) => j.items || []); }
   claim(ns) { return this.call('POST', 'inbox/claim', { n: ns }).then((j) => j.items || []); }
 }

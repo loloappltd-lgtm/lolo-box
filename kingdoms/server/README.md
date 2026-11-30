@@ -25,5 +25,8 @@ Same site, path `/kingdoms-api/` (e.g. nginx `location /kingdoms-api/ { proxy_pa
 ## Data
 One JSON file per player in `DATA_DIR/players/` (written atomically). Back this folder up. No real names, emails or phone numbers are stored — only the account id from the token, the chosen word numbers, the kingdom save and the inbox.
 
-## Not done yet (next stages)
-Attacking other kingdoms (stage 2) and live battles (stage 3). Nothing is deployed: putting this on the Lolo server needs the owner's approval.
+## Stage 2: kingdom raids (prototype)
+Attack kingdoms of similar strength; the defender's saved army defends even when offline; the server re-runs the shared simulator (`js/battle-sim.js`) and decides the result. Rules, limits and protections: see `RAIDS.md`. Tests: `node test-raids.js` (two test accounts).
+
+## Not done yet
+Live battles (stage 3). Nothing is deployed: putting this on the Lolo server needs the owner's approval.

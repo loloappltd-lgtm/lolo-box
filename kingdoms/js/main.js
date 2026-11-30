@@ -25,7 +25,10 @@ import { nearestFree, findPath } from './path.js';
 import { loadManifest } from './models.js';
 import { createPost } from './post.js';
 import { Net } from './net.js';
-import { GIFT_RES } from './data/social.js';
+import { RaidView } from './raid-view.js';
+import { GIFT_RES, kingdomName } from './data/social.js';
+import { lang } from './i18n.js';
+const lootTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' })[k]).join(' ') || '—';
 
 class GameManager {
   constructor() {
@@ -35,7 +38,7 @@ class GameManager {
     // light: a blue sky fill + warm ground bounce, and a strong warm sun for deep, coloured shadows
     sc.add(new THREE.HemisphereLight('#bfe3ff', '#c98a4a', 1.25)); sc.add(new THREE.AmbientLight('#fff1d8', 0.25));
     const sun = new THREE.DirectionalLight('#ffe7bf', 3.1); sun.position.set(-40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); this.sun = sun;
-    this.saver = new SaveManager(); this.net = new Net(); try { this.visitId = new URLSearchParams(location.search).get('visit') || null; } catch (e) {} this.armyMode = false; this.placing = null; this.t = 0; this.uiT = 0; this.saveT = 0;
+    this.saver = new SaveManager(); this.net = new Net(); try { const q0 = new URLSearchParams(location.search); this.visitId = q0.get('visit') || null; this.raidId = q0.get('raid') || null; } catch (e) {} this.armyMode = false; this.placing = null; this.t = 0; this.uiT = 0; this.saveT = 0;
     this.world = new WorldManager(sc);
     this.cam = new CameraController(r, N * T / 2 - 6);
     this.cam.onTap = (x, y) => this.tap(x, y); this.cam.onBox = (a, b, c, d) => this.box(a, b, c, d); this.cam.boxMode = () => this.armyMode;
@@ -46,12 +49,13 @@ class GameManager {
     this.applyQuality(true); this.ui = new UIManager(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
     this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
     // a visit, or coming back home from one, starts straight away (no start screen)
-    let auto = false; try { const q = new URLSearchParams(location.search); auto = !!this.visitId || q.get('play') === '1'; if (q.get('play')) { q.delete('play'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) {}
+    let auto = false; try { const q = new URLSearchParams(location.search); auto = !!this.visitId || !!this.raidId || q.get('play') === '1'; if (q.get('play')) { q.delete('play'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) {}
     if (auto) { const st = document.getElementById('start'); if (st) st.classList.add('off'); this.begin(false); }
     addEventListener('pagehide', () => { this.leaving = true; this.save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
   // start (continue the saved kingdom, or a fresh one)
   async begin(fresh) {
+    if (this.raidId) return this.beginRaid();
     if (this.visitId) return this.beginVisit();
     if (fresh) this.saver.clear(); let saved = fresh ? null : this.saver.load();
     // online: the newer of this device's save and the cloud save wins (play on any phone)
@@ -75,11 +79,44 @@ class GameManager {
     this.enemy = new EnemyDirector(this); this.train = new TrainingManager(this);
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(this.fromCloud ? t('cloudLoaded') : saved ? t('welcomeBack') : t('welcome')); music(true);
-    this.save(); this.ui.netState();
+    this.save(); this.ui.netState(); this.claimRaids();
   }
   // ---------- visiting another kingdom (read-only: nothing here is saved, nothing can be built or moved) ----------
-  async beginVisit() {
-    let k = null; if (this.net.canLogin) { await this.net.hello(); try { k = await this.net.kingdom(this.visitId); } catch (e) {} }
+  // ---------- raid: the defender's kingdom, both armies, the battle (the server decides it) ----------
+  async beginRaid() {
+    let b = null; if (this.net.canLogin) { await this.net.hello(); try { b = await this.net.raidBattle(this.raidId); } catch (e) {} }
+    if (!b) { this.ui.toast(t('visitFail')); setTimeout(() => this.goHome(), 1800); return; }
+    await this.beginVisit({ id: b.def.id, name: b.def.name, level: b.def.level, power: b.def.power, freed: 0, buildings: b.def.buildings, units: {} }, true);
+    if (b.status === 'done') { this.ui.raidResult(b.result, true); return; } // already finished (e.g. on the other phone)
+    const [gx, gz] = this.gate(); this.raid = new RaidView(this, b, [gx, gz + 14], [0, -1]); this.raidData = b;
+    this.cam.wantZoom = this.cam.zoom = 1.25; this.cam.resize(); this.cam.focus(gx, gz + 12, true); this.ui.raidHud(b); music(true);
+  }
+  // the battle ended on screen, or the child pressed retreat: ask the server for the official result (only once)
+  async finishRaid(retreat) {
+    const R = this.raid; if (!R || this.raidSent) return; this.raidSent = true; if (retreat) { R.done = true; R.B.over = 'retreat'; }
+    let res = null; for (let k = 0; k < 3 && !res; k++) { try { res = (await this.net.raidFinish(this.raidData.id, retreat ? R.B.t : null)).result; } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } }
+    if (!res) { this.raidSent = false; this.ui.toast(t('netFail')); return; } this.ui.raidResult(res);
+  }
+  async startRaid(id) {
+    if (!this.net.me || !this.net.me.name) { this.ui.toast(t('needName')); return; }
+    try { this.save(); const s = this.saver.load(); if (s) await this.net.pushNow(s).catch(() => {}); const r = await this.net.raidStart(id); const q = new URLSearchParams(location.search); q.delete('visit'); q.set('raid', r.battle.id); location.search = q.toString(); }
+    catch (e) { this.ui.toast(t('raidWhy_' + (e.message || 'x')) !== 'raidWhy_' + (e.message || 'x') ? t('raidWhy_' + e.message) : t('netFail')); sfx('error'); }
+  }
+  // results of raids (yours and on you) arrive in the inbox; your game applies them once, when it opens
+  // (retried: right after the game opens a slow phone may be too busy and a request can time out)
+  async claimRaids(tries = 3) {
+    if (!this.net.me || this.claiming || this.foreign) return; this.claiming = true; let got = null;
+    try { for (let k = 0; k < tries && !got; k++) { try { const items = (await this.net.inbox()).filter((x) => !x.done && ['raidWin', 'raided', 'defended', 'raidLost'].includes(x.kind)); got = items.length ? await this.net.claim(items.map((x) => x.n)) : []; } catch (e) { await new Promise((r) => setTimeout(r, 3000)); } } } finally { this.claiming = false; }
+    if (!got || !got.length) return;
+    const msgs = []; for (const x of got) {
+      if (x.kind === 'raidWin') { for (const k in x.loot || {}) this.eco.add(k, x.loot[k]); if (x.xp) this.progress.add(x.xp, 'raid'); msgs.push(t('inRaidWin', { n: kingdomName(x.vs, lang()), l: lootTxt(x.loot), x: x.xp })); }
+      else if (x.kind === 'raided') { for (const k in x.lost || {}) this.state.res[k] = Math.max(0, (this.state.res[k] || 0) - x.lost[k]); msgs.push(t('inRaided', { n: kingdomName(x.vs, lang()), l: lootTxt(x.lost) })); }
+      else if (x.kind === 'defended') { if (x.xp) this.progress.add(x.xp, 'defend'); if (x.gold) this.eco.add('gold', x.gold); msgs.push(t('inDefended', { n: kingdomName(x.vs, lang()), x: x.xp, g: x.gold })); }
+      else if (x.kind === 'raidLost') msgs.push(t('inRaidLost', { n: kingdomName(x.vs, lang()) })); }
+    msgs.forEach((m, k) => setTimeout(() => this.ui.toast(m), 1200 + k * 3200)); this.save(); this.ui.netState();
+  }
+  async beginVisit(pre, raid) {
+    let k = pre || null; if (!k && this.net.canLogin) { await this.net.hello(); try { k = await this.net.kingdom(this.visitId); } catch (e) {} }
     if (!k) { this.ui.toast(t('visitFail')); setTimeout(() => this.goHome(), 1800); return; }
     this.foreign = k; const st = { moves: 0, built: 0, foodMade: 0, woodMade: 0, missionsDone: 0, wins: 0, maxPop: 0 };
     this.state = { res: { food: 0, wood: 0, stone: 0, gold: 0, iron: 0 }, pop: k.pop || 0, happy: 70, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2, level: k.level, xp: 0, ach: [], missions: { claimed: [] }, stats: st, camp: { captured: [] } };
@@ -89,10 +126,10 @@ class GameManager {
     this.castle = this.state.buildings.find((b) => b.type === 'castle'); if (!this.castle) { const [ci, cj] = this.world.CASTLE; this.bm.add('castle', ci, cj, { progress: 1 }); this.castle = this.state.buildings.find((b) => b.type === 'castle'); }
     this.army = new ArmyManager(this.scene, this.world, this.state); try { await this.army.ready; } catch (e) {}
     this.combat = new CombatSystem(this.scene, this.army); this.vill = new VillagerManager(this.scene, this.world, this.state, this.bm, this.army); this.vill.ready.catch(() => {});
-    const list = []; for (const ty of ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult']) for (let n = 0; n < Math.min(30, (k.units || {})[ty] || 0); n++) list.push(ty); this.spawnNear(list);
-    this.focusCastle(true); this.pop.assign(); this.playing = true; document.body.classList.add('visiting'); this.ui.visitBar(k); music(true);
+    const list = []; for (const ty of ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult']) for (let n = 0; n < Math.min(30, (k.units || {})[ty] || 0); n++) list.push(ty); if (!raid) this.spawnNear(list);
+    this.focusCastle(true); this.pop.assign(); this.playing = true; document.body.classList.add('visiting'); if (raid) document.body.classList.add('raiding'); else { this.ui.visitBar(k); music(true); }
   }
-  goHome() { const q = new URLSearchParams(location.search); q.delete('visit'); q.set('play', '1'); location.search = q.toString(); }
+  goHome() { const q = new URLSearchParams(location.search); q.delete('visit'); q.delete('raid'); q.set('play', '1'); location.search = q.toString(); }
   visit(id) { this.save(); const q = new URLSearchParams(location.search); q.set('visit', id); location.search = q.toString(); }
   // a gift is paid from YOUR kingdom (read from this device's save while visiting)
   async sendGift(to, res) {
@@ -160,7 +197,8 @@ class GameManager {
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;
     this.cam.update(dt); this.world.tick(this.t);
-    if (this.playing && this.foreign) { this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.5) { this.uiT = 0; if (document.querySelector('#mini.on')) this.ui.drawMap(); } } // visiting: only animation (+ the mini map)
+    if (this.playing && this.raid) { this.raid.update(dt); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.2) { this.uiT = 0; this.ui.raidHudUpdate(); } if (this.raid.done && !this.raidSent) this.finishRaid(false); } // raid: the battle view
+    else if (this.playing && this.foreign) { this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.5) { this.uiT = 0; if (document.querySelector('#mini.on')) this.ui.drawMap(); } } // visiting: only animation (+ the mini map)
     else if (this.playing) {
       this.eco.tick(dt); this.pop.tick(dt);
       for (const b of this.bm.tick(dt, this.t, this.cam.cam)) { this.ui.toast(b.upgraded ? t('upgraded', { n: L(BUILDINGS[b.type]), l: b.level + 1 }) : t('built', { n: L(BUILDINGS[b.type]) })); sfx('done'); if (b.upgraded) this.progress.add(XP.upgrade, 'upgrade'); else { this.state.stats.built++; this.progress.add(XP.build + XP.perSize * BUILDINGS[b.type].size, 'build'); } }
@@ -175,7 +213,7 @@ class GameManager {
       if (this.practice && !this.practice.over) { if (!this.army.foes.some((u) => u.group === 'practice')) { this.practice.over = true; sfx('level'); setTimeout(() => this.endPractice(t('practiceWin')), 1600); } else if (!this.army.units.length) { this.practice.over = true; setTimeout(() => this.endPractice(t('practiceLose')), 1600); } } if (this.vill) this.vill.tick(dt, this.t);
       if (this.marks) this.marks = this.marks.filter((k) => { k.t += dt; k.m.scale.setScalar(1 + k.t * 2); k.m.material.opacity = 1 - k.t / 0.8; if (k.t > 0.8) { this.scene.remove(k.m); return false; } return true; });
       if ((this.uiT += dt) > 0.4) { this.uiT = 0; this.ui.update(); }
-      if ((this.netT = (this.netT || 0) + dt) > 60) { this.netT = 0; if (this.net.canLogin) this.net.hello().then(() => this.ui.netState()); } // new gifts / messages
+      if ((this.netT = (this.netT || 0) + dt) > 60) { this.netT = 0; if (this.net.canLogin) this.net.hello().then(() => { this.ui.netState(); if (this.net.me && this.net.me.unread) this.claimRaids(1); }); } // new gifts / messages, and raid results
       if ((this.saveT += dt) > 10) { this.saveT = 0; this.save(); }
     }
     const c = this.cam.target; this.sun.position.set(c.x - 30, 60, c.z + 22); this.sun.target.position.copy(c);

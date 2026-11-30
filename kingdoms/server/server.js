@@ -9,7 +9,7 @@
 // fixed list of emojis/phrases, gifts are a fixed amount with daily limits. Real names / emails are never stored.
 //
 // Storage: one JSON file per player in DATA_DIR (default ./data), written atomically.
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), { pathToFileURL } = require('url');
 
 const PORT = +process.env.PORT || 8790, DATA = process.env.DATA_DIR || path.join(__dirname, 'data'), SECRET = process.env.LOLO_JWT_SECRET || '', DEV = process.env.MP_DEV === '1';
 const ORIGINS = (process.env.ALLOW_ORIGINS || 'http://localhost:8765,http://127.0.0.1:8765').split(',').map((s) => s.trim()).filter(Boolean);
@@ -55,6 +55,9 @@ const publicOf = (p) => ({ id: p.id, name: p.name, ...(p.pub || summary(null)), 
 // ---------- leaderboard (cached, rebuilt at most every 30 s) ----------
 const board = { list: [], at: 0, dirty: true };
 function leaderboard() { if (board.dirty || Date.now() - board.at > 30000) { board.list = all().filter((p) => p.name && p.pub).map((p) => ({ id: p.id, name: p.name, level: p.pub.level, power: p.pub.power, freed: p.pub.freed })).sort((a, b) => b.power - a.power || a.id.localeCompare(b.id)); board.at = Date.now(); board.dirty = false; } return board.list; }
+// ---------- raids (stage 2): the shared battle simulator is an ES module in js/ — loaded once at start ----------
+let RAIDS = null;
+const simReady = import(pathToFileURL(path.join(__dirname, '..', 'js', 'battle-sim.js')).href).then((sim) => { RAIDS = require('./raids.js')({ DATA, load, store, all, pushInbox: (...a) => pushInbox(...a), summary, sim }); });
 // ---------- simple rate limit: 120 requests per minute per player ----------
 const hits = new Map();
 function limited(id) { const now = Date.now(), h = hits.get(id) || { t: now, n: 0 }; if (now - h.t > 60000) { h.t = now; h.n = 0; } h.n++; hits.set(id, h); return h.n > 120; }
@@ -96,6 +99,14 @@ const server = http.createServer(async (req, res) => {
       if (!o || !o.name || !me.name) return send(res, 400, { error: 'who' }, origin); if (!EMOTES.includes(b.e)) return send(res, 400, { error: 'emote' }, origin);
       if (me.sent.e >= EMOTE_LIMIT.perDay || (me.sent.emotes[to] || 0) >= EMOTE_LIMIT.perTargetPerDay) return send(res, 429, { error: 'emotes' }, origin);
       me.sent.e++; me.sent.emotes[to] = (me.sent.emotes[to] || 0) + 1; store(me); pushInbox(o, { kind: 'emote', from: me.id, fromName: me.name, e: b.e }); store(o); return send(res, 200, { ok: true }, origin); }
+    // ---------- raids ----------
+    if (parts[1] === 'raid') { await simReady; const q = parts.slice(2).join('/');
+      if (M === 'GET' && q === 'targets') return send(res, 200, { targets: RAIDS.targets(me), rules: { shieldAfterLoss: RAIDS.RULES.shieldAfterLoss, lootShare: RAIDS.RULES.lootShare, lootCap: RAIDS.RULES.lootCap }, ...RAIDS.status(me) }, origin);
+      if (M === 'GET' && q === 'status') return send(res, 200, RAIDS.status(me), origin);
+      if (M === 'POST' && q === 'start') { const b = await readBody(req), r2 = RAIDS.start(me, b.target); return send(res, r2.code || 200, r2, origin); }
+      if (M === 'POST' && q === 'finish') { const b = await readBody(req), r2 = RAIDS.finish(me, b.id, b.retreatAt == null ? null : b.retreatAt); return send(res, r2.code || 200, r2, origin); }
+      if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const v = RAIDS.battle(me, parts[3]); return v ? send(res, 200, v, origin) : send(res, 404, { error: 'none' }, origin); }
+      return send(res, 404, { error: 'not found' }, origin); }
     if (M === 'GET' && r === 'inbox') return send(res, 200, { items: me.inbox.slice().reverse() }, origin);
     // claim: marks items done; gifts are returned once so the game adds them (a second claim returns nothing)
     if (M === 'POST' && r === 'inbox/claim') { const b = await readBody(req), want = new Set((b.n || []).map(Number)), got = []; for (const x of me.inbox) if (want.has(x.n) && !x.done) { x.done = true; got.push(x); } store(me); return send(res, 200, { items: got }, origin); }

@@ -8,6 +8,7 @@ import { ACHIEVEMENTS } from './data/achievements.js';
 import { UNITS, UNIT_ORDER, isReady } from './data/units.js';
 import { BUILDINGS as BD } from './data/buildings.js';
 import { NAME_A, NAME_B, EMOTES, GIFT_RES, kingdomName } from './data/social.js';
+const lootLine = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' })[k]).join(' ') || '—';
 import { N, T } from './world.js';
 import { TERRITORIES, CAMP } from './data/campaign.js';
 import { t, L, lang, setLang } from './i18n.js';
@@ -37,8 +38,8 @@ export class UIManager {
       <div id="side"><button id="bArmy" class="act-btn">⚔️<small>${t('army')}</small></button><button id="bMap" class="act-btn on">🗺️<small>${t('map')}</small></button><button id="bMis" class="act-btn">📜<small>${t('missions')}</small><em id="misBadge"></em></button><button id="bHome" class="act-btn">🏰<small>${t('castle')}</small></button><button id="bAch" class="act-btn">🏆<small>${t('achievements')}</small></button></div>
       <button id="bBuild">🏗️<span>${t('build')}</span></button>
       <button id="bSet" aria-label="${t('settings')}">⚙️</button><button id="bCamp" aria-label="${t('campaign')}">🚩<small>${t('campaign')}</small><em id="campBadge"></em></button><button id="bNet" aria-label="${t('online')}">🌍<small>${t('online')}</small><em id="netBadge"></em></button>
-      <div id="net" class="panel"><div class="hd">${t('onlineTitle')}<button class="x" data-x="net">✕</button></div><div class="ntabs"><button data-nt="board" class="on">🏆 ${t('ntBoard')}</button><button data-nt="inbox">📬 ${t('ntInbox')}</button><button data-nt="name">🏰 ${t('ntName')}</button></div><div class="list"></div></div>
-      <div id="visit"></div>
+      <div id="net" class="panel"><div class="hd">${t('onlineTitle')}<button class="x" data-x="net">✕</button></div><div class="ntabs"><button data-nt="board" class="on">🏆 ${t('ntBoard')}</button><button data-nt="inbox">📬 ${t('ntInbox')}</button><button data-nt="raid">⚔️ ${t('ntRaid')}</button><button data-nt="name">🏰 ${t('ntName')}</button></div><div class="list"></div></div>
+      <div id="visit"></div><div id="raidHud"></div><div id="raidRes" class="modal"></div>
       <div id="camp" class="panel"><div class="hd">${t('campTitle')}<button class="x" data-x="camp">✕</button></div><div class="inc"></div><div class="list"></div></div>
       <div id="menu"><div class="tabs">${BUILD_CATS.map((c, k) => `<button class="tab${k ? '' : ' on'}" data-cat="${c.id}"><i>${c.i}</i><span>${L(c)}</span></button>`).join('')}</div><div class="cards"></div><button class="x mx" data-x="menu">✕</button></div>
       <div id="place"><button id="pNo" class="pbtn no"><b>✕</b><span>${t('cancel')}</span></button><div class="why"></div><button id="pOk" class="pbtn yes"><b>✓</b><span>${t('confirm')}</span></button></div>
@@ -69,7 +70,7 @@ export class UIManager {
     $('#bCamp').onclick = () => this.toggle('camp', () => this.renderCamp());
     $('#bNet').onclick = () => this.toggle('net', () => this.renderNet(this.nt || 'board'));
     document.querySelectorAll('[data-nt]').forEach((b) => (b.onclick = () => { this.renderNet(b.dataset.nt); sfx('click'); }));
-    $('#net').addEventListener('click', (e) => { const v = e.target.closest('[data-visit]'); if (v) { g.visit(v.dataset.visit); return; }
+    $('#net').addEventListener('click', (e) => { const v = e.target.closest('[data-visit]'); if (v) { g.visit(v.dataset.visit); return; } const ra = e.target.closest('[data-raid]'); if (ra) { ra.disabled = true; g.startRaid(ra.dataset.raid); return; }
       const c = e.target.closest('[data-claim-n]'); if (c) { g.claimInbox([+c.dataset.claimN]).then(() => this.renderNet('inbox')); return; }
       const all = e.target.closest('[data-claim-all]'); if (all) { g.claimInbox(this.inboxOpen || []).then(() => this.renderNet('inbox')); return; }
       const w = e.target.closest('[data-wa]'); if (w) { this.pick = Object.assign(this.pick || {}, { a: +w.dataset.wa }); this.renderNet('name'); sfx('click'); return; }
@@ -201,11 +202,24 @@ export class UIManager {
     if (tab === 'board') { let B; try { B = await N.board(); } catch (e) { L0.innerHTML = `<div class="nmsg">${t('offline')}</div>`; return; }
       const row = (x, mine) => `<div class="mi lb${mine ? ' me' : ''}"><span class="ic">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span><div class="tx"><b>${kingdomName(x.name, lang())}</b><small>${t('lvShort')} ${x.level} · ⚡ ${x.power} · 🏳️ ${x.freed}</small></div><div class="rw">${mine ? `<small>${t('you')}</small>` : `<button class="ok" data-visit="${x.id}">👀 ${t('visitBtn')}</button>`}</div></div>`;
       L0.innerHTML = B.top.map((x) => row(x, x.id === N.me.id)).join('') + (B.me && B.me.rank > B.top.length ? row(B.me, true) : '') + (B.top.length ? '' : `<div class="nmsg">${t('boardEmpty')}</div>`); return; }
+    if (tab === 'raid') { let T; try { T = await N.raidTargets(); } catch (e) { L0.innerHTML = `<div class="nmsg">${t('offline')}</div>`; return; }
+      const hm = (ms) => { const d = new Date(ms); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }, army = (a) => UNIT_ORDER.filter((k) => a && a[k]).map((k) => UNITS[k].i + a[k]).join(' ') || '—';
+      const why = (x) => x.why === 'shield' ? t('rs_shield', { t: hm(x.until) }) : x.why === 'daily' ? t('rs_daily', { t: hm(x.until) }) : t('rs_' + x.why);
+      const rows = T.targets.map((x) => `<div class="mi lb"><span class="ic">🏰</span><div class="tx"><b>${kingdomName(x.name, lang())}</b><small>${t('lvShort')} ${x.level} · ⚡ ${x.power} · ${army(x.army)}</small></div><div class="rw">${x.can ? `<button class="ok atk" data-raid="${x.id}">⚔️ ${t('attackBtn')}</button>` : `<small class="why">${why(x)}</small>`}</div></div>`).join('');
+      const logs = (T.log || []).slice(0, 8).map((l) => `<div class="lg">${t('log_' + l.dir + '_' + l.result, { n: kingdomName(l.vs, lang()), l: lootLine(l.dir === 'in' ? l.lost : l.loot) })}</div>`).join('');
+      L0.innerHTML = `<div class="nmsg small">${t('raidIntro')}${T.shieldUntil > Date.now() ? '<br>' + t('myShield', { t: hm(T.shieldUntil) }) : ''}</div>${rows || `<div class="nmsg">${t('raidNone')}</div>`}${logs ? `<div class="lgt">${t('logTitle')}</div>${logs}` : ''}`; return; }
     if (tab === 'inbox') { let I; try { I = await N.inbox(); } catch (e) { L0.innerHTML = `<div class="nmsg">${t('offline')}</div>`; return; }
       this.inboxOpen = I.filter((x) => !x.done).map((x) => x.n);
-      const line = (x) => x.kind === 'gift' ? t('gotGift', { f: kingdomName(x.fromName, lang()), n: x.amount, r: RESOURCES.find((r) => r.id === x.res).i }) : (() => { const e = EMOTES.find((m) => m.id === x.e) || EMOTES[0]; return `${e.i} ${kingdomName(x.fromName, lang())}: «${L(e)}»`; })();
+      const line = (x) => x.kind === 'raidWin' ? t('inRaidWin', { n: kingdomName(x.vs, lang()), l: lootLine(x.loot), x: x.xp }) : x.kind === 'raided' ? t('inRaided', { n: kingdomName(x.vs, lang()), l: lootLine(x.lost) }) : x.kind === 'defended' ? t('inDefended', { n: kingdomName(x.vs, lang()), x: x.xp, g: x.gold }) : x.kind === 'raidLost' ? t('inRaidLost', { n: kingdomName(x.vs, lang()) }) : x.kind === 'gift' ? t('gotGift', { f: kingdomName(x.fromName, lang()), n: x.amount, r: RESOURCES.find((r) => r.id === x.res).i }) : (() => { const e = EMOTES.find((m) => m.id === x.e) || EMOTES[0]; return `${e.i} ${kingdomName(x.fromName, lang())}: «${L(e)}»`; })();
       L0.innerHTML = (this.inboxOpen.length ? `<button class="ok wide" data-claim-all="1">${t('claimAll')}</button>` : '') + (I.length ? I.map((x) => `<div class="mi${x.done ? ' done' : ''}"><div class="tx"><b>${line(x)}</b></div><div class="rw">${x.done ? '✅' : `<button class="ok" data-claim-n="${x.n}">${x.kind === 'gift' ? t('take') : t('ok')}</button>`}</div></div>`).join('') : `<div class="nmsg">${t('inboxEmpty')}</div>`); }
   }
+  // ---------- raid battle screen ----------
+  raidHud(b) { const el = $('#raidHud'); el.innerHTML = `<div class="rtop"><div class="side a"><b>⚔️ ${t('raidYou')}</b><div class="bar"><i id="rhA"></i></div><small id="rhAn"></small></div><div class="clock" id="rhT">0</div><div class="side d"><b>🛡️ ${kingdomName(b.def.name, lang())}</b><div class="bar"><i id="rhD"></i></div><small id="rhDn"></small></div></div><div class="rbtm"><button id="rhSpeed">⏩ x2</button><button id="rhRet">🏳️ ${t('retreatBtn')}</button></div>`;
+    el.classList.add('on'); $('#rhRet').onclick = () => { sfx('click'); this.g.finishRaid(true); }; $('#rhSpeed').onclick = () => { const R = this.g.raid; if (!R) return; R.speed = R.speed === 1 ? 2 : 1; $('#rhSpeed').textContent = R.speed === 1 ? '⏩ x2' : '▶️ x1'; sfx('click'); }; this.raidHudUpdate(); }
+  raidHudUpdate() { const R = this.g.raid; if (!R) return; const T = R.totals(); $('#rhA').style.width = (100 * T.A[0] / Math.max(1, T.A[1])) + '%'; $('#rhD').style.width = (100 * T.D[0] / Math.max(1, T.D[1])) + '%'; $('#rhAn').textContent = T.A[2] + '/' + T.A[3]; $('#rhDn').textContent = T.D[2] + '/' + T.D[3]; $('#rhT').textContent = Math.floor(R.seconds) + t('sec'); }
+  raidResult(r, already) { const el = $('#raidRes'), win = r.result === 'win';
+    el.innerHTML = `<div class="card ${r.result}"><h2>${t('res_' + r.result)}</h2><p>${t('resArmies', { a: r.attackersLeft, A: r.attackers, d: r.defendersLeft, D: r.defenders, s: r.seconds })}</p>${win ? `<p class="big">${t('resLoot', { l: lootLine(r.loot) })}</p><p>${t('resXp', { x: r.xp })}</p><p class="small">${t('resAt')}</p>` : ''}<p class="small">${t('resNote')}</p>${already ? `<p class="small">${t('resAlready')}</p>` : ''}<button class="ok" id="rrHome">🏠 ${t('myKingdom')}</button></div>`;
+    el.classList.add('on'); $('#raidHud').classList.remove('on'); $('#rrHome').onclick = () => this.g.goHome(); sfx(win ? 'level' : 'click'); }
   // the bar shown while visiting another kingdom: its name, preset messages, gifts, and the way home
   visitBar(k) { const el = $('#visit'), id = k.id;
     el.innerHTML = `<div class="vh"><b>🏰 ${kingdomName(k.name, lang())}</b><small>${t('lvShort')} ${k.level} · ⚡ ${k.power} · 🏳️ ${k.freed}</small></div><div class="vrow">${EMOTES.map((e) => `<button data-emo="${e.id}" title="${L(e)}">${e.i}</button>`).join('')}</div><div class="vrow">${GIFT_RES.map((r) => `<button data-gift="${r}" class="g">🎁${RESOURCES.find((x) => x.id === r).i}</button>`).join('')}</div><button class="home" id="vHome">🏠 ${t('myKingdom')}</button>`;
