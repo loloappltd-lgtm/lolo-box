@@ -297,3 +297,4 @@ body.visiting #bAlly{display:none!important}
   url(../assets/ui/panel_frame/gem_r.png) right 3.5px top 90px/19px 21px no-repeat,
   url(../assets/ui/panel_frame/gem_b.png) center bottom 6px/22px 22px no-repeat}
 #mis.fr .list{position:relative;z-index:1}#mis.fr .hd{position:relative;z-index:2}
+#bSet .bimg{width:92%;height:92%;margin:auto;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}#bSet.noimg .bemo{margin:auto}
