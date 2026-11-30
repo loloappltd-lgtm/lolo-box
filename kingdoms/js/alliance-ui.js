@@ -96,11 +96,11 @@ export class AllianceUI {
         ${A.perms.includes('campaign') ? (A.power >= c.needPower ? `<button class="ok sm" data-cstart="${c.id}">${at('campStart')}</button>` : `<small class="why">${at('campNeed', { p: c.needPower })}</small>`) : ''}</div>`).join('')}</div>`; }
     const n = T.stages.length, left = Math.max(0, C.endsAt - Date.now()), j = C.joined || {}, who = Object.keys(j), pct = Math.round(100 * C.stage / n);
     const joinedRows = A.members.map((m) => `<span class="jm ${j[m.id] ? 'in' : ''}">${j[m.id] ? '✅' : '⏳'} ${kn(m.name)}${j[m.id] ? ` ×${j[m.id].n}` : ''}</span>`).join('');
-    return `<div class="cc big"><div class="ci">${T.i}</div><div><b>${L(T)}</b><small>${lang() === 'en' ? T.goalEn : T.goal}</small></div></div>
+    return (this.last ? this.battleCard(this.last) : '') + `<div class="cc big"><div class="ci">${T.i}</div><div><b>${L(T)}</b><small>${lang() === 'en' ? T.goalEn : T.goal}</small></div></div>
       <div class="cprog"><i style="width:${pct}%"></i><span>${at('stage', { k: C.stage + 1, n })} · ${at('left', { t: Math.floor(left / 3600e3) + 'h ' + Math.floor(left % 3600e3 / 60000) + "'" })}</span></div>
       <p>${at('joined')}: ${who.length}/${A.members.length}</p><div class="jms">${joinedRows}</div><p>🎁 ${at('reward')}: ${resTxt(T.reward.res)} · ⭐ ${T.reward.xp} · ${BADGES[T.badge]}</p>
       <div class="cbtn"><button class="ok" data-send="1">${at('send')}</button>${A.perms.includes('campaign') || A.perms.includes('fight') ? `<button class="ok y" data-fight="1" ${who.length < ALLY_RULES.minMembersStage ? 'disabled' : ''}>${at('fight')}</button>` : ''}</div>
-      ${who.length < ALLY_RULES.minMembersStage ? `<p class="small">${at('needTwo')}</p>` : ''}${this.sending ? this.sendSheet(j[myId]) : ''}${this.last ? this.battleCard(this.last) : ''}
+      ${who.length < ALLY_RULES.minMembersStage ? `<p class="small">${at('needTwo')}</p>` : ''}${this.sending ? this.sendSheet(j[myId]) : ''}
       ${Object.keys(C.contrib || {}).length ? `<b class="sub">${at('contrib')}</b><div class="jms">${Object.entries(C.contrib).sort((a, b) => b[1] - a[1]).map(([id, v]) => `<span class="jm in">🤝 ${kn((A.members.find((m) => m.id === id) || {}).name)} ${v}</span>`).join('')}</div>` : ''}`;
   }
   sendSheet(mine) { const have = this.g.siegeHaveHome ? this.g.siegeHaveHome() : {}, w = this.want || (this.want = {}), tot = Object.values(w).reduce((a, b) => a + b, 0), room = ALLY_RULES.unitsPerMemberStage - ((mine && mine.n) || 0);
@@ -148,6 +148,6 @@ export class AllianceUI {
   // resource help: confirm first, then the server checks the limits; taken from your kingdom once it says yes
   give(to, res, n) { const A = this.data.ally, m = A && A.members.find((x) => x.id === to); if (!m) return; const txt = n + ' ' + ri(res);
     this.g.ui.ask(at('aidQ', { a: txt, n: kn(m.name) }), async (y) => { if (!y) return; if ((this.g.state.res[res] || 0) < n) return this.err({ message: 'tooMuch' }); await this.g.pushSave(); const req = 'aid-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      const j = await this.act('aid', { to, res, amount: n, req }); if (j && j.ok && !j.again) { this.g.state.res[res] = Math.max(0, this.g.state.res[res] - n); this.g.save(); this.g.ui.toast(at('aidOk', { a: txt, n: kn(m.name) }) + ' · ' + at('aidLeft', { n: j.left })); sfx('coin'); this.aidFor = null; this.render(); } }); }
+      this.aidFor = null; await this.act('aid', { to, res, amount: n, req }, (j) => { if (j && j.ok && !j.again) { this.g.state.res[res] = Math.max(0, this.g.state.res[res] - n); this.g.save(); this.g.ui.toast(at('aidOk', { a: txt, n: kn(m.name) }) + ' · ' + at('aidLeft', { n: j.left })); sfx('coin'); } }); }); } // taken off at once, when the server says yes
 }
 export const allyT = at;
