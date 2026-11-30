@@ -53,7 +53,7 @@ export class AllianceUI {
   render() {
     const p = this.el(), D = this.data || {}, A = D.ally, me = this.g.net.me, tabs = ['mine', 'members', 'camp', 'map', 'chat', 'rank'];
     let body = ''; if (D.off) body = `<p class="empty">${at(D.off)}</p>`; else if (me && !me.name) body = `<p class="empty">${at('needName')}</p>`; else if (!A) body = this.noAlly(D); else body = this['tab_' + this.tab](A);
-    p.innerHTML = `<div class="hd">🤝 ${A ? `${A.emblem} ${allyName(A.name, lang())}${A.name.n > 1 ? ' #' + A.name.n : ''}` : at('title')}<button class="x" data-ax="1">✕</button></div>
+    p.innerHTML = `<div class="hd"><img class="ahd" src="assets/ui/btn_alliance.png" alt="🤝" draggable="false" onerror="this.replaceWith('🤝')"> ${A ? `${A.emblem} ${allyName(A.name, lang())}${A.name.n > 1 ? ' #' + A.name.n : ''}` : at('title')}<button class="x" data-ax="1">✕</button></div>
       ${A ? `<div class="atabs">${tabs.map((k) => `<button data-at="${k}" class="${this.tab === k ? 'on' : ''}">${at('t_' + k)}${k === 'members' && A.requests.length ? ` <em>${A.requests.length}</em>` : ''}</button>`).join('')}</div>` : ''}<div class="abody">${body}</div>`;
   }
   // ---------- no alliance: create / join ----------
