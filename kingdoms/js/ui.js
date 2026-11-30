@@ -57,7 +57,7 @@ export class UIManager {
       <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="box"><div class="kav">${KING_SVG}</div><h1>${t('title')}</h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button id="sCamp" class="ghost">${t('campaignStart')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
       <div id="confirm" class="modal"><div class="box"><p></p><button class="ok" data-c="1">${t('yes')}</button><button class="ghost" data-c="0">${t('no')}</button></div></div>
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
-    document.body.appendChild(root); startResIcons(); { const f = new Image(); f.onload = () => { const m = $('#mis'); if (m) m.classList.add('fr'); }; f.src = 'assets/ui/panel_frame/frame.png'; } this.bind(); // asset 05: designed frame on the missions panel when its picture loads if (this.g.playing) this.update();
+    document.body.appendChild(root); startResIcons(); if (UIManager.lvPic === undefined) { UIManager.lvPic = false; const lp = new Image(); lp.onload = () => { UIManager.lvPic = true; }; lp.src = 'assets/ui/level_up_popup.png'; } { const f = new Image(); f.onload = () => { const m = $('#mis'); if (m) m.classList.add('fr'); }; f.src = 'assets/ui/panel_frame/frame.png'; } this.bind(); // asset 05: designed frame on the missions panel when its picture loads if (this.g.playing) this.update();
   }
   closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
@@ -124,6 +124,7 @@ export class UIManager {
   nextCard() { $('#lvUp').classList.remove('on'); const n = (this.mq || []).shift(); if (n) setTimeout(() => this.card(n), 250); }
   levelUp(e) { this.card(() => this.renderLevelUp(e)); sfx('level'); }
   renderLevelUp(e) {
+    $('#lvUp .box').classList.toggle('pop', !!UIManager.lvPic); // asset 19: designed level-up background, only for a real level up (display only)
     $('#lvUp h2').textContent = t('levelUp'); $('#lvUp .m').textContent = t('levelUpMsg', { l: e.level });
     $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(e.reward)}</div>` + (e.unlocks.length ? `<div>${t('unlocked')} ${e.unlocks.map((d) => d.i + ' ' + L(d)).join('، ')}</div>` : '');
   }
@@ -240,7 +241,7 @@ export class UIManager {
     $('#camp .inc').textContent = t('campIncomeNow') + ' ' + incTxt;
     if (this.lastCamp === html) return; this.lastCamp = html; $('#camp .list').innerHTML = html;
   }
-  captured(d) { this.card(() => { $('#lvUp h2').textContent = t('capturedTitle'); $('#lvUp .m').textContent = d.i + ' ' + L(d); $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(d.reward)}</div><div>${t('campIncome')} ${costTxt(d.income)}${t('perMin')}</div>`; }); }
+  captured(d) { this.card(() => { $('#lvUp .box').classList.remove('pop'); $('#lvUp h2').textContent = t('capturedTitle'); $('#lvUp .m').textContent = d.i + ' ' + L(d); $('#lvUp .rw').innerHTML = `<div>${t('reward')} ${costTxt(d.reward)}</div><div>${t('campIncome')} ${costTxt(d.income)}${t('perMin')}</div>`; }); }
   renderSettings() {
     const row = (label, key, opts) => `<div class="srow"><b>${label}</b><div class="seg">${opts.map(([v, txt, on]) => `<button data-s="${key}" data-v="${v}" class="${on ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     $('#set .list').innerHTML = row(t('sound'), 'sound', [['1', t('on'), settings.sound], ['0', t('off'), !settings.sound]]) + row(t('music'), 'music', [['1', t('on'), settings.music], ['0', t('off'), !settings.music]]) + row(t('quality'), 'quality', [['high', t('qHigh'), settings.quality === 'high'], ['low', t('qLow'), settings.quality === 'low']]) + row(t('lang'), 'lang', [['ar', 'عربي', lang() === 'ar'], ['en', 'English', lang() === 'en']]) + `<div class="sbtns"><button class="ok" data-s="save">${t('saveGame')}</button><button class="ghost" data-s="menu">${t('toMenu')}</button></div><p class="credits">${t('credits')}</p>`;
