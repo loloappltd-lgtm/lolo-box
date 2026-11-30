@@ -315,3 +315,5 @@ body.visiting #bAlly{display:none!important}
 #lvUp .box.pop .rw{line-height:1.2;font-size:clamp(11px,3.2vh,19px);color:var(--deep);gap:1px}#lvUp .box.pop #lvOk{min-width:clamp(110px,18vw,170px);min-height:44px;padding-top:6px;padding-bottom:6px;font-size:clamp(15px,4.2vh,22px);margin-top:2px;flex:none}
 /* asset 20: achievement badge (assets/ui/achievement_badge.png) on finished achievement cards; 🏆 if the picture can't load */
 #ach .achb{display:grid;place-items:center;width:36px;height:36px;margin:-4px 0}#ach .achb img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}#ach .achb i{display:none;font-style:normal}#ach .achb.noimg img{display:none}#ach .achb.noimg i{display:block}
+/* asset 21: online button picture (assets/ui/btn_online.png) — same button size, the label stays text (AR/EN), messages counter kept; 🌍 if it can't load */
+#bNet .bimg{width:36px;height:36px;margin:-6px -7px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
