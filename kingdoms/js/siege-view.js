@@ -62,6 +62,10 @@ export class SiegeView {
       const w = p.x1 - p.x0, d = p.z1 - p.z0, pv = { p, g, body, rubble, stage: 0, hp: p.hp, shake: 0, fall: 0 }; this.pv.push(pv);
       if (p.kind === 'keep') { this.put(body, H('building_castle_red'), p.cx, p.cz, -Math.PI / 4 + Math.PI, { w: 7.5 }); continue; }
       this.build(body, p, w, d);
+      // cracks on the outside face (shown with damage) — dark zig-zag lines
+      { const cr = new THREE.Group(), dark = new THREE.MeshBasicMaterial({ color: '#4a2c16' }); let s2 = (p.k + 5) * 48271; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647); const hh = (TOWER_H[p.kind] || 3.6) * 0.85;
+        for (let n = 0; n < 6; n++) { let z0 = p.z0 + 0.4 + r2() * (d - 0.8), y0 = 0.4 + r2() * hh * 0.7; const seg = new THREE.Group(); for (let k = 0; k < 3; k++) { const L2 = 0.5 + r2() * 0.6, a = (r2() - 0.5) * 1.6, m = new THREE.Mesh(new THREE.BoxGeometry(0.05, L2, 0.09), dark); m.position.set(0, y0 + L2 / 2 * Math.cos(a), z0 + L2 / 2 * Math.sin(a)); m.rotation.x = -a; seg.add(m); y0 += L2 * Math.cos(a); z0 += L2 * Math.sin(a); }
+          seg.position.x = p.x0 - 0.04; seg.visible = false; seg.userData.n = n; cr.add(seg); } body.add(cr); pv.cracks = cr; }
       // hit points bar above the part (shown after its first hit)
       const bh = (TOWER_H[p.kind] || 4.2) + 1.4, bar = new THREE.Group(), bg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.32), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })), fg = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.22), new THREE.MeshBasicMaterial({ color: '#36e07a', depthTest: false }));
       fg.position.z = 0.01; bar.add(bg); bar.add(fg); bar.position.set(p.cx, bh, p.cz); bar.visible = false; bar.renderOrder = 9; bg.renderOrder = 9; fg.renderOrder = 10; this.root.add(bar); pv.bar = bar; pv.fg = fg; pv.bh = bh;
@@ -85,11 +89,12 @@ export class SiegeView {
   stage(pv, quiet) {
     const p = pv.p, k = p.hp / p.maxHp, st = p.hp <= 0 ? 3 : k < 1 / 3 ? 2 : k < 2 / 3 ? 1 : 0; if (pv.bar) { pv.bar.visible = p.hp < p.maxHp && p.hp > 0; pv.fg.scale.x = Math.max(0.01, k); pv.fg.position.x = -1.25 * (1 - k); pv.fg.material.color.set(k > 0.66 ? '#36e07a' : k > 0.33 ? '#ffd23f' : '#ff4b4b'); }
     if (st === pv.stage) return; const was = pv.stage; pv.stage = st;
-    if (st === 0) { pv.body.visible = true; pv.body.scale.set(1, 1, 1); pv.body.rotation.set(0, 0, 0); pv.rubble.visible = false; this.tint(pv, 1); if (pv.chunks) { pv.g.remove(pv.chunks); pv.chunks = null; } return; }
+    if (st === 0) { pv.body.visible = true; pv.body.scale.set(1, 1, 1); pv.body.rotation.set(0, 0, 0); pv.rubble.visible = false; this.tint(pv, 1); if (pv.cracks) for (const c of pv.cracks.children) c.visible = false; pv.body.traverse((m) => { if (m.userData.merlon) m.visible = true; }); if (pv.chunks) { pv.g.remove(pv.chunks); pv.chunks = null; } return; }
     if (st >= 1 && !pv.chunks) { pv.chunks = new THREE.Group(); pv.g.add(pv.chunks); let s = (p.k + 11) * 104729; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); // stones fallen off, in front of it
       for (let n = 0; n < 4; n++) this.put(pv.chunks, K('rocks-small'), p.x0 - 0.6 - r() * 1.2, p.z0 + r() * (p.z1 - p.z0), r() * 6, { h: 0.3 + r() * 0.25 }); }
-    if (st === 1) { this.tint(pv, 0.86); pv.target = { sy: 0.9, rz: 0 }; }
-    if (st === 2) { this.tint(pv, 0.7); pv.target = { sy: 0.68, rz: (p.k % 2 ? 1 : -1) * 0.06 }; }
+    const crack = (k) => { if (pv.cracks) for (const c of pv.cracks.children) c.visible = c.userData.n < k; }, merlons = (share) => { let i = 0; pv.body.traverse((m) => { if (m.userData.merlon) m.visible = ((i++ * 7) % 10) / 10 >= share; }); };
+    if (st === 1) { this.tint(pv, 0.8); pv.target = { sy: 0.92, rz: 0 }; crack(3); merlons(0.4); }
+    if (st === 2) { this.tint(pv, 0.62); pv.target = { sy: 0.7, rz: (p.k % 2 ? 1 : -1) * 0.06 }; crack(6); merlons(0.85); }
     if (st === 3) { pv.fall = 0.01; pv.rubble.visible = true; if (pv.bar) pv.bar.visible = false; if (!quiet) { const [x, z] = this.w(p.cx, p.cz); for (let n = 0; n < 3; n++) this.combat.dust({ x: x + (n - 1) * 1.2, z: z + (n - 1) * 0.6 }, 1.6); sfx('boom'); } }
     if (quiet && pv.target) { pv.body.scale.y = pv.target.sy; pv.body.rotation.z = pv.target.rz; }
     if (quiet && st === 3) { pv.body.visible = false; pv.fall = 0; } if (!quiet && was < st) pv.shake = 0.35;
@@ -100,7 +105,7 @@ export class SiegeView {
   cube(parent, mat, w, h, d, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat.clone()); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; }
   battlements(parent, x0, x1, z0, z1, y) { const M = this.mats(), along = z1 - z0 > x1 - x0, len = along ? z1 - z0 : x1 - x0, n = Math.max(2, Math.round(len / 1.1));
     for (let k = 0; k < n; k++) { const t = (along ? z0 : x0) + (k + 0.5) * len / n; if (k % 2) continue;
-      for (const side of [0, 1]) { const e = side ? (along ? x1 - 0.25 : z1 - 0.25) : (along ? x0 + 0.25 : z0 + 0.25); this.cube(parent, M.stone, along ? 0.5 : len / n, 0.7, along ? len / n : 0.5, along ? e : t, y + 0.35, along ? t : e); } } }
+      for (const side of [0, 1]) { const e = side ? (along ? x1 - 0.25 : z1 - 0.25) : (along ? x0 + 0.25 : z0 + 0.25); this.cube(parent, M.stone, along ? 0.5 : len / n, 0.7, along ? len / n : 0.5, along ? e : t, y + 0.35, along ? t : e).userData.merlon = true; } } }
   build(body, p, w, d) {
     const M = this.mats(), x = p.cx, z = p.cz;
     if (p.kind === 'wall') { const h = 3.6; this.cube(body, M.stone, w, h, d, x, h / 2, z); this.cube(body, M.top, w - 0.3, 0.12, d - 0.3, x, h + 0.02, z); this.battlements(body, p.x0, p.x1, p.z0, p.z1, h);
