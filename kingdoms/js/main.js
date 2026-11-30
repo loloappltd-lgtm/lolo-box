@@ -36,6 +36,7 @@ import { summarize as siegeSummary } from './siege-sim.js';
 import { UNIT_ORDER } from './data/units.js';
 import { GIFT_RES, kingdomName } from './data/social.js';
 import { lang } from './i18n.js';
+import { GemChest } from './gem-chest.js';
 const lootTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' })[k]).join(' ') || '—';
 
 class GameManager {
@@ -70,7 +71,7 @@ class GameManager {
     if (fresh) this.saver.clear(); let saved = fresh ? null : this.saver.load();
     // online: the newer of this device's save and the cloud save wins (play on any phone)
     if (this.net.canLogin) { await this.net.hello(); if (!fresh && this.net.me) { const cloud = await this.net.pull(); if (cloud && cloud.v === 1 && Array.isArray(cloud.buildings) && (!saved || (+cloud.savedAt || 0) > (+saved.savedAt || 0))) { saved = cloud; this.fromCloud = true; } } }
-    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1, camp: saved.camp, realm: saved.realm } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2 };
+    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1, camp: saved.camp, realm: saved.realm, gems: +saved.gems || 0, gemDay: saved.gemDay || '' } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2, gems: 0, gemDay: '' };
     if (!this.state.missions) this.state.missions = { claimed: [] }; if (!this.state.stats) this.state.stats = { moves: 0 }; for (const k of ['built', 'foodMade', 'woodMade', 'missionsDone', 'wins', 'maxPop']) if (this.state.stats[k] == null) this.state.stats[k] = 0;
     this.progress = new ProgressManager(this.state);
     this.eco = new EconomyManager(this.state); this.pop = new PopulationManager(this.state, this.eco);
@@ -89,6 +90,7 @@ class GameManager {
     this.enemy = new EnemyDirector(this); this.train = new TrainingManager(this); this.horses = new WildHorses(this.scene, this.world, this.bm.center(this.castle));
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(this.fromCloud ? t('cloudLoaded') : saved ? t('welcomeBack') : t('welcome')); music(true);
+    this.chest = new GemChest(this); this.chest.onAppear = () => this.ui.toast(t('gemChest')); if (this.chest.obj) setTimeout(() => this.ui.toast(t('gemChest')), 3200); // daily gem chest
     this.realm = new Realm(this.state, this.net); this.sui = new SiegeUI(this); this.aui = new AllianceUI(this); this.siegeRewards();
     this.save(); this.ui.netState(); this.claimRaids();
   }
@@ -236,6 +238,7 @@ class GameManager {
     if (this.siege) { const r = this.siege.tap(p.x, p.z, sx, sy); if (r) this.sui.hint(r); return; }
     if (this.foreign) { const b = this.bm.at(p.x, p.z); if (b) this.ui.openInfo(b); else this.ui.closeInfo(); return; } // visiting: look only
     if (this.placing) { const [i, j] = worldToTile(p.x, p.z), d = BUILDINGS[this.placing]; this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); return; }
+    if (!this.armyMode && this.chest && this.chest.hit(p.x, p.z)) { const n = this.chest.collect(); if (n) { this.ui.toast(t('gemGot', { n })); sfx('coin'); this.ui.update(); this.save(); } return; } // daily gem chest
     const u = this.army.pick(this.cam, sx, sy), foe = this.army.foes.length ? this.army.pick(this.cam, sx, sy, this.army.foes) : null;
     if (this.armyMode && foe && (this.army.sel.size || this.attackArmed)) { if (!this.army.sel.size) { this.ui.toast(t('selFirst')); return; } this.attackArmed = false; const n = this.combat.attack([...this.army.sel], foe); if (n) this.ui.toast(t('attacking', { n, e: L(foe.d) })); this.ui.armyState(true); return; }
     if (foe && !u) { this.ui.toast(t('foeInfo', { n: L(foe.d), a: Math.round(foe.hp), b: foe.maxHp })); if (!this.armyMode) return; }
@@ -279,7 +282,7 @@ class GameManager {
   // battle music while your soldiers fight (and 6 s after), raid drums in a kingdom raid, else the kingdom tune
   musicCheck() { const A = this.army; if (!A) return; const on = (u) => u.state !== 'dead' && u.target && u.target.state !== 'dead' && u.target.hp > 0, fight = A.units.some(on) || A.foes.some((f) => on(f) && f.target.team === 'player'); if (fight) this.fightT = 6; else this.fightT = Math.max(0, (this.fightT || 0) - 1); musicMode(this.raid ? 'raid' : this.fightT > 0 ? 'battle' : 'home'); }
   toMenu() { this.save(); music(false); location.reload(); }
-  save() { if (!this.playing || this.foreign) return; const s = this.state, data = ({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, realm: s.realm, buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); this.saver.save(data); this.net.push(data, this.leaving); }
+  save() { if (!this.playing || this.foreign) return; const s = this.state, data = ({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, realm: s.realm, gems: s.gems || 0, gemDay: s.gemDay || '', buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); this.saver.save(data); this.net.push(data, this.leaving); }
   // ---------- loop ----------
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;
@@ -295,7 +298,7 @@ class GameManager {
       for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
       for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
       if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
-      if (this.horses) this.horses.tick(dt);
+      if (this.horses) this.horses.tick(dt); if (this.chest) this.chest.tick(dt);
       if ((this.musT = (this.musT || 0) + dt) > 1) { this.musT = 0; this.musicCheck(); }
       if (this.combat) { this.combat.tick(dt); this.combat.heal(dt, this.hospitals(), (b) => this.bm.center(b), levelMul); } this.army.tick(dt, this.cam.cam);
       if (this.enemy) { this.enemy.tick(dt); this.enemy.income(dt); } if (this.train) this.train.tick(dt);

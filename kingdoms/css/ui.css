@@ -318,3 +318,5 @@ body.visiting #bAlly{display:none!important}
 /* asset 21: online button picture (assets/ui/btn_online.png) — same button size, the label stays text (AR/EN), messages counter kept; 🌍 if it can't load */
 #bNet .bimg{width:36px;height:36px;margin:-6px -6px -6px -5px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 [dir=rtl] #bNet .bimg{margin:-6px -5px -6px -2px}[dir=ltr] #bNet .bimg{margin:-6px -2px -6px -5px}
+/* daily gem chest: gems counter in the kingdom stats (assets/resources/res_gems.png, 💎 if it can't load) */
+#kstat .res.gems i{background:#f3e6ff}#kstat .res.gems i .gemi{width:112%;height:112%;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}#kstat .res.gems b{color:#7a2fd0}
