@@ -103,12 +103,15 @@ export class WorldManager {
     const pb = new THREE.DodecahedronGeometry(0.18, 0); pb.translate(0, 0.06, 0); inst(pb, '#a59a88', peb, 0.6);
     const lg = new THREE.CylinderGeometry(0.32, 0.32, 0.04, 8); lg.translate(0, -0.1, 0); inst(lg, '#4fae4a', lily, 1, 0, false);
   }
-  palms(list) { // simple low-poly date palms (original), merged per material
-    const trunk = new THREE.MeshLambertMaterial({ color: '#8a5a2b' }), leaf = new THREE.MeshLambertMaterial({ color: '#3fa34d' });
-    for (const [x, z] of list) { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.9, 6), trunk); s.position.set(Math.sin(k * 0.4) * 0.15, 0.45 + k * 0.85, 0); s.castShadow = true; g.add(s); }
-      for (let k = 0; k < 6; k++) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.6), leaf); const a = (k / 6) * Math.PI * 2; l.position.set(Math.cos(a) * 1.1, 5.2, Math.sin(a) * 1.1); l.rotation.y = -a; l.rotation.z = -0.35; l.castShadow = true; g.add(l); }
-      g.position.set(x, 0, z); this.root.add(g);
+  palms(list) { // simple low-poly date palms (original): all trunks in one mesh and all leaves in one mesh (2 draws instead of 12 per palm)
+    const trunk = new THREE.MeshLambertMaterial({ color: '#8a5a2b' }), leaf = new THREE.MeshLambertMaterial({ color: '#3fa34d' }), T1 = [], L1 = [], o = new THREE.Object3D();
+    const tg = new THREE.CylinderGeometry(0.22, 0.28, 0.9, 6), lgeo = new THREE.BoxGeometry(2.6, 0.12, 0.6);
+    const put = (arr, geo) => { o.updateMatrix(); const gg = geo.clone(); gg.applyMatrix4(o.matrix); arr.push(gg); };
+    for (const [x, z] of list) {
+      for (let k = 0; k < 6; k++) { o.position.set(x + Math.sin(k * 0.4) * 0.15, 0.45 + k * 0.85, z); o.rotation.set(0, 0, 0); put(T1, tg); }
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; o.position.set(x + Math.cos(a) * 1.1, 5.2, z + Math.sin(a) * 1.1); o.rotation.set(0, -a, -0.35, 'XYZ'); put(L1, lgeo); }
       const [i, j] = worldToTile(x, z); if (this.inside(i, j)) this.ter[this.idx(i, j)] = 'tree'; }
+    for (const [arr, mat] of [[T1, trunk], [L1, leaf]]) { if (!arr.length) continue; const m = new THREE.Mesh(mergeGeo(arr, false), mat); m.castShadow = true; this.root.add(m); arr.forEach((g) => g.dispose()); }
   }
   // is there a tile of terrain t within rad tiles of the footprint?
   near(i0, j0, size, t, rad) { for (let j = j0 - rad; j < j0 + size + rad; j++) for (let i = i0 - rad; i < i0 + size + rad; i++) if (this.terrain(i, j) === t) return true; return false; }

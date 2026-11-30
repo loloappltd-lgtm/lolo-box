@@ -279,12 +279,19 @@ class GameManager {
   upgrade(b) { if (b.type === 'castle' && b.level + 1 > Math.max(2, this.state.level - 1)) { this.ui.toast('🚫 ' + t('why_level', { l: b.level + 2 })); sfx('error'); return; } const r = this.bm.upgrade(b); this.ui.toast(r.ok ? t('upStart') : '🚫 ' + r.why); sfx(r.ok ? 'build' : 'error'); if (r.ok) this.save(); }
   // victories will come from the battle phase; this is the hook that gives XP and the achievement
   victory() { this.state.stats.wins++; this.progress.add(XP.victory, 'victory'); }
-  applyQuality(first) { const hi = settings.quality === 'high'; this.post = null; if (!first) this.renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
+  applyQuality(first) { const hi = settings.quality === 'high'; this.post = null; this.prMax = hi ? 2 : 1; this.perf = { n: 0, sum: 0, t: 0 }; this.renderer.shadowMap.autoUpdate = hi; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.prMax)); this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.renderer.shadowMap.needsUpdate = true; }
   // battle music while your soldiers fight (and 6 s after), raid drums in a kingdom raid, else the kingdom tune
   musicCheck() { const A = this.army; if (!A) return; const on = (u) => u.state !== 'dead' && u.target && u.target.state !== 'dead' && u.target.hp > 0, fight = A.units.some(on) || A.foes.some((f) => on(f) && f.target.team === 'player'); if (fight) this.fightT = 6; else this.fightT = Math.max(0, (this.fightT || 0) - 1); musicMode(this.raid ? 'raid' : this.fightT > 0 ? 'battle' : 'home'); }
   toMenu() { this.save(); music(false); location.reload(); }
   save() { if (!this.playing || this.foreign) return; const s = this.state, data = ({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, realm: s.realm, gems: s.gems || 0, gemDay: s.gemDay || '', buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined })), units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); this.saver.save(data); this.net.push(data, this.leaving); }
   // ---------- loop ----------
+  // phones that still struggle: step the picture down automatically (high → light, then a lower resolution). Display only.
+  perfCheck(now) {
+    const P = this.perf || (this.perf = { n: 0, sum: 0, t: 0 }); if (!this.playing || document.hidden) { P.prev = now; return; } if (P.prev) { const d = now - P.prev; if (d < 500) { P.sum += d; P.n++; } } P.prev = now;
+    if (P.n < 90) return; const avg = P.sum / P.n; P.n = 0; P.sum = 0; if (avg < 40) return; // under 40 ms a frame (25 fps+) is fine
+    if (settings.quality === 'high') { settings.quality = 'low'; this.applyQuality(); this.autoLow = true; return; }
+    const pr = this.renderer.getPixelRatio(); if (pr > 0.75) { this.renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); this.post = null; }
+  }
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;
     this.cam.update(dt); this.world.tick(this.t);
@@ -311,8 +318,9 @@ class GameManager {
       if ((this.saveT += dt) > 10) { this.saveT = 0; this.save(); }
     }
     const c = this.cam.target; this.sun.position.set(c.x - 30, 60, c.z + 22); this.sun.target.position.copy(c);
-    if (!this.post || this.post.cam !== this.cam.cam) { this.post = createPost(this.renderer, this.scene, this.cam.cam, settings.quality === 'high'); this.post.cam = this.cam.cam; }
-    this.post.render();
+    if (!this.post || this.post.cam !== this.cam.cam) { const R = this.renderer, cam = this.cam.cam; if (settings.quality === 'high') this.post = createPost(R, this.scene, cam, true); else { R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.0; this.post = { render: () => R.render(this.scene, cam), resize: () => {} }; } this.post.cam = cam; }
+    if (settings.quality !== 'high' && (this.shT = (this.shT || 0) + dt) > 0.07) { this.shT = 0; this.renderer.shadowMap.needsUpdate = true; } // light quality: shadows redrawn ~14 times a second, not every frame
+    this.post.render(); this.perfCheck(now);
   }
 }
 await loadManifest();
