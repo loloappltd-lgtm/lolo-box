@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — screens for the territory map and castle sieges: the map panel (regions, owners, strength, status),
 // the siege bar (both kingdoms, their strength, walls, progress, castle mini map, prepare / start / charge / retreat)
 // the "prepare the army" sheet and the result card. Landscape phone first; big buttons; purple / gold / blue.
+import { portrait } from './portraits.js';
 import { REGIONS, PARTS, UNIT_POWER, armyPower } from './data/sieges.js';
 import { UNIT_ORDER } from './data/units.js';
 import { RESOURCES } from './data/resources.js';
@@ -46,7 +47,7 @@ export const st = (k, v) => { let s = (lang() === 'en' ? EN : AR)[k] ?? AR[k] ??
 const resTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + (RESOURCES.find((r) => r.id === k) || { i: k }).i).join(' ') || '—';
 const hhmm = (t) => new Date(t).toLocaleTimeString(lang() === 'en' ? 'en-GB' : 'ar-EG', { hour: '2-digit', minute: '2-digit' });
 const stars = (n) => '⭐'.repeat(Math.max(1, n || 1));
-const armyLine = (list) => { const c = {}; for (const u of list) { const ty = u.type || u; c[ty] = (c[ty] || 0) + 1; } return UNIT_ORDER.filter((k) => c[k]).map((k) => `<span class="fu"><img src="assets/units/portraits/${k}.png" alt="">×${c[k]}</span>`).join(''); };
+const armyLine = (list) => { const c = {}; for (const u of list) { const ty = u.type || u; c[ty] = (c[ty] || 0) + 1; } return UNIT_ORDER.filter((k) => c[k]).map((k) => `<span class="fu"><img src="${portrait(k)}" alt="">×${c[k]}</span>`).join(''); };
 
 export class SiegeUI {
   constructor(game) { this.g = game; this.sel = 'wolf'; }
@@ -104,7 +105,7 @@ export class SiegeUI {
   prep() {
     const G = this.g, have = G.siegeHave(), want = G.siegePrepCounts(), R = regionById(G.siegeRegion), el = this.el('siegePrep', 'modal'); el.classList.add('on');
     const draw = () => { const tot = Object.values(want).reduce((a, b) => a + b, 0), pw = UNIT_ORDER.reduce((n, k) => n + (want[k] || 0) * UNIT_POWER[k], 0);
-      el.innerHTML = `<div class="card"><h2>${st('prepTitle')}</h2><div class="pu">${UNIT_ORDER.map((k) => `<div class="pr"><img src="assets/units/portraits/${k}.png" alt=""><button data-m="${k}" ${!want[k] ? 'disabled' : ''}>−</button><b>${want[k] || 0}<small>/${have[k] || 0}</small></b><button data-p="${k}" ${(want[k] || 0) >= (have[k] || 0) || tot >= 24 ? 'disabled' : ''}>+</button></div>`).join('')}</div>
+      el.innerHTML = `<div class="card"><h2>${st('prepTitle')}</h2><div class="pu">${UNIT_ORDER.map((k) => `<div class="pr"><img src="${portrait(k)}" alt=""><button data-m="${k}" ${!want[k] ? 'disabled' : ''}>−</button><b>${want[k] || 0}<small>/${have[k] || 0}</small></b><button data-p="${k}" ${(want[k] || 0) >= (have[k] || 0) || tot >= 24 ? 'disabled' : ''}>+</button></div>`).join('')}</div>
         <p class="vs">⚔️ ${st('prepYou')}: <b>${pw}</b> &nbsp; 🛡️ ${st('prepThem')}: <b>${armyPower(R.garrison)}</b></p><p class="small">${st('prepHint')}</p><button class="ok" id="spOk">✓ ${st('ok')}</button></div>`; };
     draw(); el.onclick = (e) => { const p = e.target.closest('[data-p]'), m = e.target.closest('[data-m]'); if (p) { want[p.dataset.p] = (want[p.dataset.p] || 0) + 1; sfx('click'); draw(); } else if (m) { want[m.dataset.m] = Math.max(0, (want[m.dataset.m] || 0) - 1); sfx('click'); draw(); }
       else if (e.target.closest('#spOk')) { el.classList.remove('on'); G.siegeSetPrep(want); } };

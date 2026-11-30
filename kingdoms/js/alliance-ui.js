@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — alliance screens (Phase 10). One panel with six tabs: my alliance, members, campaigns, alliance map,
 // messages, ranking. Without an alliance: create one (preset words, emblem, motto, size) or ask to join one.
 // Nothing here is typed by the child; everything is chosen from lists. Every action is checked again by the server.
+import { portrait } from './portraits.js';
 import { ALLY_A, ALLY_B, EMBLEMS, MOTTOS, SIZES, CHAT, AID, CAMPAIGNS, BADGES, SIEGE_TARGETS, allyName, ALLY_RULES } from './data/alliances.js';
 import { REGIONS } from './data/sieges.js';
 import { UNIT_ORDER } from './data/units.js';
@@ -105,7 +106,7 @@ export class AllianceUI {
       ${Object.keys(C.contrib || {}).length ? `<b class="sub">${at('contrib')}</b><div class="jms">${Object.entries(C.contrib).sort((a, b) => b[1] - a[1]).map(([id, v]) => `<span class="jm in">🤝 ${kn((A.members.find((m) => m.id === id) || {}).name)} ${v}</span>`).join('')}</div>` : ''}`;
   }
   sendSheet(mine) { const have = this.g.siegeHaveHome ? this.g.siegeHaveHome() : {}, w = this.want || (this.want = {}), tot = Object.values(w).reduce((a, b) => a + b, 0), room = ALLY_RULES.unitsPerMemberStage - ((mine && mine.n) || 0);
-    return `<div class="aid"><b>${at('sendTitle')}</b><div class="pu">${UNIT_ORDER.map((k) => `<div class="pr"><img src="assets/units/portraits/${k}.png" alt=""><b>${w[k] || 0}<small>/${have[k] || 0}</small></b><span><button data-wm="${k}">−</button><button data-wp="${k}" ${(w[k] || 0) >= (have[k] || 0) || tot >= room ? 'disabled' : ''}>+</button></span></div>`).join('')}</div>
+    return `<div class="aid"><b>${at('sendTitle')}</b><div class="pu">${UNIT_ORDER.map((k) => `<div class="pr"><img src="${portrait(k)}" alt=""><b>${w[k] || 0}<small>/${have[k] || 0}</small></b><span><button data-wm="${k}">−</button><button data-wp="${k}" ${(w[k] || 0) >= (have[k] || 0) || tot >= room ? 'disabled' : ''}>+</button></span></div>`).join('')}</div>
       <p class="small">${at('sendHint')}</p><button class="ok" data-sendok="1" ${tot ? '' : 'disabled'}>${at('sendOk')} (${tot})</button></div>`; }
   battleCard(b) { const A = this.data.ally, names = (id) => kn(((A && A.members.find((m) => m.id === id)) || {}).name);
     return `<div class="bcard ${b.result}"><b>${b.result === 'win' ? at('won') : at('lost')}</b><div class="jms">${Object.entries(b.share || {}).sort((x, y) => y[1] - x[1]).map(([id, v]) => `<span class="jm in">🤝 ${names(id)} ${v}</span>`).join('')}</div><button class="ghost sm" data-watch="${b.id}">${at('watch')}</button></div>`; }

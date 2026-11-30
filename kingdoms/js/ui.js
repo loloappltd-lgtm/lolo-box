@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — UIManager: king + level bar, resource bar, mini map, side buttons (army / map / missions / castle /
 // achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
 // level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
+import { portrait } from './portraits.js';
 import { RESOURCES } from './data/resources.js';
 import { startResIcons } from './res-icons.js';
 import { BUILDINGS, BUILD_CATS, upgradeCost, levelMul } from './data/buildings.js';
@@ -156,7 +157,7 @@ export class UIManager {
     $('#armyBar .t').textContent = line;
     $('#cAtk').classList.toggle('on', !!this.g.attackArmed); $('#cPr').classList.toggle('on', !!this.g.practice); $('#cPr span').textContent = this.g.practice ? t('practiceEnd') : t('practice');
     // one chip per unit type (portrait, icon, name, selected/all); locked types show a lock and can't be tapped
-    const html = UNIT_ORDER.map((k) => { const u = UNITS[k], x = c[k] || { all: 0, sel: 0 }, lock = !isReady(k); return `<button class="ut${x.sel ? ' on' : ''}${lock ? ' lock' : ''}" data-ut="${k}" title="${L(u)}" ${x.all && !lock ? '' : 'disabled'}><span class="pf"><img src="assets/units/portraits/${k}.png" alt="" onerror="this.remove()"><i>${lock ? '🔒' : u.i}</i></span><span class="nm">${L(u)}</span><b>${x.sel ? x.sel + '/' : ''}${x.all}</b></button>`; }).join('');
+    const html = UNIT_ORDER.map((k) => { const u = UNITS[k], x = c[k] || { all: 0, sel: 0 }, lock = !isReady(k); return `<button class="ut${x.sel ? ' on' : ''}${lock ? ' lock' : ''}" data-ut="${k}" title="${L(u)}" ${x.all && !lock ? '' : 'disabled'}><span class="pf"><img src="${portrait(k)}" alt="" onerror="this.remove()"><i>${lock ? '🔒' : u.i}</i></span><span class="nm">${L(u)}</span><b>${x.sel ? x.sel + '/' : ''}${x.all}</b></button>`; }).join('');
     $('#armyBar .tot').innerHTML = `👥 <b>${n}</b>/${total}`; $('#armyBar .tot').title = t('selTotal');
     if (this.lastArmy !== html) { this.lastArmy = html; $('#armyBar .types').innerHTML = html; }
     $('#aStop').disabled = $('#aClear').disabled = $('#cAtk').disabled = $('#cDef').disabled = !n; $('#aHome').disabled = !total;
@@ -166,8 +167,8 @@ export class UIManager {
   // barracks: one button per unit (portrait, cost, time), then the queue — progress bars are updated without re-drawing
   trainHtml(b) {
     const T = this.g.train; if (!T || b.progress < 1) return ''; const q = b.q || [];
-    const btns = UNIT_ORDER.map((k) => { const u = UNITS[k], w = T.why(b, k); return `<button class="tu${w ? ' no' : ''}" data-train="${k}" title="${w}"><img src="assets/units/portraits/${k}.png" alt=""><b>${L(u)}</b><small>${costTxt(u.cost)}</small><em>⏱️ ${u.time}${t('sec')}</em></button>`; }).join('');
-    const qs = q.map((x, k) => `<button class="qi" data-untrain="${k}" title="${t('untrain')}"><img src="assets/units/portraits/${x.type}.png" alt=""><i></i></button>`).join('') + Array.from({ length: BD.barracks.queueMax - q.length }, () => '<span class="qe"></span>').join('');
+    const btns = UNIT_ORDER.map((k) => { const u = UNITS[k], w = T.why(b, k); return `<button class="tu${w ? ' no' : ''}" data-train="${k}" title="${w}"><img src="${portrait(k)}" alt=""><b>${L(u)}</b><small>${costTxt(u.cost)}</small><em>⏱️ ${u.time}${t('sec')}</em></button>`; }).join('');
+    const qs = q.map((x, k) => `<button class="qi" data-untrain="${k}" title="${t('untrain')}"><img src="${portrait(x.type)}" alt=""><i></i></button>`).join('') + Array.from({ length: BD.barracks.queueMax - q.length }, () => '<span class="qe"></span>').join('');
     return `<div class="trh">${t('trainTitle')} <span>${t('armyCap', { a: T.size() + T.queued(), b: T.cap() })}</span></div><div class="train">${btns}</div><div class="tq">${qs}</div>`;
   }
   trainProgress(b) { const q = b.q || []; document.querySelectorAll('#info .qi i').forEach((el, k) => { const x = q[k]; el.style.width = x && k === 0 ? Math.min(100, (x.t / UNITS[x.type].time) * 100) + '%' : '0%'; }); }
@@ -233,7 +234,7 @@ export class UIManager {
   renderCamp() {
     const E = this.g.enemy; if (!E) return; const inc = E.incomeTotal(), incTxt = Object.keys(inc).length ? Object.entries(inc).map(([k, v]) => `${RESOURCES.find((r) => r.id === k).i} +${v}`).join('  ') + t('perMin') : '—';
     const html = TERRITORIES.map((d, k) => { const st = E.status(d.id), army = {}; for (const u of d.army) army[u] = (army[u] || 0) + 1;
-      const foes = Object.entries(army).map(([u, n]) => `<span class="fu"><img src="assets/units/portraits/${u}.png" alt="">×${n}</span>`).join('');
+      const foes = Object.entries(army).map(([u, n]) => `<span class="fu"><img src="${portrait(u)}" alt="">×${n}</span>`).join('');
       const right = st === 'free' ? `<b class="ok2">${t('campFree')}</b>` : st === 'open' ? `<button class="ok" data-go="${d.id}">${t('campGo')}</button>` : `<small>${t('campLocked', { n: L(TERRITORIES[k - 1]) })}</small>`;
       return `<div class="mi tr ${st}"><span class="ic">${st === 'locked' ? '🔒' : d.i}</span><div class="tx"><b>${L(d)}</b>${st === 'locked' ? '' : `<div class="foes">${foes}</div><small>💡 ${lang() === 'en' ? d.hintEn : d.hint}</small>`}<small>${t('campReward')} ${costTxt(d.reward)} · ${t('campIncome')} ${costTxt(d.income)}${t('perMin')}</small></div><div class="rw">${right}</div></div>`; }).join('');
     $('#camp .inc').textContent = t('campIncomeNow') + ' ' + incTxt;
