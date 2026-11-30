@@ -5,6 +5,7 @@
 // the 3D scene (the small "+5" that pops over a building) stay as they are.
 export const RES_ICONS = {
   '🪙': { id: 'gold', src: 'assets/resources/res_gold.png' },
+  '🍞': { id: 'food', src: 'assets/resources/res_food.png' },
 };
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'SELECT', 'TITLE', 'CANVAS', 'svg', 'text']);
 const bad = new Set(); let RX = null;
