@@ -30,3 +30,7 @@ Attack kingdoms of similar strength; the defender's saved army defends even when
 
 ## Not done yet
 Live battles (stage 3). Nothing is deployed: putting this on the Lolo server needs the owner's approval.
+
+## Stage 5: live war (phase 3)
+Players share War Maps of 10 seats (`DATA_DIR/livewar.json`). Two online players on the same map can fight a live battle: one challenges (`POST /api/war/challenge`), the other accepts (`POST /api/war/answer`). The server runs `js/battle-sim.js` in real time (10 steps a second) and streams the orders and its clock to both games (`GET /api/war/stream/<id>`, Server-Sent Events). Orders: attack / hold / retreat only. A player who disconnects for 20 s gives up automatically. The winner gets 30 gold + 40 XP through the inbox (`liveWar`); at most 10 live wars a day per player. Battles in progress live in memory: a server restart ends them without a result.
+nginx: the stream needs buffering off, e.g. `location /kingdoms-api/ { proxy_pass http://127.0.0.1:8790/; proxy_buffering off; proxy_read_timeout 1h; }` (the server also sends `X-Accel-Buffering: no`). Tests: `node test-livewar.js`.
