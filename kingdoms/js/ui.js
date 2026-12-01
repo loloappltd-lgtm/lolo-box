@@ -8,6 +8,8 @@ import { strikesOpen, STRIKES } from './strikes.js';
 import { wt } from './worlds-ui.js';
 import { worldAt } from './data/worlds.js';
 import { voice } from './voice.js';
+import { BuildingPanel } from './bsel.js';
+import { hudLayout } from './hud.js';
 import { portrait } from './portraits.js';
 import { RESOURCES } from './data/resources.js';
 import { startResIcons } from './res-icons.js';
@@ -35,7 +37,7 @@ export const KING_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><li
 <path d="M27 36l7-20 9 12 7-16 7 16 9-12 7 20z" fill="url(#kg)" stroke="#c98f12" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="28" r="4" fill="#ff5fa8"/><circle cx="36" cy="31" r="2.6" fill="#2fc4ff"/><circle cx="64" cy="31" r="2.6" fill="#36e07a"/></svg>`;
 
 export class UIManager {
-  constructor(game) { this.g = game; this.build(); }
+  constructor(game) { this.g = game; this.bp = new BuildingPanel(this); this.build(); }
   build() {
     const old = $('#ui'); if (old) old.remove(); this.lastInfo = this.lastMis = this.lastAch = null; this.mapBg = null;
     const root = document.createElement('div'); root.id = 'ui'; root.setAttribute('dir', lang() === 'ar' ? 'rtl' : 'ltr');
@@ -65,9 +67,9 @@ export class UIManager {
       <div id="start"${this.g.playing ? ' class="off"' : ''}><div class="homeart" aria-hidden="true"><button class="hs" data-fw="#sPlay" style="left:36.8%;top:51.6%;width:26.4%;height:7%"></button><button class="hs" data-fw="#sNew" style="left:37%;top:59.1%;width:26%;height:5.4%"></button><button class="hs" data-fw="#sCamp" style="left:37%;top:64.7%;width:26%;height:5.4%"></button><button class="hs" data-fw='[data-lang="en"]' style="left:43.4%;top:70.6%;width:6.6%;height:5.4%"></button><button class="hs" data-fw='[data-lang="ar"]' style="left:50.4%;top:70.6%;width:6.2%;height:5.4%"></button></div><div class="box royal"><div class="kav"><img class="kimg" src="assets/ui/king_portrait.png" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg')">${KING_SVG}</div><h1><svg class="lau" viewBox="0 0 40 64" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#e59a00"/></linearGradient></defs><path d="M30 62C14 52 8 36 12 6" fill="none" stroke="url(#lg1)" stroke-width="3.5" stroke-linecap="round"/><g fill="url(#lg1)" stroke="#b97300" stroke-width=".8"><ellipse cx="9" cy="12" rx="4" ry="8" transform="rotate(-25 9 12)"/><ellipse cx="20" cy="15" rx="3.6" ry="7.5" transform="rotate(35 20 15)"/><ellipse cx="7" cy="26" rx="4" ry="8" transform="rotate(-35 7 26)"/><ellipse cx="20" cy="29" rx="3.6" ry="7.5" transform="rotate(40 20 29)"/><ellipse cx="9" cy="41" rx="4" ry="8" transform="rotate(-48 9 41)"/><ellipse cx="23" cy="43" rx="3.6" ry="7" transform="rotate(48 23 43)"/><ellipse cx="17" cy="55" rx="4" ry="7.5" transform="rotate(-62 17 55)"/></g></svg><span>${t('title')}</span><svg class="lau r" viewBox="0 0 40 64" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#e59a00"/></linearGradient></defs><path d="M30 62C14 52 8 36 12 6" fill="none" stroke="url(#lg2)" stroke-width="3.5" stroke-linecap="round"/><g fill="url(#lg2)" stroke="#b97300" stroke-width=".8"><ellipse cx="9" cy="12" rx="4" ry="8" transform="rotate(-25 9 12)"/><ellipse cx="20" cy="15" rx="3.6" ry="7.5" transform="rotate(35 20 15)"/><ellipse cx="7" cy="26" rx="4" ry="8" transform="rotate(-35 7 26)"/><ellipse cx="20" cy="29" rx="3.6" ry="7.5" transform="rotate(40 20 29)"/><ellipse cx="9" cy="41" rx="4" ry="8" transform="rotate(-48 9 41)"/><ellipse cx="23" cy="43" rx="3.6" ry="7" transform="rotate(48 23 43)"/><ellipse cx="17" cy="55" rx="4" ry="7.5" transform="rotate(-62 17 55)"/></g></svg></h1><p>${t('tagline')}</p><button id="sPlay" class="ok">${t('play')}</button><button id="sNew" class="ghost">${t('newKingdom')}</button><button id="sCamp" class="ghost">${t('campaignStart')}</button><div class="langs"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div></div>
       <div id="confirm" class="modal"><div class="box"><p></p><button class="ok" data-c="1">${t('yes')}</button><button class="ghost" data-c="0">${t('no')}</button></div></div>
       <div id="rot"><div>📱↻<p>${t('rotate')}</p></div></div>`;
-    document.body.appendChild(root); startResIcons(); { const hb = new Image(); hb.onload = () => { const st = document.getElementById('start'); if (st && lang() === 'ar') st.classList.add('art'); }; hb.src = 'assets/ui/home_bg.jpg'; } if (UIManager.lvPic === undefined) { UIManager.lvPic = false; const lp = new Image(); lp.onload = () => { UIManager.lvPic = true; }; lp.src = 'assets/ui/level_up_popup.png'; } { const f = new Image(); f.onload = () => { const m = $('#mis'); if (m) m.classList.add('fr'); }; f.src = 'assets/ui/panel_frame/frame.png'; } this.bind(); // asset 05: designed frame on the missions panel when its picture loads if (this.g.playing) this.update();
+    document.body.appendChild(root); startResIcons(); { const hb = new Image(); hb.onload = () => { const st = document.getElementById('start'); if (st && lang() === 'ar') st.classList.add('art'); }; hb.src = 'assets/ui/home_bg.jpg'; } if (UIManager.lvPic === undefined) { UIManager.lvPic = false; const lp = new Image(); lp.onload = () => { UIManager.lvPic = true; }; lp.src = 'assets/ui/level_up_popup.png'; } { const f = new Image(); f.onload = () => { const m = $('#mis'); if (m) m.classList.add('fr'); }; f.src = 'assets/ui/panel_frame/frame.png'; } this.bind(); hudLayout(this); // asset 05: designed frame on the missions panel when its picture loads if (this.g.playing) this.update();
   }
-  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); const wp = document.getElementById('worldsp'); if (wp && keep !== 'worldsp') wp.classList.remove('on'); const dp = document.getElementById('dip'); if (dp && keep !== 'dip') dp.classList.remove('on'); const wa = document.getElementById('warp'); if (wa && keep !== 'warp') wa.classList.remove('on'); if (keep !== 'info') this.infoB = null; }
+  closeAll(keep) { for (const id of ['menu', 'info', 'mis', 'ach', 'set', 'camp', 'net']) if (id !== keep) $('#' + id).classList.remove('on'); const rl = document.getElementById('realm'); if (rl && keep !== 'realm') rl.classList.remove('on'); const al = document.getElementById('ally'); if (al && keep !== 'ally') al.classList.remove('on'); const wp = document.getElementById('worldsp'); if (wp && keep !== 'worldsp') wp.classList.remove('on'); const dp = document.getElementById('dip'); if (dp && keep !== 'dip') dp.classList.remove('on'); const wa = document.getElementById('warp'); if (wa && keep !== 'warp') wa.classList.remove('on'); if (keep !== 'info') { if (this.infoB && this.bp) this.bp.close(); this.infoB = null; } }
   toggle(id, render) { const on = !$('#' + id).classList.contains('on'); this.closeAll(); $('#' + id).classList.toggle('on', on); if (on && render) render(); sfx('click'); }
   bind() {
     const g = this.g;
@@ -180,8 +182,8 @@ export class UIManager {
     if (this.lastArmy !== html) { this.lastArmy = html; $('#armyBar .types').innerHTML = html; }
     $('#aStop').disabled = $('#aClear').disabled = $('#cAtk').disabled = $('#cDef').disabled = !n; $('#aHome').disabled = !total;
   }
-  openInfo(b) { this.closeAll('info'); this.infoB = b; $('#info').classList.add('on'); this.renderInfo(b); sfx('click'); }
-  closeInfo() { this.infoB = null; $('#info').classList.remove('on'); }
+  openInfo(b) { this.closeAll('info'); if (this.infoB !== b) this.bp.close(); this.infoB = b; $('#info').classList.add('on'); this.bp.open(b); this.renderInfo(b); sfx('click'); }
+  closeInfo() { this.infoB = null; $('#info').classList.remove('on'); this.bp.close(); }
   // barracks: one button per unit (portrait, cost, time), then the queue — progress bars are updated without re-drawing
   trainHtml(b) {
     const T = this.g.train; if (!T || b.progress < 1) return ''; const q = b.q || [];
@@ -190,7 +192,9 @@ export class UIManager {
     return `<div class="trh">${t('trainTitle')} <span>${t('armyCap', { a: T.size() + T.queued(), b: T.cap() })}</span></div><div class="rly"><button class="ghost" id="iRally">${rt('rally')}</button>${b.rally ? `<small>${rt('rallyOn')}</small><button class="ghost" id="iRallyOff">✕</button>` : `<small>${rt('rallyHow')}</small>`}</div><div class="train">${btns}</div><div class="tq">${qs}</div>`;
   }
   trainProgress(b) { const q = b.q || []; document.querySelectorAll('#info .qi i').forEach((el, k) => { const x = q[k]; el.style.width = x && k === 0 ? Math.min(100, (x.t / UNITS[x.type].time) * 100) + '%' : '0%'; }); }
-  renderInfo(b, soft) {
+  // the chosen building: the new bottom panel (js/bsel.js); the older sheet is kept below as renderInfoClassic
+  renderInfo(b, soft) { return this.bp.render(b, soft); }
+  renderInfoClassic(b, soft) {
     const d = BUILDINGS[b.type], m = levelMul(b.level), rows = [];
     if (b.progress < 1) rows.push(t('info_build', { p: Math.round(b.progress * 100) })); else if (b.up) rows.push(t('info_up', { p: Math.round(b.up * 100) }));
     if (d.housing) rows.push(t('info_house', { n: Math.round(d.housing * m) }));
