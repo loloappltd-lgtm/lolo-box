@@ -40,7 +40,7 @@ export class Diplomacy {
   swap(id) {
     const o = TRADES.find((x) => x.id === id), eco = this.g.eco; if (!o) return '';
     const [k, v] = Object.entries(o.get)[0];
-    if (k !== 'gold' && (this.g.state.res[k] || 0) + v > eco.capacity()) return dt_('full');
+    if (k !== 'gold' && (this.g.state.res[k] || 0) + v > eco.capacity() + (k === 'food' ? eco.foodCap() : 0)) return dt_('full');
     if (!eco.spend(o.give)) return dt_('need', { c: cost(o.give) });
     eco.add(k, v); this.g.save(); sfx('coin'); this.g.ui.toast(dt_('swapped')); return '';
   }

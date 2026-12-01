@@ -10,7 +10,8 @@ export class EconomyManager {
   can(cost) { for (const k in cost || {}) if ((this.s.res[k] || 0) < cost[k]) return false; return true; }
   missing(cost) { const out = []; for (const k in cost || {}) { const have = Math.floor(this.s.res[k] || 0); if (have < cost[k]) out.push(`${RESOURCES.find((r) => r.id === k).i} ${cost[k] - have}`); } return out.join(' · '); }
   spend(cost) { if (!this.can(cost)) return false; for (const k in cost) this.s.res[k] -= cost[k]; return true; }
-  add(k, v) { const cap = this.capacity(); this.s.res[k] = Math.max(0, Math.min(k === 'gold' ? Infinity : cap, (this.s.res[k] || 0) + v)); }
+  foodCap() { let c = 0; for (const b of this.s.buildings) { if (b.progress < 1) continue; const d = BUILDINGS[b.type]; if (d.foodStore) c += d.foodStore * levelMul(b.level); } return Math.round(c); } // granaries: food only
+  add(k, v) { const cap = this.capacity() + (k === 'food' ? this.foodCap() : 0); this.s.res[k] = Math.max(0, Math.min(k === 'gold' ? Infinity : cap, (this.s.res[k] || 0) + v)); }
   // one simulation step of dt seconds
   tick(dt) {
     const rate = { food: 0, wood: 0, stone: 0, gold: 0, iron: 0 };

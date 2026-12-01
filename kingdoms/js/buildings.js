@@ -67,6 +67,7 @@ export class BuildingManager {
       if (v && v.g.userData.healer) v.g.userData.healer.mixer.update(dt);
       if (v && v.heart) { const k = 1 + Math.max(0, Math.sin(t * 5)) * 0.12; v.heart.scale.setScalar(k); v.heart.rotation.y = t * 0.8; }
       if (v && v.g.userData.flags) v.g.userData.flags.forEach((f, n) => { f.rotation.y = f.userData.ry + Math.sin(t * 2.6 + n * 1.3) * 0.28; f.rotation.z = Math.sin(t * 3.1 + n) * 0.04; });
+      if (v && b.progress >= 1) { const iu = v.g.userData.inner && v.g.userData.inner.userData; if (iu && iu.spin) iu.spin.rotation.z = t * 0.35; if (iu && iu.spin2) iu.spin2.rotation.y = t * 0.9; if (iu && iu.spin) for (const c of iu.spin.children) if (c.userData.cab) c.rotation.z = -t * 0.35; } // fun park rides turn
       if (v && b.type === 'farm' && b.progress >= 1) { const rows = v.g.userData.inner.userData.crops; if (rows) { const grow = 0.3 + ((t * 0.08 * (b.workers || 0) / 2 + b.uid * 0.37) % 1) * 0.9; rows.forEach((r) => (r.scale.y = grow)); } }
     }
     this.pops = (this.pops || []).filter((p) => { p.t += dt; p.s.position.y = p.y + p.t * 1.6; p.s.material.opacity = Math.min(1, 2.2 - p.t * 1.4); if (p.t > 1.5) { this.root.remove(p.s); p.s.material.map.dispose(); p.s.material.dispose(); return false; } return true; });

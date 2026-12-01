@@ -411,3 +411,5 @@ body:has(#mini:not(.on)) #bDip{top:calc(60px + env(safe-area-inset-top))}#mini.b
 #dip .dmk{display:grid;grid-template-columns:1fr;gap:5px}
 #dip .dtr{display:flex;align-items:center;gap:6px;background:#fff;border:3px solid #e2d6ff;border-radius:12px;padding:3px 6px;font-weight:800;font-size:14px}#dip .dtr span{flex:1;text-align:center;white-space:nowrap}#dip .dtr b{color:#7a3fe0}#dip .dtr button{padding:4px 12px;font-size:14px;box-shadow:0 3px 0 #168a42}#dip .dfr button{padding:6px 10px;font-size:14px}#dip .dtr.no{opacity:.55}
 @media (max-height:420px){#dip .dmk{grid-template-columns:1fr 1fr}#dip .dtr{font-size:12px;gap:3px}#dip .dtr button{padding:3px 8px;font-size:13px}}
+/* barracks rally point */
+#info .rly{display:flex;align-items:center;gap:6px;margin:4px 0}#info .rly .ghost{padding:5px 10px;font-size:13px;flex:none}#info .rly small{flex:1;font-size:11px;font-weight:700;opacity:.75;line-height:1.25}

@@ -1,6 +1,7 @@
 // LOLO KINGDOMS — UIManager: king + level bar, resource bar, mini map, side buttons (army / map / missions / castle /
 // achievements), settings, build menu with categories, placement confirm, building panel, missions, achievements,
 // level-up card, toasts, start screen. All texts go through i18n (Arabic / English).
+import { rt } from './rally-text.js';
 import { dt_ } from './diplomacy.js';
 import { strikesOpen, STRIKES } from './strikes.js';
 import { wt } from './worlds-ui.js';
@@ -56,7 +57,7 @@ export class UIManager {
       <div id="set" class="panel"><div class="hd">${t('setTitle')}<button class="x" data-x="set">✕</button></div><div class="list"></div></div>
       <div id="mini" class="on"><canvas id="mapC" width="224" height="224"></canvas><button id="mBig">⤢</button><button id="mHide">✕</button></div>
       <div id="strikes"></div>
-      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><em class="tot"></em><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
+      <div id="armyBar"><div class="ah"><b>⚔️ ${t('armyTitle')}</b><em class="tot"></em><span class="t"></span></div><div class="types"></div><div class="acts"><button id="aAll">👥<span>${t('selAll')}</span></button><button id="aStop">✋<span>${t('stop')}</span></button><button id="aClear">⭕<span>${t('deselect')}</span></button><button id="aRally">📍<span>${rt('rallyGo')}</span></button></div><button class="x mx" id="aNone">✕</button></div>
       <div id="combat"><button id="cAtk" class="atk">⚔️<span>${t('attack')}</span></button><button id="cDef">🛡️<span>${t('defend')}</span></button><button id="aHome">🏃<span>${t('retreat')}</span></button><button id="cPr">🎯<span>${t('practice')}</span></button></div>
       <div id="toast"></div>
       <div id="lvUp" class="modal"><div class="box"><div class="kav">${KING_SVG}</div><h2>${t('levelUp')}</h2><p class="m"></p><div class="rw"></div><button class="ok" id="lvOk">${t('ok')}</button></div></div>
@@ -102,7 +103,7 @@ export class UIManager {
     this.showCat(this.cat || 'homes');
     document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { $('#' + b.dataset.x).classList.remove('on'); if (b.dataset.x === 'info') this.infoB = null; }));
     $('#pOk').onclick = () => g.confirmPlace(); $('#pNo').onclick = () => g.cancelPlace();
-    $('#aAll').onclick = () => { g.selectAll(); sfx('click'); }; $('#aNone').onclick = () => { g.setArmyMode(false); sfx('click'); };
+    $('#aAll').onclick = () => { g.selectAll(); sfx('click'); }; $('#aRally').onclick = () => g.toRally(); $('#aNone').onclick = () => { g.setArmyMode(false); sfx('click'); };
     $('#aStop').onclick = () => g.armyStop(); $('#aHome').onclick = () => g.armyHome(); $('#cAtk').onclick = () => g.armyAttack(); $('#cDef').onclick = () => g.armyDefend(); $('#cPr').onclick = () => g.togglePractice(); $('#aClear').onclick = () => { g.army.clear(); this.armyState(true); sfx('click'); };
     $('#armyBar .types').addEventListener('click', (e) => { const b = e.target.closest('[data-ut]'); if (b) { g.army.selectType(b.dataset.ut); this.armyState(true); sfx('click'); } });
     $('#sPlay').onclick = () => { $('#start').classList.add('off'); g.begin(false); };
@@ -184,7 +185,7 @@ export class UIManager {
     const T = this.g.train; if (!T || b.progress < 1) return ''; const q = b.q || [];
     const btns = UNIT_ORDER.map((k) => { const u = UNITS[k], w = T.why(b, k); return `<button class="tu${w ? ' no' : ''}" data-train="${k}" title="${w}"><img src="${portrait(k)}" alt=""><b>${L(u)}</b><small>${costTxt(u.cost)}</small><em>⏱️ ${u.time}${t('sec')}</em></button>`; }).join('');
     const qs = q.map((x, k) => `<button class="qi" data-untrain="${k}" title="${t('untrain')}"><img src="${portrait(x.type)}" alt=""><i></i></button>`).join('') + Array.from({ length: BD.barracks.queueMax - q.length }, () => '<span class="qe"></span>').join('');
-    return `<div class="trh">${t('trainTitle')} <span>${t('armyCap', { a: T.size() + T.queued(), b: T.cap() })}</span></div><div class="train">${btns}</div><div class="tq">${qs}</div>`;
+    return `<div class="trh">${t('trainTitle')} <span>${t('armyCap', { a: T.size() + T.queued(), b: T.cap() })}</span></div><div class="rly"><button class="ghost" id="iRally">${rt('rally')}</button>${b.rally ? `<small>${rt('rallyOn')}</small><button class="ghost" id="iRallyOff">✕</button>` : `<small>${rt('rallyHow')}</small>`}</div><div class="train">${btns}</div><div class="tq">${qs}</div>`;
   }
   trainProgress(b) { const q = b.q || []; document.querySelectorAll('#info .qi i').forEach((el, k) => { const x = q[k]; el.style.width = x && k === 0 ? Math.min(100, (x.t / UNITS[x.type].time) * 100) + '%' : '0%'; }); }
   renderInfo(b, soft) {
@@ -193,6 +194,9 @@ export class UIManager {
     if (d.housing) rows.push(t('info_house', { n: Math.round(d.housing * m) }));
     if (d.storage) rows.push(t('info_store', { n: Math.round(d.storage * m) }));
     if (d.heal) rows.push(t('info_heal', { n: Math.round(d.heal.rate * m) }));
+    if (d.foodStore) rows.push((lang() === 'en') ? `🧺 Holds ${Math.round(d.foodStore * m)} more food` : `🧺 بيشيل ${Math.round(d.foodStore * m)} أكل زيادة`);
+    if (d.happy) rows.push((lang() === 'en') ? `😊 Happiness +${Math.round(d.happy * (1 + 0.25 * (b.level - 1)))}` : `😊 السعادة +${Math.round(d.happy * (1 + 0.25 * (b.level - 1)))}`);
+    if (d.shoot) rows.push((lang() === 'en') ? `🏹 Shoots enemies up to ${d.shoot.range} m away` : `🏹 بيضرب الأعداء لحد ${d.shoot.range} متر`);
     if (d.produces) { const k = Object.keys(d.produces)[0], r = RESOURCES.find((x) => x.id === k); rows.push(t('info_prod', { i: r.i, n: (d.produces[k] * m * 60 * (b.workers || 0) / d.workers).toFixed(0), r: L(r) })); rows.push(t('info_workers', { a: b.workers || 0, b: d.workers }) + ((b.workers || 0) < d.workers ? t('info_moreHouses') : '')); }
     rows.push(t('info_hp', { a: b.hp, b: d.hp }));
     const can = b.progress >= 1 && !b.up && b.level < d.maxLevel, uc = upgradeCost(d, b.level);
@@ -200,6 +204,7 @@ export class UIManager {
     if (soft && this.lastInfo === html) return; this.lastInfo = html; $('#info').innerHTML = html;
     $('#iX').onclick = () => this.closeInfo(); const up = $('#iUp'); if (up) up.onclick = () => this.g.upgrade(b);
     if (d.trains) this.trainProgress(b);
+    const rl = $('#iRally'); if (rl) rl.onclick = () => { this.g.pickRally = b; this.closeInfo(); this.toast(rt('rallyHow')); sfx('click'); }; const ro = $('#iRallyOff'); if (ro) ro.onclick = () => { b.rally = undefined; this.g.rallyFlags(); this.g.save(); this.lastInfo = ''; this.renderInfo(b); sfx('click'); };
   }
   renderMissions() {
     const st = this.g.state.missions;

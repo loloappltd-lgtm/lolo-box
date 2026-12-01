@@ -33,7 +33,7 @@ export class TrainingManager {
     for (const b of this.barracks()) {
       const q = b.q; if (!q || !q.length) continue; const it = q[0]; it.t += dt; if (it.t < UNITS[it.type].time) continue;
       const [dx, dz] = this.door(b), f = nearestFree(this.g.world, ...worldToTile(dx, dz), 6); if (!f) continue; const [x, z] = tileToWorld(...f);
-      const u = this.g.army.spawn(it.type, x, z); if (!u) continue; q.shift(); u.yaw = 0; u.g.rotation.y = 0;
+      const u = this.g.army.spawn(it.type, x, z); if (!u) continue; q.shift(); u.yaw = 0; u.g.rotation.y = 0; if (b.rally) this.g.army.moveGroup([u], b.rally[0], b.rally[1]); // walk to the rally point
       this.g.ui.toast(t('trained', { i: UNITS[it.type].i, n: L(UNITS[it.type]) })); sfx('done'); voice('ready'); this.g.save();
     }
   }

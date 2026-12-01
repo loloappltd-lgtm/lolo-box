@@ -45,6 +45,22 @@ export const BUILDINGS = {
     maxLevel: 3, ground: ['sand', 'grass', 'gravel'], trains: true, queueMax: 5, armyCap: { base: 14, perLevel: 6 },
     desc: 'بتدرّب جنود جداد. اضغط عليها واختار الجندي، ولما يخلص بيطلع من الباب وينضم لجيشك. كل ما تطورها جيشك يكبر أكتر.',
   },
+  // ---- city: food, fun and faith (raise happiness and feed the people) ----
+  granary: { id: 'granary', descEn: 'A food store: holds 400 more food (food only).', lvl: 2, n: 'مخزن أكل', en: 'Granary', i: '🧺', size: 3, hp: 450, cost: { wood: 35, stone: 10 }, time: 12,
+    foodStore: 400, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مخزن للأكل بس: بيشيل 400 أكل زيادة.' },
+  bakery: { id: 'bakery', descEn: 'Bakes bread for the people: makes food and makes them a bit happier.', lvl: 2, n: 'فرن عيش', en: 'Bakery', i: '🍞', size: 2, hp: 300, cost: { wood: 30, stone: 15 }, time: 12,
+    workers: 2, produces: { food: 0.45 }, happy: 4, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'بيخبز عيش للناس: بيطلّع أكل وبيفرّح السكان شوية.' },
+  butcher: { id: 'butcher', descEn: 'Sells meat to the people: makes food and makes them a bit happier.', lvl: 3, n: 'جزار', en: 'Butcher', i: '🍖', size: 2, hp: 300, cost: { wood: 30, gold: 10 }, time: 12,
+    workers: 2, produces: { food: 0.5 }, happy: 4, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'بيبيع لحمة للناس: بيطلّع أكل وبيفرّح السكان شوية.' },
+  funpark: { id: 'funpark', descEn: 'A fun park with a big wheel and a carousel: the people get much happier.', lvl: 3, n: 'ملاهي', en: 'Fun park', i: '🎡', size: 3, hp: 400, cost: { wood: 50, stone: 20, gold: 25 }, time: 18,
+    happy: 12, maxLevel: 3, max: 2, ground: ['sand', 'grass', 'gravel'], desc: 'ملاهي فيها عجلة كبيرة وخيول دوّارة: السكان بيبقوا مبسوطين أكتر بكتير.' },
+  mosque: { id: 'mosque', descEn: 'The city mosque: brings the people together and makes them happier.', lvl: 3, n: 'مسجد', en: 'Mosque', i: '🕌', size: 3, hp: 600, cost: { wood: 30, stone: 50, gold: 20 }, time: 20,
+    happy: 15, maxLevel: 3, max: 1, ground: ['sand', 'grass', 'gravel'], desc: 'مسجد المدينة: بيجمّع الناس وبيخليهم مبسوطين أكتر.' },
+  // ---- defense ----
+  tower: { id: 'tower', descEn: 'An archer tower: shoots arrows at enemies that come near.', lvl: 2, n: 'برج رماة', en: 'Archer tower', i: '🏹', size: 2, hp: 700, cost: { wood: 30, stone: 30 }, time: 15,
+    shoot: { range: 20, dmg: 14, every: 1.4 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'برج فيه رماة: بيضرب سهام على الأعداء اللي يقربوا منه.' },
+  wall: { id: 'wall', descEn: 'A stone wall piece: enemies have to walk around it.', lvl: 2, n: 'سور', en: 'Wall', i: '🧱', size: 1, hp: 500, cost: { stone: 4 }, time: 2,
+    maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'حتة سور حجر: الأعداء لازم يلفّوا حواليه.' },
   // decorations (zينة): purely visual, small and cheap
   palm: { id: 'palm', descEn: 'A palm tree to decorate the kingdom.', lvl: 1, n: 'نخلة', en: 'Palm', i: '🌴', size: 1, hp: 50, cost: { wood: 5 }, time: 3, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'نخلة تزيّن المملكة.' },
   well: { id: 'well', descEn: 'A pretty water well between the houses.', lvl: 3, n: 'بير مية', en: 'Well', i: '⛲', size: 2, hp: 150, cost: { wood: 10, stone: 10 }, time: 6, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'بير مية جميل في وسط البيوت.' },
@@ -53,10 +69,11 @@ export const BUILDINGS = {
 // build menu: categories in order; `soon` entries are shown locked until their phase is built
 export const BUILD_CATS = [
   { id: 'homes', n: 'منازل', en: 'Homes', i: '🏠', items: ['house'] },
-  { id: 'farms', n: 'مزارع', en: 'Farms', i: '🌾', items: ['farm'], soon: [['🌬️', 'طاحونة', 'Mill'], ['🍞', 'مخبز', 'Bakery']] },
+  { id: 'farms', n: 'مزارع', en: 'Farms', i: '🌾', items: ['farm', 'bakery', 'butcher'] },
+  { id: 'city', n: 'المدينة', en: 'City', i: '🕌', items: ['mosque', 'funpark'] },
   { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter', 'iron_mine'], soon: [['🪨', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
-  { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse'] },
-  { id: 'defense', n: 'دفاعات', en: 'Defense', i: '🏯', items: [], soon: [['🧱', 'سور', 'Wall'], ['🚪', 'بوابة', 'Gate'], ['🏹', 'برج رماة', 'Archer tower'], ['👁️', 'برج مراقبة', 'Watchtower']] },
+  { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse', 'granary'] },
+  { id: 'defense', n: 'دفاعات', en: 'Defense', i: '🏯', items: ['tower', 'wall'] },
   { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: ['hospital', 'barracks'], soon: [['🎯', 'ميدان رماية', 'Archery range']] },
   { id: 'decor', n: 'زينة', en: 'Decor', i: '🌴', items: ['palm', 'well', 'banner'] },
 ];

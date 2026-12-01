@@ -28,6 +28,26 @@ const flag = (g, x, y, z, c) => { box(g, 0.08, 1.6, 0.08, '#5a3a1a', x, y, z); c
 const prism = (g, w, h, d, c, x, y, z) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); geo.translate(0, 0, -d / 2); const m = new THREE.Mesh(geo, lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
 
 const BUILD = {
+  mosque(g) { // 6x6, original: white prayer hall, golden dome with a crescent, a tall minaret
+    box(g, 5.8, 0.3, 5.8, '#e8dcc2'); box(g, 4.2, 2.6, 3.6, '#fbf8f0', 0.3, 0.3, 0.2); box(g, 4.4, 0.25, 3.8, '#e0c37a', 0.3, 2.9, 0.2);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.45, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), lam('#f2c230')); dome.position.set(0.3, 3.15, 0.2); dome.castShadow = true; g.add(dome);
+    cyl(g, 0.08, 0.08, 0.5, '#f2c230', 0.3, 4.55, 0.2, 6); const cr = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 16, Math.PI * 1.4), lam('#f2c230')); cr.position.set(0.3, 5.25, 0.2); cr.rotation.z = Math.PI * 0.8; g.add(cr);
+    box(g, 1.1, 1.7, 0.12, '#2f8f6a', 0.3, 0.3, 2.02); const ar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 14, 1, false, 0, Math.PI), lam('#2f8f6a')); ar.rotation.x = Math.PI / 2; ar.rotation.y = Math.PI / 2; ar.position.set(0.3, 2.0, 2.02); g.add(ar);
+    for (const x of [-1.2, 1.8]) box(g, 0.5, 0.9, 0.1, '#8fd0ff', x, 1.2, 2.02);
+    cyl(g, 0.45, 0.5, 6.2, '#fbf8f0', -2.2, 0.3, -1.8, 12); cyl(g, 0.62, 0.62, 0.3, '#e0c37a', -2.2, 4.6, -1.8, 12); cyl(g, 0.38, 0.38, 1.2, '#fbf8f0', -2.2, 4.9, -1.8, 12);
+    cone(g, 0.45, 1.1, '#f2c230', -2.2, 6.1, -1.8, 12, 0); const cr2 = cr.clone(); cr2.scale.setScalar(0.7); cr2.position.set(-2.2, 7.45, -1.8); g.add(cr2);
+  },
+  funpark(g) { // 6x6, original: a big wheel that turns and a carousel
+    box(g, 5.8, 0.15, 5.8, '#7fcf6a'); const wheel = new THREE.Group(); wheel.position.set(-1.0, 3.0, -0.8); g.add(wheel);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.09, 6, 28), lam('#ff5fa8')); wheel.add(rim);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, sp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.1, 0.07), lam('#ffffff')); sp.position.set(Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0); sp.rotation.z = a - Math.PI / 2; wheel.add(sp);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), lam(['#ffd23f', '#5ec8ff', '#7a3fe0', '#5ff09a'][k % 4])); cab.position.set(Math.cos(a) * 2.1, Math.sin(a) * 2.1 - 0.3, 0); cab.userData.cab = 1; wheel.add(cab); }
+    for (const z of [-0.45, 0.45]) { const leg = box(g, 0.14, 3.2, 0.14, '#ffffff', -1.0, 0.15, -0.8 + z); leg.rotation.z = 0; }
+    g.userData.spin = wheel; const car = new THREE.Group(); car.position.set(1.7, 0.15, 1.5); g.add(car);
+    cyl(car, 1.2, 1.2, 0.25, '#ffd23f', 0, 0, 0, 16); cyl(car, 0.12, 0.12, 2.0, '#ffffff', 0, 0.25, 0, 8); cone(car, 1.4, 0.9, '#ff5fa8', 0, 2.25, 0, 16, 0);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; cyl(car, 0.05, 0.05, 1.8, '#ffd23f', Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95, 6); box(car, 0.25, 0.4, 0.55, ['#ffffff', '#5ec8ff', '#7a3fe0'][k % 3], Math.cos(a) * 0.95, 0.7, Math.sin(a) * 0.95, -a); }
+    g.userData.spin2 = car; flag(g, 2.6, 0.15, -2.4, '#7a3fe0');
+  },
   palm(g) { const tr = lam('#8a5a2b'), lf = lam('#3fa34d'); for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.85, 6), tr); m.position.set(Math.sin(k * 0.4) * 0.12, 0.42 + k * 0.8, 0); m.castShadow = true; g.add(m); } for (let k = 0; k < 6; k++) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.55), lf); const a = (k / 6) * Math.PI * 2; l.position.set(Math.cos(a) * 1, 4.9, Math.sin(a) * 1); l.rotation.y = -a; l.rotation.z = -0.35; l.castShadow = true; g.add(l); } },
   castle(g) { // 8x8 (4 tiles)
     box(g, 7.6, 0.5, 7.6, '#d9b77e'); box(g, 5.2, 5.4, 5.2, '#f1dcb0', 0, 0.5); box(g, 5.6, 0.5, 5.6, '#d9b77e', 0, 5.9);
@@ -77,6 +97,11 @@ const COMPOSE = {
   barracks: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_barracks_${c}`, 0, -0.4, Math.PI / 6, { w: 4.8 }], ['weaponrack', 2.2, 2.2, 0.3, { w: 1.4 }], ['target', -2.3, 2.1, 0.6, { h: 1.4 }], ['p:chariot', -2.3, -2.0, 0.6, { w: 2.2 }], ['p:hooked_blade', 1.2, 2.8, 0.3, { h: 0.95 }], ['p:stone_maul', 3.0, 1.0, -0.4, { h: 0.95 }], ['p:war_hammer', 3.0, 2.9, 0.2, { h: 0.85 }]],
   hospital: (c) => [['building_dirt', 0, 0, 0, { w: 6.2 }], [`building_tavern_${c}`, 0, -0.4, Math.PI / 6, { w: 4.4 }], ['tent', 2.1, 2.1, 0.4, { w: 1.7 }], ['barrel', -2.2, 2.2, 0, { h: 0.8 }], ['crate_B_small', -1.6, 2.5, 0.6, { w: 0.6 }]],
   woodcutter: (c) => [[`building_lumbermill_${c}`, 0, 0, Math.PI / 6, { w: 3.8 }], ['resource_lumber', 1.4, 1.5, 0.3, { w: 1.5 }]],
+  granary: () => [['building_dirt', 0, 0, 0, { w: 6.2 }], ['tent', 0, -0.5, 0, { w: 3.4 }], ['sack', -1.9, 1.9, 0.4, { w: 1 }], ['sack', -1.1, 2.3, 1.1, { w: 0.9 }], ['sack', 1.9, 2.0, -0.3, { w: 1 }], ['barrel', 2.2, -1.9, 0, { h: 0.9 }], ['barrel', -2.2, -1.9, 0, { h: 0.9 }]],
+  bakery: (c) => [[`building_windmill_${c}`, 0, 0, Math.PI / 6, { w: 3.6 }], ['sack', 1.5, 1.5, 0.4, { w: 0.8 }]],
+  butcher: (c) => [[`building_market_${c}`, 0, 0, Math.PI / 6, { w: 3.7 }], ['barrel', 1.5, 1.5, 0, { h: 0.8 }]],
+  tower: (c) => [[`building_tower_A_${c}`, 0, 0, Math.PI / 6, { w: 3 }], [`flag_${c}`, 0.9, 0.9, 0, { h: 1.6 }, 4.2, 'flag']],
+  wall: () => [['k:wall', 0, 0, 0, { w: 2.05 }]],
 };
 export const STAGES = ['building_stage_A', 'building_stage_B', 'building_stage_C'];
 export function fitModel(src, fit) { const o = src.clone(true); const b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), k = fit.s ? fit.s : fit.h ? fit.h / (sz.y || 1) : fit.w / (Math.max(sz.x, sz.z) || 1), c = fit.s ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3()); if (fit.s) b.min.y = 0; o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); const w = new THREE.Group(); w.add(o); return w; }
