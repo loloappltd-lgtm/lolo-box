@@ -4,7 +4,8 @@
 // token or no server) the same rules run on this device only and the map says so ("test mode").
 import { REGIONS, REALM_RULES, armyPower } from './data/sieges.js';
 
-export const regionById = (id) => REGIONS.find((r) => r.id === id);
+export const EXTRA_REGIONS = []; // war-map castles, added on the siege page (never shared with the server)
+export const regionById = (id) => REGIONS.find((r) => r.id === id) || EXTRA_REGIONS.find((r) => r.id === id);
 const today = () => new Date().toISOString().slice(0, 10);
 // the realm part of a save: owned regions, regions already rewarded (once each), retry times, today's sieges, the
 // siege log, and rewards waiting to be added to the kingdom (offline sieges)

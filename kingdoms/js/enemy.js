@@ -102,10 +102,10 @@ export class EnemyDirector {
   incomeTotal() { const o = {}; for (const id of this.st.captured) { const d = TERRITORIES.find((x) => x.id === id); if (d) for (const k in d.income) o[k] = (o[k] || 0) + d.income[k]; } return o; }
   // ---------- raids ----------
   thinkRaid(dt) {
-    const s = this.st; if (s.captured.length < RAID.afterCaptured || this.g.practice) return; if (!this.raid && s.truce > 0) return; // diplomacy: peace treaty — the raid timer waits
+    const s = this.st; if (!this.raid && (s.captured.length < RAID.afterCaptured || this.g.practice)) return; if (!this.raid && s.truce > 0) return; // diplomacy: peace treaty — the raid timer waits
     if (!this.raid) { s.raidIn -= dt; if (s.raidIn <= RAID.warn && !this.warned) { this.warned = this.edge(); if (this.warned) { sfx('horn'); this.g.ui.toast(t('raidWarn', { s: Math.ceil(Math.max(0, s.raidIn)) })); } } if (s.raidIn <= 0) this.startRaid(); return; }
     const r = this.raid, live = r.units.filter(alive), [gx, gz] = this.g.gate(), T = this.combat.t;
-    if (!live.length) { this.raid = null; if (!r.left) { for (const k in RAID.reward) this.g.eco.add(k, RAID.reward[k]); this.st.raidsWon = (this.st.raidsWon || 0) + 1; this.g.progress.add(XP.raid, 'raid'); sfx('coin'); /* a raid gives less XP than freeing land, and isn't a land victory */ this.g.ui.toast(t('raidWon')); this.g.save(); } return; }
+    if (!live.length) { this.raid = null; if (r.war && this.g.war) this.g.war.raidDone(r.war, !r.left); if (!r.left) { for (const k in RAID.reward) this.g.eco.add(k, RAID.reward[k]); this.st.raidsWon = (this.st.raidsWon || 0) + 1; this.g.progress.add(XP.raid, 'raid'); sfx('coin'); /* a raid gives less XP than freeing land, and isn't a land victory */ this.g.ui.toast(t('raidWon')); this.g.save(); } return; }
     if (r.leaving) { for (const u of live) if (dist(u, r.from[0], r.from[1]) < 3 || !u.order) { this.army.root.remove(u.g); const k = this.army.foes.indexOf(u); if (k >= 0) this.army.foes.splice(k, 1); u.hp = 0; u.state = 'dead'; } if (!this.army.foes.some((u) => u.group === 'raid')) { this.raid = null; } return; }
     let waiting = 0;
     for (const u of live) {
@@ -126,13 +126,13 @@ export class EnemyDirector {
   edge() { const W = this.g.world, [gx, gz] = this.g.gate(), [si, sj] = worldToTile(gx, gz), opts = [];
     for (let k = 3; k < 53; k += 3) for (const [i, j] of [[2, k], [53, k], [k, 2], [k, 53]]) if (W.walkable(i, j)) opts.push([i, j]);
     for (let n = 0; n < 12 && opts.length; n++) { const [i, j] = opts.splice(Math.floor(Math.random() * opts.length), 1)[0]; if (findPath(W, i, j, si, sj, 8000)) return tileToWorld(i, j); } return null; }
-  startRaid() {
-    const s = this.st; s.raidIn = RAID.interval + (Math.random() * 2 - 1) * RAID.jitter; const from = this.warned || this.edge(); this.warned = null; if (!from) return;
-    const list = RAID.army[Math.min(RAID.army.length - 1, s.captured.length - 1)], [gx, gz] = this.g.gate();
+  startRaid(warList, war) { // warList: soldiers sent by a war-map kingdom (war = its march)
+    const s = this.st; if (!warList) s.raidIn = RAID.interval + (Math.random() * 2 - 1) * RAID.jitter; const from = this.warned || this.edge(); this.warned = null; if (!from) return;
+    const list = warList || RAID.army[Math.min(RAID.army.length - 1, Math.max(0, s.captured.length - 1))], [gx, gz] = this.g.gate();
     const units = list.map((ty, k) => { const f = nearestFree(this.g.world, ...worldToTile(from[0] + (k % 3) * 2 - 2, from[1] + ((k / 3) | 0) * 2), 4); if (!f) return null; const [x, z] = tileToWorld(...f), u = this.army.spawn(ty, x, z, null, null, 'foe', ORC.has(ty) ? 'orc' : null); if (u) u.group = 'raid'; return u; }).filter(Boolean);
     // rally point: just outside the safe zone, on the side the raid comes from
     const [cx, cz] = this.g.bm.center(this.g.castle), dx = from[0] - cx, dz = from[1] - cz, dd = Math.hypot(dx, dz) || 1, rf = nearestFree(this.g.world, ...worldToTile(cx + dx / dd * (RAID.safeCastle + 6), cz + dz / dd * (RAID.safeCastle + 6)), 6), rally = rf ? tileToWorld(...rf) : [gx, gz + 8];
-    if (!units.length) return; this.army.moveGroup(units, rally[0], rally[1]); this.raid = { units, from, rally, wait: 0 }; sfx('horn'); this.g.ui.toast(t('raidHere'));
+    if (!units.length) return; this.army.moveGroup(units, rally[0], rally[1]); this.raid = { units, from, rally, wait: 0, war }; sfx('horn'); this.g.ui.toast(t('raidHere'));
   }
   // ---------- helpers for UI / minimap / tests ----------
   campOf(id) { return this.camps.find((c) => c.d.id === id); }
