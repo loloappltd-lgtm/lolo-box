@@ -56,7 +56,7 @@ export class ArmyManager {
     const out = { act: {} };
     if (look === 'orc' && this.pack.orc && d.body === 'character') { // bandit: orc berserker with its own clubs and clips (run when moving)
       const R = rigged(this.pack.orc, { height: 1.85, front: ['LeftFoot', 'LeftToeBase'] }); out.body = R.g; out.mixer = R.mixer; out.act = { idle: R.act.idle, walk: R.act.run || R.act.walk }; out.orc = true; return out; }
-    if (UNIT3D.includes(d.id) && look !== 'orc' && (d.body === 'character' || d.id === 'catapult')) { // the new 3D soldiers (js/units3d.js); the look follows the barracks level 1/2/3 → model level 1/3/5
+    if (UNIT3D.includes(d.id) && look !== 'orc' && (d.body === 'character' || d.body === 'mounted' || d.id === 'catapult')) { // the new 3D soldiers (js/units3d.js); the look follows the barracks level 1/2/3 → model level 1/3/5
       const bl = Math.max(1, ...((this.s && this.s.buildings) || []).filter((b) => b.type === 'barracks' && b.progress >= 1).map((b) => b.level || 1)), U = buildUnit(d.id, { 1: 1, 2: 3, 3: 5 }[Math.min(3, bl)] || 1);
       if (U) { out.body = U.root; out.mixer = new THREE.AnimationMixer(U.root); const by = Object.fromEntries(U.clips.map((c) => [c.name, c]));
         const veh = d.id === 'catapult'; if (veh) { out.wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_BL', 'Wheel_BR'].map((n) => U.root.getObjectByName(n)).filter(Boolean); out.wheelR = 0.34; } // the game turns the wheels while it rolls

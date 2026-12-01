@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from './lib/utils/BufferGeometryUtils.js';
 
 export const UNIT_LEVELS = 5;
-export const READY = ['spearman', 'swordsman', 'archer', 'catapult'];
+export const READY = ['spearman', 'swordsman', 'archer', 'catapult', 'cavalry'];
 const MATS = {};
 const mat = (name, color, o = {}) => MATS[name] || (MATS[name] = Object.assign(new THREE.MeshStandardMaterial({ color, roughness: o.r != null ? o.r : 0.7, metalness: o.m || 0, emissive: o.e || '#000000' }), { name }));
 const C = () => ({
@@ -40,8 +40,8 @@ function skin(root, parts) {
   return root;
 }
 // ---------- the foot soldiers: spearman, swordsman, archer (one body, different gear) ----------
-const NAMES = { spearman: 'Spearman', swordsman: 'Swordsman', archer: 'Archer' };
-function soldier(kind, L, lod) {
+const NAMES = { spearman: 'Spearman', swordsman: 'Swordsman', archer: 'Archer', cavalry: 'Cavalry' };
+function soldier(kind, L, lod, o = {}) {
   const M0 = C(), seg = lod ? 7 : 10, s2 = lod ? 5 : 7, root = new THREE.Group(); root.name = NAMES[kind] + '_Root'; root.userData.level = L; const archer = kind === 'archer';
   const M = archer ? { ...M0, blue: M0.green, silver: L >= 4 ? M0.silver : M0.leather, purple: L >= 4 ? M0.purple : M0.green2 } : M0; // the archer: green and leather (purple from level 4)
   const parts = [], P = (n, parent, x, y, z) => { const p = new Part(n, parent, x, y, z); parts.push(p); return p; };
@@ -88,7 +88,7 @@ function soldier(kind, L, lod) {
   // spear (in the right hand, pointing up)
   const spear = P('Spear', hr.g, 0, -0.02, 0.02), len = 1.75; spear.put(M.wood, CY(0.022, 0.022, len, 6), 0, len * 0.42, 0).put(L >= 4 ? M.gold : M.steel, new THREE.ConeGeometry(0.055, 0.22, 4), 0, len * 0.92 + 0.08, 0, 0, Math.PI / 4).put(M.gold, CY(0.035, 0.03, 0.06, 6), 0, len * 0.92 - 0.06, 0);
   if (L >= 3) spear.put(M.purple, BX(0.02, 0.12, 0.1), 0, len * 0.92 - 0.14, 0.05);
-  } else if (kind === 'swordsman') { // sword in the right hand, pointing up and a little forward
+  } else if ((kind === 'swordsman' || kind === 'cavalry')) { // sword in the right hand, pointing up and a little forward
     const sw = P('Sword', hr.g, 0, -0.03, 0.02), bl = L >= 3 ? 0.68 : 0.6; sw.put(M0.leather, CY(0.025, 0.025, 0.12, 6), 0, 0.02, 0).put(M0.gold, BX(0.2, 0.035, 0.05), 0, 0.1, 0).put(M0.gold, S(0.035, 6), 0, -0.05, 0)
       .put(L >= 5 ? M0.gold : M0.steel, BX(0.07, bl, 0.018), 0, 0.12 + bl / 2, 0).put(L >= 5 ? M0.gold : M0.steel, new THREE.ConeGeometry(0.05, 0.1, 4), 0, 0.12 + bl + 0.04, 0, 0, Math.PI / 4, 0, 1, 1, 0.36);
     if (L >= 4) sw.put(M0.purple, S(0.03, 6), 0, 0.1, 0.03);
@@ -105,9 +105,10 @@ function soldier(kind, L, lod) {
   const shape = new THREE.Shape(); shape.moveTo(-sw / 2, sh2 * 0.35); shape.lineTo(sw / 2, sh2 * 0.35); shape.lineTo(sw / 2, -sh2 * 0.05); shape.quadraticCurveTo(sw / 2, -sh2 * 0.45, 0, -sh2 * 0.62); shape.quadraticCurveTo(-sw / 2, -sh2 * 0.45, -sw / 2, -sh2 * 0.05); shape.closePath();
   const sg = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false, curveSegments: lod ? 3 : 5 }); sh.put(M.purple, sg, 0, 0, -0.025);
   const rim = new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false, curveSegments: lod ? 3 : 5 }); sh.put(L >= 2 ? M.gold : M.silver, rim, 0, 0, -0.045, 0, 0, 0, 1.12, 1.1, 1);
-  if (kind === 'swordsman') { sh.put(M.gold, BX(0.16, 0.05, 0.02), 0, -0.02, 0.035); for (const x of [-0.06, 0, 0.06]) sh.put(M.gold, new THREE.ConeGeometry(0.03, x ? 0.08 : 0.1, 4), x, x ? 0.04 : 0.05, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.3); } // a gold crown
+  if ((kind === 'swordsman' || kind === 'cavalry')) { sh.put(M.gold, BX(0.16, 0.05, 0.02), 0, -0.02, 0.035); for (const x of [-0.06, 0, 0.06]) sh.put(M.gold, new THREE.ConeGeometry(0.03, x ? 0.08 : 0.1, 4), x, x ? 0.04 : 0.05, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.3); } // a gold crown
   else { // a simple fleur-de-lis: a pointed leaf and two side leaves (gold)
   sh.put(M.gold, new THREE.ConeGeometry(0.05, 0.17, 4), 0, 0.04, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.3).put(M.gold, S(0.035, 6), -0.06, -0.01, 0.035, 0, 0, 0, 1.3, 1, 0.4).put(M.gold, S(0.035, 6), 0.06, -0.01, 0.035, 0, 0, 0, 1.3, 1, 0.4).put(M.gold, BX(0.14, 0.03, 0.02), 0, -0.05, 0.035); } }
+  if (o.parts) return { root, parts };
   return skin(root, parts);
 }
 
@@ -132,7 +133,7 @@ function infantryClips(root, kind = 'spearman') {
   c.push(walk('Walk', 0.9, 0.5, 0.04, 0.025)); c.push(walk('Run', 0.56, 0.85, 0.16, 0.05));
   if (kind === 'spearman') c.push(clip(root, 'Attack', 0.8, { Torso: { r: [[0, [0, 0, 0]], [0.3, [0, -0.35, 0]], [0.55, [0.15, 0.3, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.3, [-0.9, 0, 0.3]], [0.55, [-1.45, 0, 0.05]], [1, [0, 0, 0.12]]] }, Forearm_R: { r: [[0, [0, 0, 0]], [0.3, [-0.4, 0, 0]], [0.55, [0, 0, 0]], [1, [0, 0, 0]]] },
     Hand_R: { r: [[0, [0, 0, 0]], [0.3, [2.5, 0, 0]], [0.55, [3.0, 0, 0]], [1, [0, 0, 0]]] }, Leg_R: { r: [[0, [0, 0, 0]], [0.55, [0.35, 0, 0]], [1, [0, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.55, [-0.3, 0, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [1, [-0.3, 0, -0.2]]] } }, false));
-  else if (kind === 'swordsman') c.push(clip(root, 'Attack', 0.7, { Torso: { r: [[0, [0, 0, 0]], [0.35, [0, 0.45, 0]], [0.6, [0.2, -0.4, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.35, [-2.6, 0, 0.5]], [0.6, [-0.7, 0, -0.3]], [1, [0, 0, 0.12]]] },
+  else if ((kind === 'swordsman' || kind === 'cavalry')) c.push(clip(root, 'Attack', 0.7, { Torso: { r: [[0, [0, 0, 0]], [0.35, [0, 0.45, 0]], [0.6, [0.2, -0.4, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.35, [-2.6, 0, 0.5]], [0.6, [-0.7, 0, -0.3]], [1, [0, 0, 0.12]]] },
     Forearm_R: { r: [[0, [0, 0, 0]], [0.35, [-0.5, 0, 0]], [0.6, [-0.2, 0, 0]], [1, [0, 0, 0]]] }, Hand_R: { r: [[0, [0, 0, 0]], [0.35, [0.3, 0, 0]], [0.6, [0.9, 0, 0]], [1, [0, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.6, [-0.35, 0, 0]], [1, [0, 0, 0]]] }, Leg_R: { r: [[0, [0, 0, 0]], [0.6, [0.3, 0, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.6, [-0.6, 0, -0.4]], [1, [-0.3, 0, -0.2]]] } }, false));
   else { // the archer: aim (bow up, string pulled), shoot (release), a bow swing up close
     const aimL = [-1.45, 0.25, 0], handL = [1.45, 0, 0], armR = [-1.35, -0.55, 0], foreR = [-1.6, 0, 0];
@@ -147,6 +148,7 @@ function infantryClips(root, kind = 'spearman') {
 }
 export function buildUnit(type, level = 1, o = {}) {
   const L = Math.max(1, Math.min(UNIT_LEVELS, level | 0)), lod = o.lod || 0;
+  if (type === 'cavalry') { const root = cavalry(L, lod), clips = cavalryClips(root); root.userData.clips = clips; return { root, clips }; }
   if (type === 'catapult') { const root = catapult(L, lod), clips = catapultClips(root); root.userData.clips = clips; return { root, clips }; }
   if (!NAMES[type]) return null;
   const root = soldier(type, L, lod), clips = infantryClips(root, type); root.userData.clips = clips; return { root, clips };
@@ -204,3 +206,50 @@ function catapultClips(root) {
 export function triangles(obj) { let n = 0; obj.traverse((o) => { if (o.isMesh) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return n; }
 export function drawCalls(obj) { let n = 0; obj.traverse((o) => { if (o.isMesh) n++; }); return n; }
 export function unitCollision(type) { const g = new THREE.Group(); g.name = type + '_Collision'; const m = new THREE.MeshBasicMaterial({ color: '#ff00ff', wireframe: true }); const b = type === 'catapult' ? new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.5, 2.4), m) : new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.4, 8), m); b.position.y = type === 'catapult' ? 0.75 : 0.7; b.name = 'COL_Body'; g.add(b); return g; }
+
+// ---------- the cavalry: a horse and its rider (the swordsman's body, sitting) in ONE skeleton ----------
+// Horse bones: Horse_Body → Horse_Neck → Horse_Head, Horse_Tail, Horse_Leg_FL/FR/BL/BR → Horse_Shin_* ; Saddle → the rider's Hips.
+// About 2.1 m tall with the rider, 1.9 m long, facing +Z.
+function cavalry(L, lod) {
+  const M = C(), seg = lod ? 7 : 10, s2 = lod ? 5 : 7, root = new THREE.Group(); root.name = 'Cavalry_Root'; root.userData.level = L;
+  const coat = mat('Horse_Coat', '#f3eee6', { r: 0.8 }), mane = L >= 5 ? M.gold : M.purple, hoof = mat('Hoof', '#5a4a3c', { r: 0.7 }), cloth = M.purple, trim = L >= 2 ? M.gold : M.leather;
+  const parts = [], P = (n, parent, x, y, z) => { const p = new Part(n, parent, x, y, z); parts.push(p); return p; };
+  const body = P('Horse_Body', null, 0, 0.8, 0);
+  body.put(coat, CY(0.27, 0.27, 0.95, seg), 0, 0, 0, Math.PI / 2).put(coat, S(0.29, seg), 0, 0, 0.45).put(coat, S(0.28, seg), 0, 0.02, -0.46);
+  // saddle cloth (caparison) and saddle
+  body.put(cloth, CY(0.3, 0.3, 0.55, seg), 0, 0.0, -0.02, Math.PI / 2, 0, 0, 1, 1, 0.96); if (L >= 3) { body.put(M.gold, CY(0.305, 0.305, 0.05, seg), 0, 0, 0.26, Math.PI / 2).put(M.gold, CY(0.305, 0.305, 0.05, seg), 0, 0, -0.3, Math.PI / 2); }
+  if (L >= 4) for (const sd of [-1, 1]) body.put(M.gold, BX(0.03, 0.12, 0.1), sd * 0.3, -0.02, 0, 0, 0, 0).put(M.gold, BX(0.035, 0.05, 0.16), sd * 0.3, -0.02, 0, 0, 0, Math.PI / 4);
+  body.put(M.leather, BX(0.3, 0.08, 0.36), 0, 0.27, -0.02).put(M.leather, BX(0.3, 0.12, 0.06), 0, 0.31, -0.2).put(trim, BX(0.31, 0.03, 0.37), 0, 0.31, -0.02);
+  const neck = P('Horse_Neck', body.g, 0, 0.1, 0.52); neck.put(coat, CY(0.14, 0.2, 0.44, s2), 0, 0.15, 0.14, 0.85); neck.put(mane, BX(0.07, 0.4, 0.13), 0, 0.22, 0.04, 0.85); if (L >= 3) neck.put(M.gold, CY(0.17, 0.19, 0.05, s2), 0, 0.04, 0.03, 0.85);
+  const head = P('Horse_Head', neck.g, 0, 0.32, 0.32); head.g.rotation.x = 0.35; head.put(coat, BX(0.2, 0.22, 0.26), 0, 0, 0).put(coat, BX(0.17, 0.16, 0.24), 0, -0.05, 0.2).put(hoof, BX(0.15, 0.05, 0.05), 0, -0.1, 0.32);
+  for (const sd of [-1, 1]) head.put(M.eye, S(0.03, 6), sd * 0.1, 0.04, 0.05).put(coat, new THREE.ConeGeometry(0.04, 0.12, 4), sd * 0.06, 0.15, -0.06);
+  head.put(mane, BX(0.06, 0.1, 0.18), 0, 0.12, -0.06); if (L >= 2) head.put(M.leather, BX(0.22, 0.03, 0.03), 0, -0.04, 0.16).put(trim, S(0.025, 6), 0.11, -0.04, 0.16).put(trim, S(0.025, 6), -0.11, -0.04, 0.16);
+  if (L >= 4) head.put(M.silver, BX(0.12, 0.1, 0.24), 0, 0.08, 0.12, -0.25).put(M.gold, new THREE.ConeGeometry(0.03, 0.1, 4), 0, 0.17, 0.08, -0.4); // the head armour (chanfron) with a little spike
+  if (L >= 5) head.put(M.purple, S(0.05, 6), 0, 0.24, 0.02);
+  const tail = P('Horse_Tail', body.g, 0, 0.1, -0.7); tail.put(mane, CY(0.05, 0.09, 0.5, s2), 0, -0.22, -0.08, -0.4);
+  for (const [n, x, z] of [['FL', -1, 1], ['FR', 1, 1], ['BL', -1, -1], ['BR', 1, -1]]) { const leg = P('Horse_Leg_' + n, body.g, x * 0.15, -0.12, z * 0.42); leg.put(coat, CY(0.1, 0.075, 0.3, s2), 0, -0.15, 0);
+    const shin = P('Horse_Shin_' + n, leg.g, 0, -0.3, 0); shin.put(coat, CY(0.07, 0.062, 0.28, s2), 0, -0.14, 0).put(hoof, CY(0.075, 0.08, 0.07, s2), 0, -0.31, 0); if (L >= 3) shin.put(cloth, CY(0.075, 0.075, 0.06, s2), 0, -0.24, 0); }
+  // the rider (the swordsman's body) sitting on the saddle
+  const R = soldier('cavalry', L, lod, { parts: true }), saddle = P('Saddle', body.g, 0, 0.33, -0.05);
+  const hips = R.parts[0]; hips.g.position.set(0, 0.08, 0); saddle.g.add(hips.g);
+  for (const sd of ['L', 'R']) { const leg = R.parts.find((p) => p.g.name === 'Leg_' + sd), shin = R.parts.find((p) => p.g.name === 'Shin_' + sd); leg.g.rotation.set(-1.35, 0, sd === 'L' ? 0.55 : -0.55); shin.g.rotation.set(1.5, 0, 0); }
+  parts.push(...R.parts); root.userData.rider = true;
+  return skin(root, parts);
+}
+function cavalryClips(root) {
+  const c = [], leg = (n, a, ph) => ({ r: [0, 0.25, 0.5, 0.75].map((t) => [t, [Math.sin((t + ph) * Math.PI * 2) * a, 0, 0]]) }), shin = (a, ph) => ({ r: [0, 0.25, 0.5, 0.75].map((t) => [t, [Math.max(0, Math.sin((t + ph + 0.25) * Math.PI * 2)) * a, 0, 0]]) });
+  const tail = { r: [[0, [0, 0.2, 0]], [0.5, [0, -0.2, 0]]] }, riderIdle = { Arm_R: { r: [[0, [-0.3, 0, 0.12]], [0.5, [-0.35, 0, 0.12]]] }, Arm_L: { r: [[0, [-0.5, 0, -0.2]]] }, Forearm_L: { r: [[0, [-0.6, 0, 0]]] }, Cape: { r: [[0, [0.3, 0, 0]], [0.5, [0.4, 0, 0]]] } };
+  const horseIdle = { Horse_Neck: { r: [[0, [0, 0, 0]], [0.5, [0.06, 0, 0]]] }, Horse_Head: { r: [[0, [0, 0, 0]], [0.5, [0.08, 0.06, 0]]] }, Horse_Tail: tail, Horse_Body: { p: [[0, [0, 0, 0]], [0.5, [0, 0.01, 0]]] } };
+  const walk = (a, b) => ({ Horse_Leg_FL: leg('', a, 0), Horse_Leg_BR: leg('', a, 0.05), Horse_Leg_FR: leg('', a, 0.5), Horse_Leg_BL: leg('', a, 0.55), Horse_Shin_FL: shin(a * 1.2, 0), Horse_Shin_FR: shin(a * 1.2, 0.5), Horse_Shin_BL: shin(-a, 0.55), Horse_Shin_BR: shin(-a, 0.05), Horse_Body: { p: [[0, [0, 0, 0]], [0.25, [0, b, 0]], [0.5, [0, 0, 0]], [0.75, [0, b, 0]]] }, Horse_Neck: { r: [[0, [0.05, 0, 0]], [0.25, [-0.05, 0, 0]], [0.5, [0.05, 0, 0]], [0.75, [-0.05, 0, 0]]] }, Horse_Tail: tail });
+  const gallop = { Horse_Leg_FL: leg('', 0.75, 0), Horse_Leg_FR: leg('', 0.75, 0.1), Horse_Leg_BL: leg('', 0.7, 0.5), Horse_Leg_BR: leg('', 0.7, 0.6), Horse_Shin_FL: shin(0.9, 0), Horse_Shin_FR: shin(0.9, 0.1), Horse_Shin_BL: shin(-0.6, 0.5), Horse_Shin_BR: shin(-0.6, 0.6), Horse_Body: { r: [[0, [0.12, 0, 0]], [0.5, [-0.12, 0, 0]]], p: [[0, [0, 0, 0]], [0.25, [0, 0.08, 0]], [0.5, [0, 0, 0]], [0.75, [0, 0.05, 0]]] }, Horse_Neck: { r: [[0, [-0.15, 0, 0]], [0.5, [0.15, 0, 0]]] }, Horse_Tail: { r: [[0, [-0.4, 0, 0]], [0.5, [-0.6, 0, 0]]] } };
+  c.push(clip(root, 'Horse_Idle', 2.4, horseIdle)); c.push(clip(root, 'Horse_Walk', 1.0, walk(0.4, 0.02))); c.push(clip(root, 'Horse_Run', 0.55, gallop));
+  c.push(clip(root, 'Idle', 2.4, { ...horseIdle, ...riderIdle })); c.push(clip(root, 'Walk', 1.0, { ...walk(0.4, 0.02), ...riderIdle, Torso: { r: [[0, [0.03, 0, 0]], [0.5, [-0.03, 0, 0]]] } }));
+  c.push(clip(root, 'Run', 0.55, { ...gallop, ...riderIdle, Torso: { r: [[0, [0.25, 0, 0]], [0.5, [0.15, 0, 0]]] }, Cape: { r: [[0, [0.9, 0, 0]], [0.5, [1.1, 0, 0]]] }, Plume: { r: [[0, [0.4, 0, 0]], [0.5, [0.55, 0, 0]]] } }));
+  const strike = { Torso: { r: [[0, [0, 0, 0]], [0.35, [0, 0.5, 0]], [0.6, [0.25, -0.45, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [-0.3, 0, 0.12]], [0.35, [-2.6, 0, 0.5]], [0.6, [-0.7, 0, -0.3]], [1, [-0.3, 0, 0.12]]] }, Hand_R: { r: [[0, [0, 0, 0]], [0.6, [0.9, 0, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.5, 0, -0.2]]] }, Horse_Body: { r: [[0, [0, 0, 0]], [0.35, [-0.12, 0, 0]], [0.6, [0.06, 0, 0]], [1, [0, 0, 0]]] }, Horse_Neck: { r: [[0, [0, 0, 0]], [0.35, [-0.3, 0, 0]], [1, [0, 0, 0]]] }, Horse_Leg_FL: { r: [[0, [0, 0, 0]], [0.35, [-0.6, 0, 0]], [0.6, [0, 0, 0]]] }, Horse_Leg_FR: { r: [[0, [0, 0, 0]], [0.35, [-0.4, 0, 0]], [0.6, [0, 0, 0]]] } };
+  c.push(clip(root, 'Mounted_Attack', 0.8, strike, false)); c.push(clip(root, 'Attack', 0.8, strike, false));
+  c.push(clip(root, 'Defend', 0.6, { Arm_L: { r: [[0, [-0.5, 0, -0.2]], [0.5, [-1.5, 0.5, 0.25]], [1, [-1.5, 0.5, 0.25]]] }, Forearm_L: { r: [[0, [-0.6, 0, 0]], [0.5, [-0.1, 0, 0]], [1, [-0.1, 0, 0]]] }, Hand_L: { r: [[0, [0, 0, 0]], [0.5, [1.55, 0, 0]], [1, [1.55, 0, 0]]] }, Horse_Head: { r: [[0, [0, 0, 0]], [0.5, [0.25, 0, 0]], [1, [0.25, 0, 0]]] } }, false));
+  c.push(clip(root, 'Hit', 0.5, { Horse_Body: { r: [[0, [0, 0, 0]], [0.3, [0, 0, 0.08]], [1, [0, 0, 0]]] }, Torso: { r: [[0, [0, 0, 0]], [0.3, [-0.35, 0, 0.1]], [1, [0, 0, 0]]] }, Horse_Head: { r: [[0, [0, 0, 0]], [0.3, [-0.35, 0, 0]], [1, [0, 0, 0]]] } }, false));
+  c.push(clip(root, 'Victory', 1.6, { Horse_Body: { r: [[0, [0, 0, 0]], [0.35, [-0.55, 0, 0]], [0.7, [-0.55, 0, 0]], [1, [0, 0, 0]]], p: [[0, [0, 0, 0]], [0.35, [0, 0.25, -0.25]], [0.7, [0, 0.25, -0.25]], [1, [0, 0, 0]]] }, Horse_Leg_FL: { r: [[0, [0, 0, 0]], [0.35, [-1.0, 0, 0]], [0.5, [-0.4, 0, 0]], [0.7, [-1.0, 0, 0]], [1, [0, 0, 0]]] }, Horse_Leg_FR: { r: [[0, [0, 0, 0]], [0.35, [-0.5, 0, 0]], [0.5, [-1.1, 0, 0]], [0.7, [-0.5, 0, 0]], [1, [0, 0, 0]]] }, Horse_Shin_FL: { r: [[0, [0, 0, 0]], [0.35, [1.2, 0, 0]], [1, [0, 0, 0]]] }, Horse_Shin_FR: { r: [[0, [0, 0, 0]], [0.35, [1.2, 0, 0]], [1, [0, 0, 0]]] }, Horse_Leg_BL: { r: [[0, [0, 0, 0]], [0.35, [0.5, 0, 0]], [0.7, [0.5, 0, 0]], [1, [0, 0, 0]]] }, Horse_Leg_BR: { r: [[0, [0, 0, 0]], [0.35, [0.5, 0, 0]], [0.7, [0.5, 0, 0]], [1, [0, 0, 0]]] }, Torso: { r: [[0, [0, 0, 0]], [0.35, [0.45, 0, 0]], [0.7, [0.45, 0, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [-0.3, 0, 0.12]], [0.35, [-2.9, 0, 0.15]], [0.7, [-2.9, 0, 0.15]], [1, [-0.3, 0, 0.12]]] }, Horse_Neck: { r: [[0, [0, 0, 0]], [0.35, [0.4, 0, 0]], [0.7, [0.4, 0, 0]], [1, [0, 0, 0]]] } }, false));
+  c.push(clip(root, 'Die', 1.5, { Horse_Body: { r: [[0, [0, 0, 0]], [0.4, [0.15, 0, 0.2]], [0.85, [0.1, 0, 1.45]], [1, [0.1, 0, 1.5]]], p: [[0, [0, 0, 0]], [0.4, [0, -0.15, 0]], [0.85, [0.1, -0.62, 0]], [1, [0.1, -0.65, 0]]] }, Horse_Neck: { r: [[0, [0, 0, 0]], [0.85, [0.4, 0, 0]], [1, [0.45, 0, 0]]] }, Horse_Leg_FL: { r: [[0, [0, 0, 0]], [0.85, [-0.5, 0, 0]]] }, Horse_Leg_BL: { r: [[0, [0, 0, 0]], [0.85, [0.5, 0, 0]]] }, Torso: { r: [[0, [0, 0, 0]], [0.85, [-0.6, 0, -0.3]], [1, [-0.6, 0, -0.35]]] }, Arm_R: { r: [[0, [-0.3, 0, 0.12]], [0.85, [-0.3, 0, 1.2]]] }, Head: { r: [[0, [0, 0, 0]], [0.85, [-0.4, 0.3, 0]]] } }, false));
+  return c;
+}
