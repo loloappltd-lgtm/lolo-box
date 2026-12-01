@@ -27,7 +27,7 @@ const T = {
 export const lw = (k, p = {}) => ((T[lang()] || T.ar)[k] || k).replace(/\{(\w+)\}/g, (_, x) => (p[x] != null ? p[x] : ''));
 const BOT_IDS = WAR_CASTLES.filter((c) => c.id !== 'me').map((c) => c.id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const RULES = { pollEvery: 5 };
+export const RULES = { pollEvery: 5, perDay: 10, reward: { gold: 30 }, xp: 40 }; // the same numbers as server/livewar.js
 
 export class LiveWar {
   constructor(game) { this.g = game; this.st = null; this.t = 0; this.busy = false; this.seenInv = new Set(); }
