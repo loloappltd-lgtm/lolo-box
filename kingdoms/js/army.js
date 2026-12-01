@@ -56,6 +56,12 @@ export class ArmyManager {
     const out = { act: {} };
     if (look === 'orc' && this.pack.orc && d.body === 'character') { // bandit: orc berserker with its own clubs and clips (run when moving)
       const R = rigged(this.pack.orc, { height: 1.85, front: ['LeftFoot', 'LeftToeBase'] }); out.body = R.g; out.mixer = R.mixer; out.act = { idle: R.act.idle, walk: R.act.run || R.act.walk }; out.orc = true; return out; }
+    if (UNIT3D.includes(d.id) && look !== 'orc' && (d.body === 'character' || d.id === 'catapult')) { // the new 3D soldiers (js/units3d.js); the look follows the barracks level 1/2/3 → model level 1/3/5
+      const bl = Math.max(1, ...((this.s && this.s.buildings) || []).filter((b) => b.type === 'barracks' && b.progress >= 1).map((b) => b.level || 1)), U = buildUnit(d.id, { 1: 1, 2: 3, 3: 5 }[Math.min(3, bl)] || 1);
+      if (U) { out.body = U.root; out.mixer = new THREE.AnimationMixer(U.root); const by = Object.fromEntries(U.clips.map((c) => [c.name, c]));
+        const veh = d.id === 'catapult'; if (veh) { out.wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_BL', 'Wheel_BR'].map((n) => U.root.getObjectByName(n)).filter(Boolean); out.wheelR = 0.34; } // the game turns the wheels while it rolls
+        for (const [n, c] of (veh ? [['idle', 'Idle'], ['attack', 'Fire'], ['shoot', 'Fire'], ['hit', 'Hit'], ['death', 'Die']] : [['idle', 'Idle'], ['walk', 'Run'], ['attack', 'Attack'], ['shoot', d.id === 'archer' ? 'Shoot' : 'Attack'], ['hit', 'Hit'], ['death', 'Die'], ['defend', 'Defend'], ['victory', 'Victory']])) if (by[c]) { const a = out.mixer.clipAction(by[c]); if (!['idle', 'walk'].includes(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } out.act[n] = a; }
+        out.act.idle.play(); out.u3d = true; return out; } }
     if (d.body === 'vehicle') {
       const src = this.vehicles[d.id]; if (!src) return null;
       const o = src.scene.clone(true), b = new THREE.Box3().setFromObject(src.scene), sz = b.getSize(new THREE.Vector3()), k = d.size.len / (Math.max(sz.x, sz.z) || 1), c = b.getCenter(new THREE.Vector3());
@@ -63,11 +69,6 @@ export class ArmyManager {
       const body = new THREE.Group(); body.rotation.y = -Math.PI / 2; body.add(o); out.body = body; // the model's front (+X) turns to the unit's front (+Z)
       out.wheels = []; o.traverse((m) => { if (/wheel/i.test(m.name)) out.wheels.push(m); }); out.wheelR = 0.2 * k; return out;
     }
-    if (UNIT3D.includes(d.id) && look !== 'orc' && d.body === 'character') { // the new 3D soldiers (js/units3d.js); the look follows the barracks level 1/2/3 → model level 1/3/5
-      const bl = Math.max(1, ...((this.s && this.s.buildings) || []).filter((b) => b.type === 'barracks' && b.progress >= 1).map((b) => b.level || 1)), U = buildUnit(d.id, { 1: 1, 2: 3, 3: 5 }[Math.min(3, bl)] || 1);
-      if (U) { out.body = U.root; out.mixer = new THREE.AnimationMixer(U.root); const by = Object.fromEntries(U.clips.map((c) => [c.name, c]));
-        for (const [n, c] of [['idle', 'Idle'], ['walk', 'Run'], ['attack', 'Attack'], ['shoot', 'Attack'], ['hit', 'Hit'], ['death', 'Die'], ['defend', 'Defend'], ['victory', 'Victory']]) if (by[c]) { const a = out.mixer.clipAction(by[c]); if (!['idle', 'walk'].includes(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } out.act[n] = a; }
-        out.act.idle.play(); out.u3d = true; return out; } }
     const src = this.models[d.model]; if (!src) return null;
     const ch = skClone(src.scene); ch.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(src.scene), k = H / (box.max.y - box.min.y || 1); ch.scale.setScalar(k);

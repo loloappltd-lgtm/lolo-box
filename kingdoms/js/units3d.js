@@ -3,18 +3,18 @@
 // Hips, Torso, Head, Arm_R, Forearm_R, Hand_R, Arm_L, Forearm_L, Hand_L, Leg_L/R, Shin_L/R, Foot_L/R, Cape …) and
 // THREE.AnimationClip objects (Idle, Walk, Run, Attack, Defend, Hit, Victory, Die) that a THREE.AnimationMixer plays.
 // 1.6 units tall like the game's other soldiers (js/army.js H), feet at y = 0, facing +Z. lod 1 = fewer segments.
-// Units so far: spearman. Budget (assets/ASSETS.md): a character ≤ 2.5k triangles.
+// Units: spearman, swordsman, archer, catapult (cavalry next). Budget (assets/ASSETS.md): a character ≤ 2.5k triangles.
 import * as THREE from 'three';
 import { mergeGeometries } from './lib/utils/BufferGeometryUtils.js';
 
 export const UNIT_LEVELS = 5;
-export const READY = ['spearman'];
+export const READY = ['spearman', 'swordsman', 'archer', 'catapult'];
 const MATS = {};
 const mat = (name, color, o = {}) => MATS[name] || (MATS[name] = Object.assign(new THREE.MeshStandardMaterial({ color, roughness: o.r != null ? o.r : 0.7, metalness: o.m || 0, emissive: o.e || '#000000' }), { name }));
 const C = () => ({
   skin: mat('Skin', '#ffd3b0', { r: 0.8 }), cheek: mat('Cheek', '#ff9fae', { r: 0.9 }), hair: mat('Hair', '#7a4a26', { r: 0.9 }), eye: mat('Eye', '#2a1f3c', { r: 0.3 }), white: mat('Eye_Shine', '#ffffff', { r: 0.2 }),
   silver: mat('Armor_Silver', '#d6dbe6', { r: 0.28, m: 0.75 }), gold: mat('Gold', '#ffc53a', { r: 0.3, m: 0.7 }), purple: mat('Royal_Purple', '#8a3fe0', { r: 0.6 }), blue: mat('Tunic_Blue', '#3f6fe0', { r: 0.75 }),
-  leather: mat('Leather', '#8a5a2e', { r: 0.85 }), boot: mat('Boot', '#6b3f1f', { r: 0.85 }), wood: mat('Spear_Wood', '#9a6232', { r: 0.8 }), steel: mat('Spear_Steel', '#eef2f8', { r: 0.2, m: 0.8 }), mouth: mat('Mouth', '#b8404f', { r: 0.6 }),
+  leather: mat('Leather', '#8a5a2e', { r: 0.85 }), green: mat('Tunic_Green', '#4f7d38', { r: 0.8 }), green2: mat('Hood_Green', '#3f6a2e', { r: 0.85 }), stone: mat('Stone', '#a9a6a3', { r: 0.9 }), iron: mat('Iron', '#8b8f98', { r: 0.35, m: 0.7 }), boot: mat('Boot', '#6b3f1f', { r: 0.85 }), wood: mat('Spear_Wood', '#9a6232', { r: 0.8 }), steel: mat('Spear_Steel', '#eef2f8', { r: 0.2, m: 0.8 }), mouth: mat('Mouth', '#b8404f', { r: 0.6 }),
 });
 
 // a part = named group holding meshes (one merged mesh per material)
@@ -39,9 +39,11 @@ function skin(root, parts) {
   for (const k of [0, 1]) { if (!buckets[k].length) continue; const mesh = new THREE.SkinnedMesh(mergeGeometries(buckets[k], false), umat(+k)); mesh.name = root.name.replace('_Root', '') + (+k ? '_Metal' : '_Matte'); mesh.castShadow = true; mesh.frustumCulled = false; root.add(mesh); mesh.bind(sk); }
   return root;
 }
-// ---------- the spearman ----------
-function spearman(L, lod) {
-  const M = C(), seg = lod ? 7 : 10, s2 = lod ? 5 : 7, root = new THREE.Group(); root.name = 'Spearman_Root'; root.userData.level = L;
+// ---------- the foot soldiers: spearman, swordsman, archer (one body, different gear) ----------
+const NAMES = { spearman: 'Spearman', swordsman: 'Swordsman', archer: 'Archer' };
+function soldier(kind, L, lod) {
+  const M0 = C(), seg = lod ? 7 : 10, s2 = lod ? 5 : 7, root = new THREE.Group(); root.name = NAMES[kind] + '_Root'; root.userData.level = L; const archer = kind === 'archer';
+  const M = archer ? { ...M0, blue: M0.green, silver: L >= 4 ? M0.silver : M0.leather, purple: L >= 4 ? M0.purple : M0.green2 } : M0; // the archer: green and leather (purple from level 4)
   const parts = [], P = (n, parent, x, y, z) => { const p = new Part(n, parent, x, y, z); parts.push(p); return p; };
   const hips = P('Hips', null, 0, 0.5, 0);
   hips.put(M.blue, CY(0.17, 0.19, 0.14, seg), 0, 0.02, 0).put(M.leather, CY(0.2, 0.2, 0.06, seg), 0, 0.1, 0); if (L >= 3) hips.put(M.gold, BX(0.11, 0.07, 0.03), 0, 0.1, 0.2);
@@ -61,30 +63,51 @@ function spearman(L, lod) {
   head.put(M.hair, S(0.275, seg), 0, 0.3, -0.04, 0, 0, 0, 1, 0.72, 1);
   for (const sd of [-1, 1]) { head.put(M.eye, S(0.055, s2), sd * 0.1, 0.25, 0.26, 0, 0, 0, 0.85, 1.15, 0.6).put(M.white, S(0.018, 6), sd * 0.1 + 0.018, 0.275, 0.29).put(M.cheek, S(0.04, 6), sd * 0.17, 0.18, 0.24, 0, 0, 0, 1, 0.6, 0.4); }
   head.put(M.mouth, new THREE.TorusGeometry(0.045, 0.012, 4, 8, Math.PI), 0, 0.15, 0.27, 0, 0, Math.PI);
+  if (!archer) {
   // helmet
-  const helm = P('Helmet', head.g, 0, 0, 0);
-  helm.put(M.silver, new THREE.SphereGeometry(0.305, seg, Math.max(4, seg >> 1), 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 0.32, -0.01).put(M.gold, new THREE.TorusGeometry(0.3, 0.025, 4, seg), 0, 0.34, 0.0, Math.PI / 2 - 0.08);
-  helm.put(M.gold, BX(0.035, 0.34, 0.08), 0, 0.56, 0, 0.1); // crest
-  for (const sd of [-1, 1]) helm.put(M.silver, BX(0.05, 0.16, 0.12), sd * 0.285, 0.22, -0.04, 0, 0, sd * 0.12); // cheek guards (behind the face)
-  if (L >= 3) helm.put(M.purple, S(0.045, 6), 0, 0.42, 0.25);
-  const plume = P('Plume', helm.g, 0, 0.62, -0.02), pc = L >= 5 ? M.gold : M.purple; plume.put(pc, S(0.13, s2), 0, 0.03, 0.02, 0, 0, 0, 0.7, 1, 1.2).put(pc, S(0.12, s2), 0, 0.02, -0.12, 0, 0, 0, 0.7, 0.9, 1.1).put(pc, S(0.1, s2), 0, -0.04, -0.24, 0, 0, 0, 0.7, 0.8, 1);
-  if (L >= 5) plume.put(M.purple, S(0.07, 6), 0, 0.1, 0.08);
+    const helm = P('Helmet', head.g, 0, 0, 0);
+    helm.put(M.silver, new THREE.SphereGeometry(0.305, seg, Math.max(4, seg >> 1), 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 0.32, -0.01).put(M.gold, new THREE.TorusGeometry(0.3, 0.025, 4, seg), 0, 0.34, 0.0, Math.PI / 2 - 0.08);
+    helm.put(M.gold, BX(0.035, 0.34, 0.08), 0, 0.56, 0, 0.1); // crest
+    for (const sd of [-1, 1]) helm.put(M.silver, BX(0.05, 0.16, 0.12), sd * 0.285, 0.22, -0.04, 0, 0, sd * 0.12); // cheek guards (behind the face)
+    if (L >= 3) helm.put(M.purple, S(0.045, 6), 0, 0.42, 0.25);
+    const plume = P('Plume', helm.g, 0, 0.62, -0.02), pc = L >= 5 ? M.gold : M.purple; plume.put(pc, S(0.13, s2), 0, 0.03, 0.02, 0, 0, 0, 0.7, 1, 1.2).put(pc, S(0.12, s2), 0, 0.02, -0.12, 0, 0, 0, 0.7, 0.9, 1.1).put(pc, S(0.1, s2), 0, -0.04, -0.24, 0, 0, 0, 0.7, 0.8, 1);
+    if (L >= 5) plume.put(M.purple, S(0.07, 6), 0, 0.1, 0.08);
+  } else { // the hood (green, purple and gold at the top levels) with a pointed tip at the back
+    const hood = P('Helmet', head.g, 0, 0, 0), hc = L >= 4 ? M0.purple : M0.green2, trim = L >= 3 ? M0.gold : M0.leather;
+    const gap = 1.9; hood.put(hc, new THREE.SphereGeometry(0.315, seg, Math.max(4, seg >> 1), Math.PI / 2 + gap / 2, Math.PI * 2 - gap, 0, Math.PI * 0.64), 0, 0.27, -0.02).put(hc, new THREE.SphereGeometry(0.318, seg, Math.max(3, seg >> 2), 0, Math.PI * 2, 0, Math.PI * 0.22), 0, 0.27, -0.02).put(trim, new THREE.TorusGeometry(0.255, 0.022, 4, seg, Math.PI * 1.05), 0, 0.3, 0.17, -0.5, 0, -Math.PI * 0.025);
+    const tip = P('Plume', hood.g, 0, 0.42, -0.2); tip.put(hc, new THREE.ConeGeometry(0.12, 0.34, s2), 0, -0.05, -0.12, -1.9);
+    head.put(M0.hair, S(0.1, s2), -0.11, 0.39, 0.2, 0, 0, 0, 1.3, 0.6, 0.6).put(M0.hair, S(0.1, s2), 0.1, 0.4, 0.2, 0, 0, 0, 1.2, 0.6, 0.6);
+    if (L >= 5) hood.put(M0.gold, new THREE.TorusGeometry(0.29, 0.03, 4, seg), 0, 0.36, 0.0, Math.PI / 2 - 0.3); }
   // arms
   const arm = (sd) => { const A = P(sd > 0 ? 'Arm_R' : 'Arm_L', torso.g, sd * 0.24, 0.27, 0); A.put(M.blue, CY(0.065, 0.06, 0.18, s2), 0, -0.08, 0);
     if (L >= 2) A.put(M.silver, S(0.1, s2), sd * 0.02, 0, 0, 0, 0, 0, 1.1, 0.8, 1.1); if (L >= 4) A.put(M.gold, CY(0.105, 0.105, 0.025, s2), sd * 0.02, -0.035, 0, 0, 0, sd * 0.2);
     const F = P(sd > 0 ? 'Forearm_R' : 'Forearm_L', A.g, 0, -0.17, 0); F.put(M.silver, CY(0.062, 0.058, 0.15, s2), 0, -0.07, 0); if (L >= 3) F.put(M.gold, CY(0.066, 0.066, 0.025, s2), 0, -0.13, 0);
     const H = P(sd > 0 ? 'Hand_R' : 'Hand_L', F.g, 0, -0.16, 0); H.put(M.skin, S(0.06, s2), 0, -0.02, 0); return H; };
   const hr = arm(1), hl = arm(-1);
+  if (kind === 'spearman') {
   // spear (in the right hand, pointing up)
   const spear = P('Spear', hr.g, 0, -0.02, 0.02), len = 1.75; spear.put(M.wood, CY(0.022, 0.022, len, 6), 0, len * 0.42, 0).put(L >= 4 ? M.gold : M.steel, new THREE.ConeGeometry(0.055, 0.22, 4), 0, len * 0.92 + 0.08, 0, 0, Math.PI / 4).put(M.gold, CY(0.035, 0.03, 0.06, 6), 0, len * 0.92 - 0.06, 0);
   if (L >= 3) spear.put(M.purple, BX(0.02, 0.12, 0.1), 0, len * 0.92 - 0.14, 0.05);
-  // shield (left hand, facing forward)
+  } else if (kind === 'swordsman') { // sword in the right hand, pointing up and a little forward
+    const sw = P('Sword', hr.g, 0, -0.03, 0.02), bl = L >= 3 ? 0.68 : 0.6; sw.put(M0.leather, CY(0.025, 0.025, 0.12, 6), 0, 0.02, 0).put(M0.gold, BX(0.2, 0.035, 0.05), 0, 0.1, 0).put(M0.gold, S(0.035, 6), 0, -0.05, 0)
+      .put(L >= 5 ? M0.gold : M0.steel, BX(0.07, bl, 0.018), 0, 0.12 + bl / 2, 0).put(L >= 5 ? M0.gold : M0.steel, new THREE.ConeGeometry(0.05, 0.1, 4), 0, 0.12 + bl + 0.04, 0, 0, Math.PI / 4, 0, 1, 1, 0.36);
+    if (L >= 4) sw.put(M0.purple, S(0.03, 6), 0, 0.1, 0.03);
+  } else { // the bow in the left hand (bulging forward), a quiver of purple-feathered arrows on the back
+    const bow = P('Bow', hl.g, 0, -0.02, 0.03), R = 0.34, arc = 2.3, bowM = L >= 3 ? M0.gold : M0.wood;
+    const tg = new THREE.TorusGeometry(R, 0.022, 4, lod ? 8 : 12, arc); tg.rotateZ(-arc / 2); tg.translate(-R, 0, 0); tg.rotateY(-Math.PI / 2); bow.put(bowM, tg);
+    bow.put(M0.white, CY(0.006, 0.006, 2 * R * Math.sin(arc / 2), 3), 0, 0, R * (Math.cos(arc / 2) - 1)).put(M0.leather, CY(0.03, 0.03, 0.09, 6), 0, 0, 0);
+    const q = P('Quiver', torso.g, 0.06, 0.16, -0.2); q.put(M0.leather, CY(0.065, 0.055, 0.36, s2), 0, 0, 0, -0.35, 0, 0.35); if (L >= 3) q.put(M0.gold, CY(0.07, 0.07, 0.03, s2), 0, 0.15, -0.05, -0.35, 0, 0.35);
+    for (const [x, z] of [[-0.03, 0], [0.03, 0.01], [0, -0.03]]) q.put(M0.wood, CY(0.008, 0.008, 0.2, 3), x - 0.07, 0.25, z - 0.08, -0.35, 0, 0.35).put(M0.purple, BX(0.04, 0.07, 0.01), x - 0.11, 0.35, z - 0.12, -0.35, 0, 0.35);
+    torso.put(M0.leather, BX(0.05, 0.42, 0.03), 0, 0.18, 0.2, 0, 0, 0.6); // the quiver strap
+  }
+  if (!archer) { // shield (left hand, facing forward)
   const sh = P('Shield', hl.g, -0.02, -0.02, 0.09), sw = L >= 3 ? 0.36 : 0.3, sh2 = L >= 3 ? 0.44 : 0.38;
   const shape = new THREE.Shape(); shape.moveTo(-sw / 2, sh2 * 0.35); shape.lineTo(sw / 2, sh2 * 0.35); shape.lineTo(sw / 2, -sh2 * 0.05); shape.quadraticCurveTo(sw / 2, -sh2 * 0.45, 0, -sh2 * 0.62); shape.quadraticCurveTo(-sw / 2, -sh2 * 0.45, -sw / 2, -sh2 * 0.05); shape.closePath();
   const sg = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false, curveSegments: lod ? 3 : 5 }); sh.put(M.purple, sg, 0, 0, -0.025);
   const rim = new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false, curveSegments: lod ? 3 : 5 }); sh.put(L >= 2 ? M.gold : M.silver, rim, 0, 0, -0.045, 0, 0, 0, 1.12, 1.1, 1);
-  // a simple fleur-de-lis: a pointed leaf and two side leaves (gold)
-  sh.put(M.gold, new THREE.ConeGeometry(0.05, 0.17, 4), 0, 0.04, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.3).put(M.gold, S(0.035, 6), -0.06, -0.01, 0.035, 0, 0, 0, 1.3, 1, 0.4).put(M.gold, S(0.035, 6), 0.06, -0.01, 0.035, 0, 0, 0, 1.3, 1, 0.4).put(M.gold, BX(0.14, 0.03, 0.02), 0, -0.05, 0.035);
+  if (kind === 'swordsman') { sh.put(M.gold, BX(0.16, 0.05, 0.02), 0, -0.02, 0.035); for (const x of [-0.06, 0, 0.06]) sh.put(M.gold, new THREE.ConeGeometry(0.03, x ? 0.08 : 0.1, 4), x, x ? 0.04 : 0.05, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.3); } // a gold crown
+  else { // a simple fleur-de-lis: a pointed leaf and two side leaves (gold)
+  sh.put(M.gold, new THREE.ConeGeometry(0.05, 0.17, 4), 0, 0.04, 0.035, 0, Math.PI / 4, 0, 1, 1, 0.3).put(M.gold, S(0.035, 6), -0.06, -0.01, 0.035, 0, 0, 0, 1.3, 1, 0.4).put(M.gold, S(0.035, 6), 0.06, -0.01, 0.035, 0, 0, 0, 1.3, 1, 0.4).put(M.gold, BX(0.14, 0.03, 0.02), 0, -0.05, 0.035); } }
   return skin(root, parts);
 }
 
@@ -100,15 +123,22 @@ function clip(root, name, dur, keys, loop = true) {
   const c = new THREE.AnimationClip(name, dur, tracks); c.userData = { loop }; return c;
 }
 const swing = (a, ph = 0) => [0, 0.25, 0.5, 0.75].map((t) => [t, [Math.sin((t + ph) * Math.PI * 2) * a, 0, 0]]);
-function infantryClips(root) {
+function infantryClips(root, kind = 'spearman') {
   const c = [];
   c.push(clip(root, 'Idle', 2.2, { Hips: { p: [[0, [0, 0, 0]], [0.5, [0, -0.012, 0]]] }, Torso: { r: [[0, [0, 0, 0]], [0.5, [0.03, 0, 0]]] }, Head: { r: [[0, [0, 0.05, 0]], [0.5, [0.03, -0.05, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.5, [0.04, 0, 0.1]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.5, [-0.26, 0, -0.22]]] }, Forearm_L: { r: [[0, [-0.6, 0, 0]]] }, Cape: { r: [[0, [0.05, 0, 0]], [0.5, [0.12, 0, 0]]] }, Plume: { r: [[0, [0, 0, 0]], [0.5, [0.08, 0, 0]]] } }));
   const walk = (name, dur, a, lean, bob) => clip(root, name, dur, { Hips: { p: [[0, [0, 0, 0]], [0.25, [0, bob, 0]], [0.5, [0, 0, 0]], [0.75, [0, bob, 0]]] }, Torso: { r: [[0, [lean, 0.08, 0]], [0.5, [lean, -0.08, 0]]] },
     Leg_L: { r: swing(a) }, Leg_R: { r: swing(a, 0.5) }, Shin_L: { r: [[0, [0.1, 0, 0]], [0.25, [a * 0.9, 0, 0]], [0.5, [0.1, 0, 0]], [0.75, [0.2, 0, 0]]] }, Shin_R: { r: [[0, [0.1, 0, 0]], [0.25, [0.2, 0, 0]], [0.5, [0.1, 0, 0]], [0.75, [a * 0.9, 0, 0]]] },
     Arm_R: { r: [[0, [-a * 0.3, 0, 0.12]], [0.5, [a * 0.3, 0, 0.12]]] }, Arm_L: { r: [[0, [-0.3 + a * 0.2, 0, -0.2]], [0.5, [-0.3 - a * 0.2, 0, -0.2]]] }, Forearm_L: { r: [[0, [-0.6, 0, 0]]] }, Cape: { r: [[0, [0.25 + lean, 0, 0]], [0.5, [0.35 + lean, 0, 0]]] }, Plume: { r: [[0, [0.15, 0, 0]], [0.5, [0.25, 0, 0]]] } });
   c.push(walk('Walk', 0.9, 0.5, 0.04, 0.025)); c.push(walk('Run', 0.56, 0.85, 0.16, 0.05));
-  c.push(clip(root, 'Attack', 0.8, { Torso: { r: [[0, [0, 0, 0]], [0.3, [0, -0.35, 0]], [0.55, [0.15, 0.3, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.3, [-0.9, 0, 0.3]], [0.55, [-1.45, 0, 0.05]], [1, [0, 0, 0.12]]] }, Forearm_R: { r: [[0, [0, 0, 0]], [0.3, [-0.4, 0, 0]], [0.55, [0, 0, 0]], [1, [0, 0, 0]]] },
+  if (kind === 'spearman') c.push(clip(root, 'Attack', 0.8, { Torso: { r: [[0, [0, 0, 0]], [0.3, [0, -0.35, 0]], [0.55, [0.15, 0.3, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.3, [-0.9, 0, 0.3]], [0.55, [-1.45, 0, 0.05]], [1, [0, 0, 0.12]]] }, Forearm_R: { r: [[0, [0, 0, 0]], [0.3, [-0.4, 0, 0]], [0.55, [0, 0, 0]], [1, [0, 0, 0]]] },
     Hand_R: { r: [[0, [0, 0, 0]], [0.3, [2.5, 0, 0]], [0.55, [3.0, 0, 0]], [1, [0, 0, 0]]] }, Leg_R: { r: [[0, [0, 0, 0]], [0.55, [0.35, 0, 0]], [1, [0, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.55, [-0.3, 0, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [1, [-0.3, 0, -0.2]]] } }, false));
+  else if (kind === 'swordsman') c.push(clip(root, 'Attack', 0.7, { Torso: { r: [[0, [0, 0, 0]], [0.35, [0, 0.45, 0]], [0.6, [0.2, -0.4, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.35, [-2.6, 0, 0.5]], [0.6, [-0.7, 0, -0.3]], [1, [0, 0, 0.12]]] },
+    Forearm_R: { r: [[0, [0, 0, 0]], [0.35, [-0.5, 0, 0]], [0.6, [-0.2, 0, 0]], [1, [0, 0, 0]]] }, Hand_R: { r: [[0, [0, 0, 0]], [0.35, [0.3, 0, 0]], [0.6, [0.9, 0, 0]], [1, [0, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.6, [-0.35, 0, 0]], [1, [0, 0, 0]]] }, Leg_R: { r: [[0, [0, 0, 0]], [0.6, [0.3, 0, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.6, [-0.6, 0, -0.4]], [1, [-0.3, 0, -0.2]]] } }, false));
+  else { // the archer: aim (bow up, string pulled), shoot (release), a bow swing up close
+    const aimL = [-1.45, 0.25, 0], handL = [1.45, 0, 0], armR = [-1.35, -0.55, 0], foreR = [-1.6, 0, 0];
+    c.push(clip(root, 'Aim', 0.6, { Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.6, aimL], [1, aimL]] }, Forearm_L: { r: [[0, [-0.6, 0, 0]], [0.6, [0, 0, 0]], [1, [0, 0, 0]]] }, Hand_L: { r: [[0, [0, 0, 0]], [0.6, handL], [1, handL]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.6, armR], [1, armR]] }, Forearm_R: { r: [[0, [0, 0, 0]], [0.6, foreR], [1, foreR]] }, Torso: { r: [[0, [0, 0, 0]], [0.6, [0, 0.35, 0]], [1, [0, 0.35, 0]]] }, Head: { r: [[0, [0, 0, 0]], [0.6, [0, -0.3, 0]], [1, [0, -0.3, 0]]] } }, false));
+    c.push(clip(root, 'Shoot', 0.7, { Arm_L: { r: [[0, aimL], [0.2, aimL], [0.5, [-1.5, 0.25, 0]], [1, [-0.3, 0, -0.2]]] }, Forearm_L: { r: [[0, [0, 0, 0]], [0.5, [0, 0, 0]], [1, [-0.6, 0, 0]]] }, Hand_L: { r: [[0, handL], [0.5, handL], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, armR], [0.2, [-1.45, -0.8, 0]], [0.32, [-1.2, -1.3, 0.3]], [1, [0, 0, 0.12]]] }, Forearm_R: { r: [[0, foreR], [0.2, [-1.8, 0, 0]], [0.32, [-0.4, 0, 0]], [1, [0, 0, 0]]] }, Torso: { r: [[0, [0, 0.35, 0]], [0.32, [-0.06, 0.4, 0]], [1, [0, 0, 0]]] }, Head: { r: [[0, [0, -0.3, 0]], [0.5, [0, -0.3, 0]], [1, [0, 0, 0]]] } }, false));
+    c.push(clip(root, 'Attack', 0.7, { Torso: { r: [[0, [0, 0, 0]], [0.35, [0, -0.5, 0]], [0.6, [0.15, 0.4, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.35, [-1.0, 0, -1.0]], [0.6, [-1.3, 0, 0.4]], [1, [-0.3, 0, -0.2]]] }, Hand_L: { r: [[0, [0, 0, 0]], [0.6, [0.8, 0, 0]], [1, [0, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.6, [-0.35, 0, 0]], [1, [0, 0, 0]]] } }, false)); }
   c.push(clip(root, 'Defend', 0.6, { Hips: { p: [[0, [0, 0, 0]], [0.5, [0, -0.05, 0]], [1, [0, -0.05, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.5, [-1.5, 0.5, 0.25]], [1, [-1.5, 0.5, 0.25]]] }, Forearm_L: { r: [[0, [-0.6, 0, 0]], [0.5, [-0.1, 0, 0]], [1, [-0.1, 0, 0]]] }, Hand_L: { r: [[0, [0, 0, 0]], [0.5, [1.55, 0, 0]], [1, [1.55, 0, 0]]] }, Torso: { r: [[0, [0, 0, 0]], [0.5, [0.15, 0, 0]], [1, [0.15, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.5, [-0.3, 0, 0]], [1, [-0.3, 0, 0]]] }, Shin_L: { r: [[0, [0, 0, 0]], [0.5, [0.4, 0, 0]], [1, [0.4, 0, 0]]] } }, false));
   c.push(clip(root, 'Hit', 0.45, { Torso: { r: [[0, [0, 0, 0]], [0.3, [-0.35, 0, 0.1]], [1, [0, 0, 0]]] }, Head: { r: [[0, [0, 0, 0]], [0.3, [-0.3, 0, 0]], [1, [0, 0, 0]]] }, Hips: { p: [[0, [0, 0, 0]], [0.3, [0, 0, -0.06]], [1, [0, 0, 0]]] } }, false));
   c.push(clip(root, 'Victory', 1.4, { Hips: { p: [[0, [0, 0, 0]], [0.3, [0, 0.22, 0]], [0.55, [0, 0, 0]], [0.8, [0, 0.12, 0]], [1, [0, 0, 0]]] }, Arm_R: { r: [[0, [0, 0, 0.12]], [0.3, [-2.9, 0, 0.15]], [0.8, [-2.9, 0, 0.15]], [1, [0, 0, 0.12]]] }, Hand_R: { r: [[0, [0, 0, 0]], [0.3, [2.9, 0, 0]], [0.8, [2.9, 0, 0]], [1, [0, 0, 0]]] }, Arm_L: { r: [[0, [-0.3, 0, -0.2]], [0.3, [0, 0, -1.1]], [0.8, [0, 0, -1.1]], [1, [-0.3, 0, -0.2]]] }, Head: { r: [[0, [0, 0, 0]], [0.3, [-0.2, 0, 0]], [0.8, [-0.2, 0, 0]], [1, [0, 0, 0]]] }, Leg_L: { r: [[0, [0, 0, 0]], [0.3, [-0.4, 0, 0]], [0.55, [0, 0, 0]]] }, Shin_L: { r: [[0, [0, 0, 0]], [0.3, [0.7, 0, 0]], [0.55, [0, 0, 0]]] } }, false));
@@ -117,9 +147,60 @@ function infantryClips(root) {
 }
 export function buildUnit(type, level = 1, o = {}) {
   const L = Math.max(1, Math.min(UNIT_LEVELS, level | 0)), lod = o.lod || 0;
-  if (type !== 'spearman') return null;
-  const root = spearman(L, lod), clips = infantryClips(root); root.userData.clips = clips; return { root, clips };
+  if (type === 'catapult') { const root = catapult(L, lod), clips = catapultClips(root); root.userData.clips = clips; return { root, clips }; }
+  if (!NAMES[type]) return null;
+  const root = soldier(type, L, lod), clips = infantryClips(root, type); root.userData.clips = clips; return { root, clips };
+}
+// ---------- the catapult (a siege machine: wooden frame on 4 wheels, a throwing arm with a stone, banner, crest) ----------
+// Front (+Z) is where the stone flies. Bones: Frame → Wheel_FL/FR/BL/BR (spin around their own z, the node turned so z = the axle),
+// Arm → Bucket → Stone, Banner, Shield. 2 draw calls like the soldiers. Length about 2.4 m.
+function catapult(L, lod) {
+  const M = C(), seg = lod ? 8 : 12, s2 = lod ? 6 : 8, root = new THREE.Group(); root.name = 'Catapult_Root'; root.userData.level = L;
+  const parts = [], P = (n, parent, x, y, z) => { const p = new Part(n, parent, x, y, z); parts.push(p); return p; };
+  const wood = L >= 3 ? mat('Wood_Light', '#c9893f', { r: 0.8 }) : M.wood, trim = L >= 2 ? M.gold : M.iron, W = 0.62, Lz = 1.1, wr = 0.34;
+  const frame = P('Frame', null, 0, wr + 0.06, 0);
+  for (const sd of [-1, 1]) { frame.put(wood, BX(0.16, 0.16, 2.3), sd * W, 0, 0).put(trim, BX(0.18, 0.04, 0.2), sd * W, 0.1, Lz - 0.1).put(trim, BX(0.18, 0.04, 0.2), sd * W, 0.1, -Lz + 0.1);
+    frame.put(wood, BX(0.14, 1.05, 0.14), sd * W, 0.55, -0.15, -0.28).put(wood, BX(0.12, 0.85, 0.12), sd * W, 0.45, 0.42, 0.5); // the uprights and braces
+    for (const z of [-0.85, 0.85]) frame.put(trim, S(0.05, 6), sd * (W + 0.09), 0, z); }
+  frame.put(wood, BX(2 * W + 0.16, 0.14, 0.16), 0, 0, Lz - 0.1).put(wood, BX(2 * W + 0.16, 0.14, 0.16), 0, 0, -Lz + 0.1).put(wood, BX(2 * W + 0.1, 0.14, 0.14), 0, 1.0, -0.38);
+  frame.put(wood, BX(2 * W - 0.1, 0.06, 1.6), 0, 0.08, 0); // the floor boards
+  frame.put(M.iron, CY(0.05, 0.05, 2 * W + 0.5, s2), 0, 0, 0.85, 0, 0, Math.PI / 2).put(M.iron, CY(0.05, 0.05, 2 * W + 0.5, s2), 0, 0, -0.85, 0, 0, Math.PI / 2); // axles
+  frame.put(M.leather, CY(0.05, 0.05, 2 * W - 0.2, s2), 0, 0.35, -0.55, 0, 0, Math.PI / 2); // the rope drum
+  for (let k = 0; k < 4; k++) frame.put(mat('Rope', '#d9b77a', { r: 0.95 }), new THREE.TorusGeometry(0.06, 0.018, 4, 8), -0.3 + k * 0.2, 0.35, -0.55, 0, Math.PI / 2);
+  // ammo box with stones (level 2+)
+  if (L >= 2) { frame.put(M.leather, BX(0.5, 0.26, 0.4), 0, 0.24, -0.92); for (const [x, z] of [[-0.12, -0.9], [0.1, -0.95], [0, -0.85]]) frame.put(M.stone, new THREE.DodecahedronGeometry(0.11, 0), x, 0.42, z); }
+  // wheels
+  for (const [n, x, z] of [['Wheel_FL', -1, 0.85], ['Wheel_FR', 1, 0.85], ['Wheel_BL', -1, -0.85], ['Wheel_BR', 1, -0.85]]) { const w = P(n, frame.g, x * (W + 0.17), 0, z); w.g.rotation.y = Math.PI / 2;
+    w.put(wood, CY(wr, wr, 0.13, seg), 0, 0, 0, Math.PI / 2).put(trim, new THREE.TorusGeometry(wr, 0.035, 4, seg), 0, 0, 0).put(M.iron, CY(0.08, 0.08, 0.18, s2), 0, 0, 0, Math.PI / 2);
+    for (let k = 0; k < 3; k++) w.put(M.wood, BX(0.05, 2 * wr - 0.08, 0.05), 0, 0, 0.07, 0, 0, (k * Math.PI) / 3); }
+  // the throwing arm (pivot on the front cross beam), bucket with the stone
+  const arm = P('Arm', frame.g, 0, 1.0, -0.38); arm.g.rotation.x = -0.35; arm.put(wood, BX(0.14, 0.12, 1.6), 0, 0, -0.55).put(trim, BX(0.17, 0.15, 0.06), 0, 0, -0.2).put(trim, BX(0.17, 0.15, 0.06), 0, 0, -0.9);
+  const bucket = P('Bucket', arm.g, 0, 0.04, -1.38); bucket.put(trim, new THREE.SphereGeometry(0.22, seg, s2 >> 1, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0, 0.14, 0).put(wood, CY(0.23, 0.23, 0.04, seg), 0, 0.14, 0);
+  const stone = P('Stone', bucket.g, 0, 0.24, 0); stone.put(M.stone, new THREE.DodecahedronGeometry(0.2, lod ? 0 : 1), 0, 0, 0);
+  // the crest shield on the front and banners
+  const sh = P('Shield', frame.g, 0, 0.42, Lz + 0.02); const shape = new THREE.Shape(); shape.moveTo(-0.24, 0.2); shape.lineTo(0.24, 0.2); shape.lineTo(0.24, -0.02); shape.quadraticCurveTo(0.24, -0.26, 0, -0.36); shape.quadraticCurveTo(-0.24, -0.26, -0.24, -0.02); shape.closePath();
+  sh.put(M.purple, new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false, curveSegments: 4 })).put(M.gold, new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 4 }), 0, 0, -0.02, 0, 0, 0, 1.12, 1.1, 1);
+  sh.put(M.gold, BX(0.2, 0.06, 0.02), 0, -0.04, 0.05); for (const x of [-0.07, 0, 0.07]) sh.put(M.gold, new THREE.ConeGeometry(0.035, x ? 0.09 : 0.12, 4), x, x ? 0.03 : 0.04, 0.05, 0, Math.PI / 4, 0, 1, 1, 0.3);
+  if (L >= 3) { const bn = P('Banner', frame.g, -W, 1.15, -0.22); bn.put(M.gold, CY(0.02, 0.02, 0.9, 6), 0, 0.3, 0).put(M.purple, BX(0.03, 0.4, 0.3), 0, 0.5, 0.16).put(M.gold, BX(0.035, 0.08, 0.12), 0, 0.52, 0.16); }
+  if (L >= 4) { const bn = P('Banner_2', frame.g, W, 1.15, -0.22); bn.put(M.gold, CY(0.02, 0.02, 0.9, 6), 0, 0.3, 0).put(M.purple, BX(0.03, 0.4, 0.3), 0, 0.5, 0.16).put(M.gold, BX(0.035, 0.08, 0.12), 0, 0.52, 0.16); }
+  if (L >= 5) for (const sd of [-1, 1]) frame.put(M.purple, BX(0.03, 0.22, 1.6), sd * (W + 0.09), 0.16, 0).put(M.gold, BX(0.035, 0.03, 1.6), sd * (W + 0.09), 0.28, 0); // royal side cloths
+  return skin(root, parts);
+}
+function catapultClips(root) {
+  const c = [], A0 = [-0.35, 0, 0], spin = (n) => ({ r: [[0, [0, 0, 0]], [0.25, [0, 0, -Math.PI / 2]], [0.5, [0, 0, -Math.PI]], [0.75, [0, 0, -Math.PI * 1.5]], [1, [0, 0, -Math.PI * 2]]] });
+  const B = { Banner: { r: [[0, [0, 0, 0]], [0.5, [0, 0.25, 0]]] }, Banner_2: { r: [[0, [0, 0.1, 0]], [0.5, [0, -0.2, 0]]] } };
+  c.push(clip(root, 'Idle', 2.4, { ...B, Arm: { r: [[0, A0], [0.5, [-0.38, 0, 0]]] } }));
+  const mv = clip(root, 'Move', 1.0, { ...B, Wheel_FL: spin(), Wheel_FR: spin(), Wheel_BL: spin(), Wheel_BR: spin(), Frame: { p: [[0, [0, 0, 0]], [0.25, [0, 0.025, 0]], [0.5, [0, 0, 0]], [0.75, [0, 0.025, 0]]] }, Arm: { r: [[0, A0], [0.5, [-0.4, 0, 0]]] } });
+  for (const t of mv.tracks) if (/Wheel/.test(t.name)) { const v = t.values; for (let k = 0; k < v.length; k += 4) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, -Math.PI * 2 * (t.times[k / 4] / 1.0), 'XYZ')); v[k] = q.x; v[k + 1] = q.y; v[k + 2] = q.z; v[k + 3] = q.w; } } // keep the wheel's quarter turn
+  c.push(mv);
+  c.push(clip(root, 'Load', 1.0, { Arm: { r: [[0, A0], [0.6, [-0.95, 0, 0]], [1, [-0.95, 0, 0]]] }, Stone: { p: [[0, [0, 0.6, 0]], [0.5, [0, 0.6, 0]], [0.8, [0, 0, 0]], [1, [0, 0, 0]]] } }, false));
+  c.push(clip(root, 'Aim', 0.8, { Frame: { r: [[0, [0, 0, 0]], [0.5, [0, 0.12, 0]], [1, [0, 0, 0]]] }, Arm: { r: [[0, [-0.95, 0, 0]], [1, [-0.95, 0, 0]]] } }, false));
+  c.push(clip(root, 'Fire', 0.9, { Arm: { r: [[0, [-0.95, 0, 0]], [0.18, [1.25, 0, 0]], [0.3, [1.05, 0, 0]], [1, A0]] }, Stone: { p: [[0, [0, 0, 0]], [0.18, [0, 0, 0]], [0.4, [0, 1.6, 2.2]], [0.55, [0, 2.2, 4.5]], [0.56, [0, -40, 0]], [1, [0, -40, 0]]] }, Frame: { r: [[0, [0, 0, 0]], [0.22, [-0.06, 0, 0]], [0.4, [0.03, 0, 0]], [0.6, [0, 0, 0]]] } }, false));
+  c.push(clip(root, 'Reload', 1.2, { Arm: { r: [[0, A0], [0.6, [-0.95, 0, 0]], [1, A0]] }, Stone: { p: [[0, [0, -40, 0]], [0.55, [0, -40, 0]], [0.56, [0, 0.6, 0]], [0.8, [0, 0, 0]], [1, [0, 0, 0]]] } }, false));
+  c.push(clip(root, 'Hit', 0.5, { Frame: { r: [[0, [0, 0, 0]], [0.25, [0.06, 0, 0.08]], [0.5, [-0.04, 0, -0.05]], [1, [0, 0, 0]]] } }, false));
+  c.push(clip(root, 'Die', 1.4, { Frame: { r: [[0, [0, 0, 0]], [0.5, [0, 0, 0.12]], [1, [0.05, 0, 0.32]]], p: [[0, [0, 0, 0]], [1, [0, -0.12, 0]]] }, Arm: { r: [[0, A0], [0.5, [0.4, 0, 0.3]], [1, [0.9, 0, 0.5]]] }, Wheel_FR: { p: [[0, [0, 0, 0]], [0.5, [0.3, 0.05, 0]], [1, [0.55, -0.2, 0.1]]] }, Stone: { p: [[0, [0, 0, 0]], [0.6, [0.3, -0.2, 0.4]], [1, [0.6, -0.9, 0.8]]] } }, false));
+  return c;
 }
 export function triangles(obj) { let n = 0; obj.traverse((o) => { if (o.isMesh) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return n; }
 export function drawCalls(obj) { let n = 0; obj.traverse((o) => { if (o.isMesh) n++; }); return n; }
-export function unitCollision(type) { const g = new THREE.Group(); g.name = type + '_Collision'; const m = new THREE.MeshBasicMaterial({ color: '#ff00ff', wireframe: true }); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.4, 8), m); b.position.y = 0.7; b.name = 'COL_Body'; g.add(b); return g; }
+export function unitCollision(type) { const g = new THREE.Group(); g.name = type + '_Collision'; const m = new THREE.MeshBasicMaterial({ color: '#ff00ff', wireframe: true }); const b = type === 'catapult' ? new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.5, 2.4), m) : new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.4, 8), m); b.position.y = type === 'catapult' ? 0.75 : 0.7; b.name = 'COL_Body'; g.add(b); return g; }
