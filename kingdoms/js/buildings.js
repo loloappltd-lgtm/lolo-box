@@ -5,6 +5,7 @@ import { BUILDINGS, upgradeCost } from './data/buildings.js';
 import { N, T, tileToWorld, worldToTile } from './world.js';
 import { t } from './i18n.js';
 import { buildingMesh, scaffold, putModel, STAGES, assetFile } from './models.js';
+const liteCastle = () => !!globalThis.__liteCastle; // set by the game when the phone is still slow at the lowest quality: the castle's light version (LOD 1)
 
 export class BuildingManager {
   constructor(scene, world, state, eco) {
@@ -32,7 +33,7 @@ export class BuildingManager {
   upgrade(b) { const d = BUILDINGS[b.type]; if (b.level >= d.maxLevel) return { ok: false, why: t('why_max') }; if (b.progress < 1 || b.up) return { ok: false, why: t('why_wait') }; const c = upgradeCost(d, b.level); if (!this.eco.spend(c)) return { ok: false, why: t('why_need', { m: this.eco.missing(c) }) }; b.up = 0.0001; this.mesh(b); return { ok: true }; }
   mesh(b) {
     const old = this.view.get(b.uid); if (old) this.root.remove(old.g);
-    const d = BUILDINGS[b.type], building = b.progress < 1, g = building ? new THREE.Group() : buildingMesh(b.type, { variant: b.uid }), [x, z] = this.center(b); g.position.set(x, 0, z); g.userData.uid = b.uid;
+    const d = BUILDINGS[b.type], building = b.progress < 1, g = building ? new THREE.Group() : buildingMesh(b.type, { variant: b.uid, level: b.level, lite: liteCastle() }), [x, z] = this.center(b); g.position.set(x, 0, z); g.userData.uid = b.uid;
     if (building) { g.userData.inner = new THREE.Group(); g.add(g.userData.inner); g.userData.stages = STAGES.map((n, k) => { const s = new THREE.Group(); s.visible = false; g.add(s); putModel(s, n, 0, 0, Math.PI / 6, { w: d.size * T * 0.85 }); return s; }); }
     const sc = b.up ? scaffold(d.size * T * 0.9) : null; if (sc) g.add(sc);
     const bar = new THREE.Group(), bg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.3), new THREE.MeshBasicMaterial({ color: '#2a1f5c', depthTest: false })), fg = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.2), new THREE.MeshBasicMaterial({ color: '#36e07a', depthTest: false })); fg.position.z = 0.01; bar.add(bg, fg); bar.renderOrder = 10; bg.renderOrder = 10; fg.renderOrder = 11; bar.position.y = d.size * T * 0.75 + 1.2; bar.visible = !!sc || building; g.add(bar);
@@ -66,6 +67,7 @@ export class BuildingManager {
       if (v && v.pbar) { const k = (b.acc || 0) / 5; v.pfg.scale.x = Math.max(0.01, k); v.pfg.position.x = -1.15 * (1 - k); v.pbar.quaternion.copy(cam.quaternion); v.pbar.visible = (b.workers || 0) > 0; }
       if (v && v.g.userData.healer) v.g.userData.healer.mixer.update(dt);
       if (v && v.heart) { const k = 1 + Math.max(0, Math.sin(t * 5)) * 0.12; v.heart.scale.setScalar(k); v.heart.rotation.y = t * 0.8; }
+      if (v && v.g.userData.anim) v.g.userData.anim(t); // the Royal Castle: gate, torches, banners, windows
       if (v && v.g.userData.flags) v.g.userData.flags.forEach((f, n) => { f.rotation.y = f.userData.ry + Math.sin(t * 2.6 + n * 1.3) * 0.28; f.rotation.z = Math.sin(t * 3.1 + n) * 0.04; });
       if (v && b.progress >= 1) { const iu = v.g.userData.inner && v.g.userData.inner.userData; if (iu && iu.spin) iu.spin.rotation.z = t * 0.35; if (iu && iu.spin2) iu.spin2.rotation.y = t * 0.9; if (iu && iu.spin) for (const c of iu.spin.children) if (c.userData.cab) c.rotation.z = -t * 0.35; } // fun park rides turn
       if (v && b.type === 'farm' && b.progress >= 1) { const rows = v.g.userData.inner.userData.crops; if (rows) { const grow = 0.3 + ((t * 0.08 * (b.workers || 0) / 2 + b.uid * 0.37) % 1) * 0.9; rows.forEach((r) => (r.scale.y = grow)); } }

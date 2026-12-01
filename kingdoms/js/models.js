@@ -1,5 +1,6 @@
 // LOLO KINGDOMS — model helpers: glTF loading/instancing and the original low-poly building meshes.
 import * as THREE from 'three';
+import { buildCastle, GAME_TO_MODEL } from './castle3d.js';
 import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader(), CACHE = {};
@@ -109,6 +110,8 @@ export function putModel(parent, name, x, z, ry, fit, done) { loadModel(url(name
 // colour: 'blue' = the player, 'red' = rival kingdoms (next phase)
 export function buildingMesh(type, o = {}) {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); g.userData.inner = inner;
+  // the Royal Castle (js/castle3d.js) unless the manifest names a model file; the game's level 1–3 shows model levels 1, 3, 5
+  if (type === 'castle' && !(ASSETS['building.castle'] && ASSETS['building.castle'].file)) { const c = buildCastle(GAME_TO_MODEL[o.level || 1] || 1, { lod: o.lite ? 1 : 0 }); inner.add(c); g.userData.flags = c.userData.flags; g.userData.anim = c.userData.anim; g.userData.gate = c.userData.gate; if (o.onPart) o.onPart(c); return g; }
   // a real model set in the manifest replaces the placeholder composition
   const A = ASSETS['building.' + type]; if (A && A.file) { g.userData.flags = []; loadModel(A.file).then((gl) => { const w = fitModel(gl.scene, A.fit || { w: 4 }); w.rotation.y = A.ry || 0; inner.add(w); if (o.onPart) o.onPart(w); }).catch(() => { (BUILD[type] || BUILD.house)(inner); }); return g; }
   const list = COMPOSE[type] ? COMPOSE[type](o.color || 'blue', o.variant || 0) : null;

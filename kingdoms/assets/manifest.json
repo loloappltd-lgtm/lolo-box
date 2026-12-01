@@ -53,8 +53,8 @@
       "fit": {
         "w": 11.4
       },
-      "fallback": "compose:castle (KayKit keep + Kenney walls)",
-      "status": "placeholder — waiting for hand-painted model"
+      "fallback": "procedural:js/castle3d.js (Royal Castle, levels 1-5; GLB copies in assets/royal_castle/)",
+      "status": "ready (Royal Castle, generated from the owner's model sheet)"
     },
     "building.house": {
       "use": "House, 2x2 tiles (4x4 units)",

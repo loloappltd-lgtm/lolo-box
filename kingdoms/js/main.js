@@ -331,6 +331,7 @@ class GameManager {
     if (P.n < 90) return; const avg = P.sum / P.n; P.n = 0; P.sum = 0; if (avg < 40) return; // under 40 ms a frame (25 fps+) is fine
     if (settings.quality === 'high') { settings.quality = 'low'; this.applyQuality(); this.autoLow = true; return; }
     const pr = this.renderer.getPixelRatio(); if (pr > 0.75) { this.renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); this.post = null; }
+    else if (!globalThis.__liteCastle && this.bm) { globalThis.__liteCastle = true; const c = this.state.buildings.find((x) => x.type === 'castle'); if (c) this.bm.mesh(c); } // still slow: the castle's light version
   }
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;

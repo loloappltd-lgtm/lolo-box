@@ -77,8 +77,10 @@ export class BuildingPanel {
     if (a === 'cancel') { this.ui.closeInfo(); return; }
     this.pop = a; this.popFor = b; this.want = {}; this.renderPop(b);
   }
-  open(b) { this.lastHtml = ''; this.glow(b); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 320); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 900); } // the right column folds above the panel
-  close() { this.pop = null; this.popFor = null; const e = document.getElementById('bpop'); if (e) { e.classList.remove('on'); e.innerHTML = ''; } this.glow(null); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 320); }
+  open(b) { this.lastHtml = ''; this.glow(b); this.gate(b); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 320); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 900); } // the right column folds above the panel
+  // the Royal Castle opens its gate while it is chosen, and closes it again after
+  gate(b) { const g = this.g, bm = g.bm; if (!bm || !bm.view) return; for (const c of g.state.buildings) { if (c.type !== 'castle') continue; const v = bm.view.get(c.uid); if (v && v.g.userData.gate) v.g.userData.gate(c === b); } }
+  close() { this.gate(null); this.pop = null; this.popFor = null; const e = document.getElementById('bpop'); if (e) { e.classList.remove('on'); e.innerHTML = ''; } this.glow(null); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 320); }
 
   // ---------- the windows: info / upgrade / train / gather (one at a time) ----------
   renderPop(b) {

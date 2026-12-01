@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Royal Castle viewer</title>
+<script type="importmap">{"imports":{"three":"../../js/lib/three.module.js"}}</script>
+<style>html,body{margin:0;height:100%;background:#4a2a9c;overflow:hidden}canvas{display:block}#t{position:fixed;left:12px;top:8px;color:#fff;font:700 18px system-ui;text-shadow:0 2px 0 #2a1263}</style></head>
+<body><div id="t"></div>
+<script type="module">
+// Opens a castle GLB (assets/royal_castle/…) with the game's light; view=front|back|left|right|top|bottom|iso, or turn(deg).
+import * as THREE from 'three';
+import { GLTFLoader } from '../../js/lib/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), file = q.get('file') || 'castle_L5.glb';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(q.get('bg') || '#4a2a9c');
+sc.add(new THREE.HemisphereLight('#fff6e8', '#8a7a60', 1.6)); const sun = new THREE.DirectionalLight('#fff1d6', 2.6); sun.position.set(-14, 22, -10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); sc.add(sun);
+const fill = new THREE.DirectionalLight('#d6c8ff', 0.8); fill.position.set(10, 8, 14); sc.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(9.5, 48), new THREE.MeshStandardMaterial({ color: '#6a45c8', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true; sc.add(ground);
+const a = innerWidth / innerHeight, V = +(q.get('v') || 7.6), cam = new THREE.OrthographicCamera(-V * a, V * a, V, -V, 0.1, 200);
+let model, mixer, clips = {}; const clock = new THREE.Clock();
+const views = { front: [0, 0.25, 1], back: [0, 0.25, -1], left: [-1, 0.25, 0], right: [1, 0.25, 0], top: [0, 1, 0.0001], bottom: [0, -1, 0.0001], iso: [1, 1.15, 1] };
+window.setView = (v) => { const d = new THREE.Vector3(...(views[v] || views.iso)).normalize(); cam.position.copy(d.multiplyScalar(60)).add(new THREE.Vector3(0, 4, 0)); cam.up.set(0, v === 'top' || v === 'bottom' ? 0 : 1, v === 'top' ? -1 : v === 'bottom' ? 1 : 0); cam.lookAt(0, 4, 0); ground.visible = v !== 'bottom'; document.getElementById('t').textContent = q.get('label') || ''; };
+window.turn = (deg) => { const t = (deg * Math.PI) / 180, d = new THREE.Vector3(Math.sin(t), 0.6, Math.cos(t)).normalize(); cam.position.copy(d.multiplyScalar(60)).add(new THREE.Vector3(0, 4, 0)); cam.up.set(0, 1, 0); cam.lookAt(0, 4, 0); };
+window.play = (name, once) => { if (!mixer) return; const c = clips[name]; if (!c) return; if (/^Gate_/.test(name)) for (const o of ['Gate_Open', 'Gate_Close']) if (o !== name && clips[o]) mixer.clipAction(clips[o]).stop(); const act = mixer.clipAction(c); act.reset(); if (once) { act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; } act.play(); };
+window.step = (s) => { if (mixer) mixer.update(s); r.render(sc, cam); };
+new GLTFLoader().load('../../assets/royal_castle/' + file, (g) => { model = g.scene; model.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (/Collision/.test(o.material.name)) o.material.wireframe = true; } }); sc.add(model); mixer = new THREE.AnimationMixer(model); for (const c of g.animations) clips[c.name] = c;
+  for (const n of ['Flag_Wave', 'Castle_Idle', 'Torch_Flame', 'Window_Glow']) window.play(n); setView(q.get('view') || 'iso'); window.__ready = true; });
+const loop = () => { requestAnimationFrame(loop); if (mixer && !window.__manual) mixer.update(clock.getDelta()); r.render(sc, cam); }; loop();
+</script></body></html>
