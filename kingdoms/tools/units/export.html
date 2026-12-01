@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Units export</title>
+<script type="importmap">{"imports":{"three":"../../js/lib/three.module.js"}}</script>
+<style>body{font:14px system-ui;background:#2a1f5c;color:#fff;padding:16px}a{color:#ffd23f;display:block;margin:4px 0}</style></head>
+<body><h2>LOLO WORLDS — army units: GLB export</h2><div id="out"></div>
+<script type="module">
+// Builds each ready unit (js/units3d.js) at levels 1–5 (+ LOD 1) and writes GLB files with all its animations.
+import { buildUnit, READY, unitCollision, triangles, drawCalls } from '../../js/units3d.js';
+import { writeGLB } from '../castle/glb.js';
+const files = {}, report = [], only = new URLSearchParams(location.search).get('type');
+const anims = (root, clips) => clips.map((c) => ({ name: c.name, channels: c.tracks.map((t) => { const [node, prop] = t.name.split('.'); return { node: root.getObjectByName(node), path: prop === 'quaternion' ? 'rotation' : prop === 'position' ? 'translation' : 'scale', times: [...t.times], values: [...t.values] }; }) }));
+const add = (name, obj, an) => { const b = writeGLB(obj, an || []); let s = ''; for (let k = 0; k < b.length; k += 0x8000) s += String.fromCharCode.apply(null, b.subarray(k, k + 0x8000)); files[name] = btoa(s); report.push({ name, triangles: triangles(obj), meshes: drawCalls(obj), bytes: b.length });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'model/gltf-binary' })); a.download = name.split('/').pop(); a.textContent = `${name} — ${triangles(obj)} triangles, ${(b.length / 1024).toFixed(1)} KB`; document.getElementById('out').appendChild(a); };
+for (const type of READY.filter((x) => !only || x === only)) { for (let L = 1; L <= 5; L++) for (const lod of [0, 1]) { const U = buildUnit(type, L, { lod }); add(`${type}/${type}_L${L}${lod ? '_lod1' : ''}.glb`, U.root, anims(U.root, U.clips)); } add(`${type}/${type}_collision.glb`, unitCollision(type)); }
+window.__files = files; window.__report = report; window.__done = true;
+</script></body></html>

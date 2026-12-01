@@ -5,6 +5,7 @@
 // Two teams: 'player' units (this.units, saved) and 'foe' units (this.foes, a practice squad, never saved).
 // Fighting itself lives in combat.js; this file moves, animates and draws the units.
 import * as THREE from 'three';
+import { buildUnit, READY as UNIT3D } from './units3d.js';
 import { clone as skClone } from './lib/utils/SkeletonUtils.js';
 import { loadModel, assetFile } from './models.js';
 import { UNITS, isReady } from './data/units.js';
@@ -62,6 +63,11 @@ export class ArmyManager {
       const body = new THREE.Group(); body.rotation.y = -Math.PI / 2; body.add(o); out.body = body; // the model's front (+X) turns to the unit's front (+Z)
       out.wheels = []; o.traverse((m) => { if (/wheel/i.test(m.name)) out.wheels.push(m); }); out.wheelR = 0.2 * k; return out;
     }
+    if (UNIT3D.includes(d.id) && look !== 'orc' && d.body === 'character') { // the new 3D soldiers (js/units3d.js); the look follows the barracks level 1/2/3 → model level 1/3/5
+      const bl = Math.max(1, ...((this.s && this.s.buildings) || []).filter((b) => b.type === 'barracks' && b.progress >= 1).map((b) => b.level || 1)), U = buildUnit(d.id, { 1: 1, 2: 3, 3: 5 }[Math.min(3, bl)] || 1);
+      if (U) { out.body = U.root; out.mixer = new THREE.AnimationMixer(U.root); const by = Object.fromEntries(U.clips.map((c) => [c.name, c]));
+        for (const [n, c] of [['idle', 'Idle'], ['walk', 'Run'], ['attack', 'Attack'], ['shoot', 'Attack'], ['hit', 'Hit'], ['death', 'Die'], ['defend', 'Defend'], ['victory', 'Victory']]) if (by[c]) { const a = out.mixer.clipAction(by[c]); if (!['idle', 'walk'].includes(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } out.act[n] = a; }
+        out.act.idle.play(); out.u3d = true; return out; } }
     const src = this.models[d.model]; if (!src) return null;
     const ch = skClone(src.scene); ch.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(src.scene), k = H / (box.max.y - box.min.y || 1); ch.scale.setScalar(k);
