@@ -102,7 +102,7 @@ export class EnemyDirector {
   incomeTotal() { const o = {}; for (const id of this.st.captured) { const d = TERRITORIES.find((x) => x.id === id); if (d) for (const k in d.income) o[k] = (o[k] || 0) + d.income[k]; } return o; }
   // ---------- raids ----------
   thinkRaid(dt) {
-    const s = this.st; if (s.captured.length < RAID.afterCaptured || this.g.practice) return;
+    const s = this.st; if (s.captured.length < RAID.afterCaptured || this.g.practice) return; if (!this.raid && s.truce > 0) return; // diplomacy: peace treaty — the raid timer waits
     if (!this.raid) { s.raidIn -= dt; if (s.raidIn <= RAID.warn && !this.warned) { this.warned = this.edge(); if (this.warned) { sfx('horn'); this.g.ui.toast(t('raidWarn', { s: Math.ceil(Math.max(0, s.raidIn)) })); } } if (s.raidIn <= 0) this.startRaid(); return; }
     const r = this.raid, live = r.units.filter(alive), [gx, gz] = this.g.gate(), T = this.combat.t;
     if (!live.length) { this.raid = null; if (!r.left) { for (const k in RAID.reward) this.g.eco.add(k, RAID.reward[k]); this.st.raidsWon = (this.st.raidsWon || 0) + 1; this.g.progress.add(XP.raid, 'raid'); sfx('coin'); /* a raid gives less XP than freeing land, and isn't a land victory */ this.g.ui.toast(t('raidWon')); this.g.save(); } return; }

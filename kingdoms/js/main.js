@@ -39,6 +39,7 @@ import { lang } from './i18n.js';
 import { GemChest } from './gem-chest.js';
 import { WorldsUI } from './worlds-ui.js';
 import { Strikes } from './strikes.js';
+import { Diplomacy } from './diplomacy.js';
 import { voice } from './voice.js';
 const lootTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' })[k]).join(' ') || '—';
 
@@ -94,7 +95,7 @@ class GameManager {
     if (saved && saved.cam) { this.cam.focus(saved.cam.x, saved.cam.z, true); this.cam.wantZoom = this.cam.zoom = saved.cam.zoom || 1; this.cam.resize(); } else this.focusCastle(true);
     this.pop.assign(); this.playing = true; this.ui.update(); this.ui.toast(this.fromCloud ? t('cloudLoaded') : saved ? t('welcomeBack') : t('welcome')); music(true);
     this.chest = new GemChest(this); this.chest.onAppear = () => this.ui.toast(t('gemChest')); if (this.chest.obj) setTimeout(() => this.ui.toast(t('gemChest')), 3200); // daily gem chest
-    this.realm = new Realm(this.state, this.net); this.sui = new SiegeUI(this); this.aui = new AllianceUI(this); this.wui = new WorldsUI(this); this.strikes = new Strikes(this); this.siegeRewards();
+    this.realm = new Realm(this.state, this.net); this.sui = new SiegeUI(this); this.aui = new AllianceUI(this); this.wui = new WorldsUI(this); this.strikes = new Strikes(this); this.dip = new Diplomacy(this); this.siegeRewards();
     this.save(); this.ui.netState(); this.claimRaids();
   }
   // ---------- visiting another kingdom (read-only: nothing here is saved, nothing can be built or moved) ----------
@@ -308,7 +309,7 @@ class GameManager {
       for (const e of this.progress.events.splice(0)) { if (e.type === 'level') { this.ui.levelUp(e); this.save(); } else if (e.type === 'ach') { this.ui.toast(t('achDone', { n: L(e.a) })); sfx('coin'); } }
       for (const e of this.pop.events.splice(0)) if (e === 'leave') this.ui.toast(t('left'));
       if (this.eco.hungry && !this.warnHungry) { this.warnHungry = true; this.ui.toast(t('hungry')); } if (!this.eco.hungry) this.warnHungry = false;
-      if (this.horses) this.horses.tick(dt); if (this.chest) this.chest.tick(dt); if (this.strikes) this.strikes.tick(dt);
+      if (this.horses) this.horses.tick(dt); if (this.chest) this.chest.tick(dt); if (this.strikes) this.strikes.tick(dt); if (this.dip && !this.foreign) this.dip.tick(dt);
       if ((this.musT = (this.musT || 0) + dt) > 1) { this.musT = 0; this.musicCheck(); }
       if (this.combat) { this.combat.tick(dt); this.combat.heal(dt, this.hospitals(), (b) => this.bm.center(b), levelMul); } this.army.tick(dt, this.cam.cam);
       if (this.enemy) { this.enemy.tick(dt); this.enemy.income(dt); } if (this.train) this.train.tick(dt);

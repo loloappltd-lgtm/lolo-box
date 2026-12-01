@@ -397,3 +397,17 @@ body.armymode #strikes{display:flex}
 #start.art .box.royal{position:absolute;opacity:0;pointer-events:none}
 #start:not(.art) .homeart .hs{display:none}
 body:has(#start:not(.off)) :is(#mini,#mBig,#mHide,#cap){display:none!important} /* the home picture already shows its own map corner */
+/* diplomacy button (in the online row) and screen */
+#bDip{position:absolute;top:calc(var(--miniW) + 70px + env(safe-area-inset-top));right:calc(60px + 101px + env(safe-area-inset-right));height:44px;padding:0 10px;border-radius:15px;background:linear-gradient(#ffb36b,#e07a1f);border:3px solid #fff;box-shadow:0 4px 0 #a5520f;color:#fff;font-size:18px;display:flex;align-items:center;gap:4px}
+#bDip small{font-size:12px;font-weight:800}#bDip .bimg{width:36px;height:36px;margin:-6px -5px -6px -2px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}[dir=ltr] #bDip .bimg{margin:-6px -2px -6px -5px}
+body:has(#mini:not(.on)) #bDip{top:calc(60px + env(safe-area-inset-top))}#mini.big~#bDip{display:none}body.visiting #bDip,body.raiding #bDip{display:none!important}
+@media (max-width:760px){#bDip small{display:none}#bDip{right:calc(60px + 63px + env(safe-area-inset-right));padding:0 6px}}
+#dip{width:min(96vw,760px);max-height:min(92vh,520px);z-index:46;gap:6px}#dip.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+#dip .dico{width:30px;height:30px;object-fit:contain;vertical-align:middle;margin:-6px 0}
+#dip .dbody{display:flex;gap:10px;overflow-y:auto;min-height:0}#dip section{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+#dip h3{margin:2px 0 0;font-size:15px;color:var(--deep)}#dip p{margin:0;font-size:12px;font-weight:700;opacity:.75}
+#dip .dpeace{background:#f3f0f8;border-radius:12px;padding:8px;font-weight:800;font-size:13px;text-align:center;color:#7a3fe0}#dip .dpeace.on{background:#e3fbef;color:#168a42}
+#dip .dfr{display:flex;gap:6px}#dip .dfr button{flex:1}
+#dip .dmk{display:grid;grid-template-columns:1fr;gap:5px}
+#dip .dtr{display:flex;align-items:center;gap:6px;background:#fff;border:3px solid #e2d6ff;border-radius:12px;padding:3px 6px;font-weight:800;font-size:14px}#dip .dtr span{flex:1;text-align:center;white-space:nowrap}#dip .dtr b{color:#7a3fe0}#dip .dtr button{padding:4px 12px;font-size:14px;box-shadow:0 3px 0 #168a42}#dip .dfr button{padding:6px 10px;font-size:14px}#dip .dtr.no{opacity:.55}
+@media (max-height:420px){#dip .dmk{grid-template-columns:1fr 1fr}#dip .dtr{font-size:12px;gap:3px}#dip .dtr button{padding:3px 8px;font-size:13px}}
