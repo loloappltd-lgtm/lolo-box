@@ -17,6 +17,8 @@ import { findPath, formation, nearestFree } from './path.js';
 const H = 1.6; // foot soldier height in world units (1 unit = 1 m)
 const CHAR = { Knight: 'char.soldier', Ranger: 'char.archer', Barbarian: 'char.spearman' }; // model -> manifest id
 const VEH = { catapult: 'unit.catapult' }; // vehicle unit -> manifest id
+/* units that always use the new 3D model (bandit orcs are only swordsmen / spearmen): their old files are not downloaded at start, only if the new model ever fails (loadOld) */
+const NEW_ONLY = UNIT3D.filter((id) => !['swordsman', 'spearman'].includes(id));
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0 });
 const part = (parent, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
 // low-poly horse (placeholder until a real horse model is added). Faces +Z. Returns { g, legs:[pivots], saddleY }
@@ -44,13 +46,17 @@ export class ArmyManager {
     const [gen, mov] = await Promise.all([loadModel(U + 'Rig_Medium_General.glb'), loadModel(U + 'Rig_Medium_MovementBasic.glb')]);
     this.clips = {}; for (const c of [...gen.animations, ...mov.animations]) this.clips[c.name] = c;
     this.models = {}; this.weapons = {};
-    const use = Object.values(UNITS).filter((u) => isReady(u.id)), models = [...new Set(use.map((u) => u.model).filter(Boolean))], weps = [...new Set(use.flatMap((u) => [u.right, u.left]).filter(Boolean))];
+    const all = Object.values(UNITS).filter((u) => isReady(u.id)), use = all.filter((u) => !NEW_ONLY.includes(u.id)), models = [...new Set(use.map((u) => u.model).filter(Boolean))], weps = [...new Set(use.flatMap((u) => [u.right, u.left]).filter(Boolean))];
     this.vehicles = {}; this.pack = {};
     // extra models (assets/pack): the armoured horse for cavalry, the orc for bandit foot soldiers — the code-built horse / KayKit soldiers stay as fallback
-    await Promise.all([['horse', 'horse_barded'], ['orc', 'orc_berserker']].map(([k, f]) => packLoad(f).then((gl) => { this.pack[k] = gl; }).catch(() => {})));
+    await Promise.all([...(NEW_ONLY.includes('cavalry') ? [] : [['horse', 'horse_barded']]), ['orc', 'orc_berserker']].map(([k, f]) => packLoad(f).then((gl) => { this.pack[k] = gl; }).catch(() => {})));
     await Promise.all([...models.map(async (m) => { this.models[m] = await loadModel(assetFile(CHAR[m], U + m + '.glb')); }), ...weps.map(async (w) => { this.weapons[w] = await loadModel(U + w + '.gltf'); }),
       ...use.filter((u) => u.body === 'vehicle').map(async (u) => { this.vehicles[u.id] = await loadModel(assetFile(VEH[u.id], u.vehicle)); })]);
   }
+  // fallback only: fetch the old files of the NEW_ONLY units (used if a new model fails to build)
+  loadOld() { if (this.oldP) return this.oldP; const U = 'assets/units/', use = Object.values(UNITS).filter((u) => isReady(u.id) && NEW_ONLY.includes(u.id));
+    return (this.oldP = Promise.all([packLoad('horse_barded').then((gl) => { this.pack.horse = gl; }).catch(() => {}), ...use.filter((u) => u.model && CHAR[u.model]).map(async (u) => { if (!this.models[u.model]) this.models[u.model] = await loadModel(assetFile(CHAR[u.model], U + u.model + '.glb')); }),
+      ...use.flatMap((u) => [u.right, u.left]).filter(Boolean).map(async (w) => { if (!this.weapons[w]) this.weapons[w] = await loadModel(U + w + '.gltf'); }), ...use.filter((u) => u.body === 'vehicle').map(async (u) => { this.vehicles[u.id] = await loadModel(assetFile(VEH[u.id], u.vehicle)); })]).catch(() => {})); }
   // build the 3D body of one unit type. Returns { body, mixer, act, horse, wheels }
   makeBody(d, look) {
     const out = { act: {} };
@@ -63,13 +69,13 @@ export class ArmyManager {
         for (const [n, c] of (veh ? [['idle', 'Idle'], ['attack', 'Fire'], ['shoot', 'Fire'], ['hit', 'Hit'], ['death', 'Die']] : [['idle', 'Idle'], ['walk', 'Run'], ['attack', 'Attack'], ['shoot', d.id === 'archer' ? 'Shoot' : 'Attack'], ['hit', 'Hit'], ['death', 'Die'], ['defend', 'Defend'], ['victory', 'Victory']])) if (by[c]) { const a = out.mixer.clipAction(by[c]); if (!['idle', 'walk'].includes(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } out.act[n] = a; }
         out.act.idle.play(); out.u3d = true; return out; } }
     if (d.body === 'vehicle') {
-      const src = this.vehicles[d.id]; if (!src) return null;
+      const src = this.vehicles[d.id]; if (!src) { this.loadOld(); return null; }
       const o = src.scene.clone(true), b = new THREE.Box3().setFromObject(src.scene), sz = b.getSize(new THREE.Vector3()), k = d.size.len / (Math.max(sz.x, sz.z) || 1), c = b.getCenter(new THREE.Vector3());
       o.scale.setScalar(k); o.position.set(-c.x * k, -b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       const body = new THREE.Group(); body.rotation.y = -Math.PI / 2; body.add(o); out.body = body; // the model's front (+X) turns to the unit's front (+Z)
       out.wheels = []; o.traverse((m) => { if (/wheel/i.test(m.name)) out.wheels.push(m); }); out.wheelR = 0.2 * k; return out;
     }
-    const src = this.models[d.model]; if (!src) return null;
+    const src = this.models[d.model]; if (!src) { this.loadOld(); return null; }
     const ch = skClone(src.scene); ch.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(src.scene), k = H / (box.max.y - box.min.y || 1); ch.scale.setScalar(k);
     for (const side of ['right', 'left']) { const w = d[side]; if (!w || !this.weapons[w]) continue; const slot = handSlot(ch, side === 'right' ? 'r' : 'l'); if (slot) slot.add(this.weapons[w].scene.clone()); }

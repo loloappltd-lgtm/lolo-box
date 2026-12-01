@@ -51,7 +51,7 @@ const lootTxt = (o) => Object.entries(o || {}).map(([k, n]) => n + ' ' + ({ food
 
 class GameManager {
   constructor() {
-    const r = new THREE.WebGLRenderer({ antialias: settings.quality === 'high' }); r.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+    const r = new THREE.WebGLRenderer({ antialias: settings.quality === 'high' }); r.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25)); r.setSize(innerWidth, innerHeight); r.debug.checkShaderErrors = /[?&]debug=1/.test(location.search); /* reading each shader's log makes the phone wait for it to finish; only with ?debug=1 */ r.shadowMap.enabled = true; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
     document.body.appendChild(r.domElement); this.renderer = r;
     const sc = new THREE.Scene(); sc.background = new THREE.Color('#e9c88a'); sc.fog = new THREE.Fog('#e9c88a', 170, 360); this.scene = sc;
     // light: a blue sky fill + warm ground bounce, and a strong warm sun for deep, coloured shadows
