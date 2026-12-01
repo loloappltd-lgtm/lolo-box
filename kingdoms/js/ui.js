@@ -10,6 +10,7 @@ import { worldAt } from './data/worlds.js';
 import { voice } from './voice.js';
 import { BuildingPanel } from './bsel.js';
 import { hudLayout } from './hud.js';
+import { BuildMenu } from './buildmenu.js';
 import { portrait } from './portraits.js';
 import { RESOURCES } from './data/resources.js';
 import { startResIcons } from './res-icons.js';
@@ -37,7 +38,7 @@ export const KING_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><li
 <path d="M27 36l7-20 9 12 7-16 7 16 9-12 7 20z" fill="url(#kg)" stroke="#c98f12" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="28" r="4" fill="#ff5fa8"/><circle cx="36" cy="31" r="2.6" fill="#2fc4ff"/><circle cx="64" cy="31" r="2.6" fill="#36e07a"/></svg>`;
 
 export class UIManager {
-  constructor(game) { this.g = game; this.bp = new BuildingPanel(this); this.build(); }
+  constructor(game) { this.g = game; this.bp = new BuildingPanel(this); this.bmenu = new BuildMenu(this); this.build(); }
   build() {
     const old = $('#ui'); if (old) old.remove(); this.lastInfo = this.lastMis = this.lastAch = null; this.mapBg = null;
     const root = document.createElement('div'); root.id = 'ui'; root.setAttribute('dir', lang() === 'ar' ? 'rtl' : 'ltr');
@@ -126,7 +127,9 @@ export class UIManager {
       else if (k === 'menu') { this.ask(t('toMenuQ'), (y) => { if (y) g.toMenu(); }); return; }
       this.renderSettings(); });
   }
-  showCat(id) {
+  // the build menu: the new menu (js/buildmenu.js); the older cards are kept below as showCatClassic
+  showCat(id) { return this.bmenu.show(id); }
+  showCatClassic(id) {
     const c = BUILD_CATS.find((x) => x.id === id); document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === id));
     const eco = this.g.eco, lvl = this.g.state ? this.g.state.level || 1 : 1;
     $('#menu .cards').innerHTML = c.items.map((bid) => { const d = BUILDINGS[bid], ok = !eco || eco.can(d.cost), lock = d.lvl && lvl < d.lvl; return `<button class="card${ok ? '' : ' poor'}${lock ? ' lock' : ''}" data-b="${bid}"><span class="ic">${d.i}</span><b>${L(d)}</b><small>${lock ? t('needLevel', { n: d.lvl }) : costTxt(d.cost)}</small><em>⏱️ ${d.time} ${t('sec')}</em></button>`; }).join('') + (c.soon || []).map(([i, n, en]) => `<div class="card soon"><span class="ic">${i}</span><b>${lang() === 'en' ? en : n}</b><small>${t('soon')}</small></div>`).join('');

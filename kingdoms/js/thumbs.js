@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { buildingMesh } from './models.js';
 
-const DESIGN = { barracks: 'assets/ui/thumbs/barracks.png' };
+const DESIGN = { barracks: 'assets/ui/thumbs/barracks.png', mosque: 'assets/ui/thumbs/mosque.jpg', funpark: 'assets/ui/thumbs/funpark.jpg' };
 const CACHE = {}, WAIT = {};
 export function thumb(type, renderer, done) {
   if (DESIGN[type]) return DESIGN[type];
