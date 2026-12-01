@@ -63,6 +63,8 @@ let SIEGES = null; const js = (f) => import(pathToFileURL(path.join(__dirname, '
 const siegeReady = Promise.all([js('siege-sim.js'), js('data/sieges.js')]).then(([sim, data]) => { SIEGES = require('./sieges.js')({ DATA, load, store, pushInbox: (...a) => pushInbox(...a), sim, data }); });
 // alliances (Phase 10): field battles with battle-sim.js, castle stages with siege-sim.js
 let ALLY = null; const allyReady = Promise.all([js('battle-sim.js'), js('siege-sim.js'), js('data/alliances.js')]).then(([bsim, ssim, data]) => { ALLY = require('./alliances.js')({ DATA, load, store, all, pushInbox: (...a) => pushInbox(...a), bsim, ssim, data }); });
+// live war (phase 3): shared war maps and live battles (same simulator file as the game: js/battle-sim.js)
+let LIVE = null; const liveReady = js('battle-sim.js').then((sim) => { LIVE = require('./livewar.js')({ DATA, load, store, pushInbox: (...a) => pushInbox(...a), sim }); });
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 // ---------- simple rate limit: 120 requests per minute per player ----------
 const hits = new Map();
@@ -134,6 +136,14 @@ const server = http.createServer(async (req, res) => {
       if (M === 'POST' && q === 'siege/finish') { const b = await readBody(req), r2 = SIEGES.finish(me, b.id, Array.isArray(b.orders) ? b.orders : [], b.retreatAt == null ? null : b.retreatAt); return send(res, r2.code || 200, r2, origin); }
       if (M === 'GET' && parts[2] === 'battle' && parts[3]) { const v = SIEGES.battle(me, parts[3]); return v ? send(res, 200, v, origin) : send(res, 404, { error: 'none' }, origin); }
       return send(res, 404, { error: 'not found' }, origin); }
+    // ---------- live war ----------
+    if (parts[1] === 'war') { await liveReady; const q = parts.slice(2).join('/');
+      if (M === 'GET' && parts[2] === 'stream' && parts[3]) { const h = {}; if (origin && ORIGINS.includes(origin)) { h['Access-Control-Allow-Origin'] = origin; h.Vary = 'Origin'; } if (LIVE.stream(me, parts[3], res, h)) return; return send(res, 404, { error: 'none' }, origin); }
+      const b = M === 'POST' ? await readBody(req) : {}; let r2 = null;
+      if (M === 'POST' && q === 'hello') r2 = LIVE.hello(me); else if (M === 'GET' && q === 'state') r2 = LIVE.state(me);
+      else if (M === 'POST' && q === 'challenge') r2 = LIVE.challenge(me, String(b.to || '')); else if (M === 'POST' && q === 'answer') r2 = LIVE.answer(me, String(b.id || ''), !!b.ok);
+      else if (M === 'POST' && q === 'order') r2 = LIVE.order(me, String(b.id || ''), String(b.s || ''));
+      if (!r2) return send(res, 404, { error: 'not found' }, origin); return send(res, r2.code || 200, r2, origin); }
     if (M === 'GET' && r === 'inbox') return send(res, 200, { items: me.inbox.slice().reverse() }, origin);
     // claim: marks items done; gifts are returned once so the game adds them (a second claim returns nothing)
     if (M === 'POST' && r === 'inbox/claim') { const b = await readBody(req), want = new Set((b.n || []).map(Number)), got = []; for (const x of me.inbox) if (want.has(x.n) && !x.done) { x.done = true; got.push(x); } store(me); return send(res, 200, { items: got }, origin); }

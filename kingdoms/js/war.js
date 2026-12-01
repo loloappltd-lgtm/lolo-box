@@ -70,10 +70,10 @@ export class War {
     return ev;
   }
   newMarch(now) {
-    const w = this.w, bots = Object.entries(w.castles).filter(([id, x]) => x.owner === 'bot' && count(x.army) >= 4 && !w.marches.some((m) => m.from === id)); if (!bots.length) return null;
+    const w = this.w, ply = this.g.live ? this.g.live.taken() : new Set(), bots = Object.entries(w.castles).filter(([id, x]) => x.owner === 'bot' && !ply.has(id) && count(x.army) >= 4 && !w.marches.some((m) => m.from === id)); if (!bots.length) return null;
     const [from, fx] = bots[Math.floor(Math.random() * bots.length)], A = castleById(from).at;
     const lvl = (this.g.state && this.g.state.level) || 1, peace = this.g.state.camp && this.g.state.camp.truce > 0;
-    const targets = WAR_CASTLES.filter((c) => c.id !== from && !(c.id === 'me' && (lvl < 2 || peace)) && !(c.id !== 'me' && this.bot(c.id).shieldUntil > now)).sort((a, b) => Math.hypot(a.at[0] - A[0], a.at[1] - A[1]) - Math.hypot(b.at[0] - A[0], b.at[1] - A[1])).slice(0, 3);
+    const targets = WAR_CASTLES.filter((c) => c.id !== from && !ply.has(c.id) && !(c.id === 'me' && (lvl < 2 || peace)) && !(c.id !== 'me' && this.bot(c.id).shieldUntil > now)).sort((a, b) => Math.hypot(a.at[0] - A[0], a.at[1] - A[1]) - Math.hypot(b.at[0] - A[0], b.at[1] - A[1])).slice(0, 3);
     if (!targets.length) return null; const to = targets[Math.floor(Math.random() * targets.length)].id;
     const army = {}, send = Math.max(2, Math.min(8, Math.floor(count(fx.army) * 0.5))); let n = 0; for (const ty of armyList(fx.army).sort(() => Math.random() - 0.5)) { if (n >= send) break; if (ty === 'catapult') continue; army[ty] = (army[ty] || 0) + 1; fx.army[ty]--; n++; }
     if (!n) return null; const m = { id: Math.random().toString(36).slice(2, 8), from, to, army, at: now, arrive: now + rnd(...RULES.marchTime) }; w.marches.push(m); return m;

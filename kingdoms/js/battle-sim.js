@@ -17,7 +17,9 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 const dmgOf = (a, d, m) => { const A = COMBAT[a], D = COMBAT[d]; return Math.max(1, Math.round(A.attack * ((A.bonus || {})[d] || 1) * m * 20 / (20 + D.defense))); };
 
 // armies: [{type, hp?}] — returns the battle object; step it with tick() or run it with run()
-export function createBattle(seed, attackers, defenders) {
+// live war (both players command): opts.stance = { A, D } ('attack' | 'hold'); orders [{t, side, s}] change a side's
+// stance at tick t ('retreat' ends the battle: that side gives up). Without opts the raid behaviour is unchanged.
+export function createBattle(seed, attackers, defenders, opts) {
   const R = rng(seed), units = [];
   const place = (list, side) => { const n = Math.min(list.length, SIM.maxUnits), x0 = side === 'A' ? SIM.startA : SIM.startD, dir = side === 'A' ? -1 : 1;
     // catapults and archers stand behind, foot soldiers and horsemen in front
@@ -25,7 +27,7 @@ export function createBattle(seed, attackers, defenders) {
     order.forEach((u, k) => { const row = Math.floor(k / 6), col = k % 6, C = COMBAT[u.type]; if (!C || !UNITS[u.type]) return;
       units.push({ id: units.length, side, type: u.type, x: x0 + dir * row * SIM.rowGap + (R() - 0.5) * 0.3, z: (col - 2.5) * SIM.colGap + (R() - 0.5) * 0.3, hp: Math.max(1, Math.min(C.maxHp, u.hp == null ? C.maxHp : u.hp)), maxHp: C.maxHp, r: UNITS[u.type].size.r, speed: UNITS[u.type].speed, cd: R() * 0.5, sw: null, tgt: -1, run: 0, retarget: 0, awake: side === 'A', alive: true, vx: 0, vz: 0, dmgDone: 0 }); }); };
   place(attackers, 'A'); place(defenders, 'D');
-  return { seed, t: 0, units, shots: [], events: [], over: null, seq: 0 };
+  const B = { seed, t: 0, units, shots: [], events: [], over: null, seq: 0 }; if (opts && opts.stance) { B.stance = { ...opts.stance }; B.orders = []; for (const u of units) u.awake = true; } return B;
 }
 const rank = (t) => ({ cavalry: 0, swordsman: 1, spearman: 2, archer: 3, catapult: 4 })[t] ?? 2;
 const edge = (a, b) => { const dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(dx * dx + dz * dz) - a.r - b.r; };
@@ -41,6 +43,7 @@ function mult(u, t) { const C = COMBAT[u.type]; let m = 1; if (C.charge && u.run
 // one fixed step of the battle (dt seconds)
 export function tick(B) {
   if (B.over) return; const dt = SIM.dt, U = B.units; B.t++;
+  if (B.stance) { for (const o of B.orders) if (o.t === B.t) { if (o.s === 'retreat') { B.over = o.side === 'A' ? 'lose' : 'win'; B.gaveUp = o.side; B.events.push({ t: B.t, k: 'stance', side: o.side, s: o.s }); return; } B.stance[o.side] = o.s; B.events.push({ t: B.t, k: 'stance', side: o.side, s: o.s }); } }
   // defenders wake up when an attacker comes close to any of them (or when hit)
   for (const u of U) if (u.alive && !u.awake) for (const e of U) if (e.alive && e.side !== u.side && edge(u, e) < SIM.guard) { u.awake = true; break; }
   for (const u of U) {
@@ -53,7 +56,7 @@ export function tick(B) {
     if (u.retarget <= 0 || u.tgt < 0 || !U[u.tgt].alive) { u.tgt = pick(B, u); u.retarget = 1.0; } else u.retarget -= dt;
     const t = u.tgt >= 0 ? U[u.tgt] : null; if (!t) continue; const e = edge(u, t), dx = t.x - u.x, dz = t.z - u.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
     if (C.minRange && e < C.minRange) { u.vx = -dx / d * u.speed; u.vz = -dz / d * u.speed; }
-    else if (e > C.range + 0.15) { u.vx = dx / d * u.speed; u.vz = dz / d * u.speed; u.run += u.speed * dt; }
+    else if (e > C.range + 0.15) { if (B.stance && B.stance[u.side] === 'hold' && e > C.range + 3) continue; u.vx = dx / d * u.speed; u.vz = dz / d * u.speed; u.run += u.speed * dt; }
     else if (u.cd <= 0 && !u.sw) { u.cd = 1 / C.attackSpeed; u.sw = { t: C.windup, tgt: t.id }; B.events.push({ t: B.t, k: 'aim', a: u.id, d: t.id }); }
   }
   // keep units apart (same side pushes, enemies don't walk through each other)

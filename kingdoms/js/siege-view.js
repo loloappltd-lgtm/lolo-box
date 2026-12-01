@@ -33,8 +33,8 @@ export class SiegeView {
   // a new simulator + soldiers for this army (the "prepare the army" button can change it before the start)
   reset(A) {
     if (this.vis) for (const u of this.vis) if (u) { this.army.root.remove(u.g); const L = u.team === 'foe' ? this.army.foes : this.army.units, k = L.indexOf(u); if (k >= 0) L.splice(k, 1); }
-    this.data.A = A; if (this.data.field) { this.B = createBattle(this.data.seed, A, this.data.D); this.B.parts = []; this.B.flag = [14, 0]; this.B.hold = 0; } else this.B = createSiege(this.data.seed, A, this.data.D, this.data.castle, this.data.orders || []); this.ev = 0; this.orders = []; this.sel = -1;
-    this.vis = this.B.units.map((s) => { const [x, z] = this.w(s.x, s.z), u = this.army.spawn(s.type, x, z, s.hp, null, s.side === 'A' ? 'player' : 'foe'); if (u) { u.raid = true; u.yaw = s.side === 'A' ? Math.atan2(F[0], F[1]) : Math.atan2(-F[0], -F[1]); u.g.rotation.y = u.yaw; u.maxHp = s.maxHp; u.hp = s.hp; this.army.setHp(u); } return u; });
+    this.data.A = A; if (this.data.field) { this.B = createBattle(this.data.seed, A, this.data.D, this.data.stance ? { stance: { ...this.data.stance } } : undefined); this.B.parts = []; this.B.flag = [14, 0]; this.B.hold = 0; } else this.B = createSiege(this.data.seed, A, this.data.D, this.data.castle, this.data.orders || []); this.ev = 0; this.orders = []; this.sel = -1;
+    this.vis = this.B.units.map((s) => { const [x, z] = this.w(s.x, s.z), u = this.army.spawn(s.type, x, z, s.hp, null, s.side === (this.data.mine || 'A') ? 'player' : 'foe'); if (u) { u.raid = true; u.yaw = s.side === 'A' ? Math.atan2(F[0], F[1]) : Math.atan2(-F[0], -F[1]); u.g.rotation.y = u.yaw; u.maxHp = s.maxHp; u.hp = s.hp; this.army.setHp(u); } return u; });
     this.prev = this.B.units.map((s) => [s.x, s.z]); if (this.pv) for (const p of this.pv) this.stage(p, true);
   }
   get seconds() { return this.B.t * SIEGE.dt; }
@@ -123,7 +123,7 @@ export class SiegeView {
   start() { this.started = true; if (this.arrow) this.arrow.visible = false; sfx('horn'); }
   order(u, p) { if (this.done) return; const o = { t: this.B.t, u, p }; this.orders.push(o); this.B.orders.push(o); } // applied at the start of the next step (same as the server)
   update(dt) {
-    if (this.started && !this.done) { this.acc += dt * this.speed; while (this.acc >= SIEGE.dt && !this.B.over) { this.acc -= SIEGE.dt; this.prev = this.B.units.map((s) => [s.x, s.z]); if (this.field) tickField(this.B); else tick(this.B); this.events(); } if (this.B.over) { this.done = true; this.acc = SIEGE.dt; this.win(); } }
+    if (this.started && !this.done) { this.acc += dt * this.speed; if (this.maxT != null && this.maxT - this.B.t > 8) this.acc += SIEGE.dt * 2; /* live war: catch up with the server */ while (this.acc >= SIEGE.dt && !this.B.over) { if (this.maxT != null && this.B.t >= this.maxT) { this.acc = Math.min(this.acc, SIEGE.dt); break; } this.acc -= SIEGE.dt; this.prev = this.B.units.map((s) => [s.x, s.z]); if (this.field) tickField(this.B); else tick(this.B); this.events(); } if (this.B.over) { this.done = true; this.acc = SIEGE.dt; this.win(); } }
     const k = this.started ? Math.min(1, this.acc / SIEGE.dt) : 1, cam = this.g.cam.cam;
     this.B.units.forEach((s, i) => { const u = this.vis[i]; if (!u || u.state === 'dead') return; const [px, pz] = this.prev[i], x = px + (s.x - px) * k, z = pz + (s.z - pz) * k, [wx, wz] = this.w(x, z);
       const mx = wx - u.g.position.x, mz = wz - u.g.position.z, sp = Math.hypot(mx, mz) / Math.max(dt, 1e-3); u.g.position.set(wx, 0, wz);
@@ -173,7 +173,7 @@ export class SiegeView {
   win() { if (this.B.over === 'win') { if (this.flagRed) this.flagRed.visible = false; if (this.flagBlue) { this.flagBlue.visible = true; this.flagUp = 0; } const at = this.partWorld({ cx: this.B.flag[0], cz: this.B.flag[1] }, 0); this.combat.poof(at, 3); } }
   // ---------- taps: a catapult, then a castle part ----------
   tap(wx, wz, sx, sy) {
-    if (this.done) return null; const [x, z] = this.s(wx, wz), U = this.B.units;
+    if (this.done || this.watch) return null; const [x, z] = this.s(wx, wz), U = this.B.units;
     const cat = this.army.pick(this.g.cam, sx, sy, this.vis.filter((u, i) => u && U[i].alive && U[i].side === 'A' && U[i].type === 'catapult'));
     if (cat) { this.sel = this.vis.indexOf(cat); sfx('click'); return 'catSel'; }
     // the part under the finger: the one whose middle is nearest on screen (parts are tall, so the ground point alone is not enough)

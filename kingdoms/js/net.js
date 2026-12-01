@@ -42,6 +42,18 @@ export class Net {
   allyDo(what, body) { return this.call('POST', 'ally/' + what, body || {}); }
   allyBattle(id) { return this.call('GET', 'ally/battle/' + encodeURIComponent(id)); }
   pushNow(save) { this.lastPush = Date.now(); return this.call('PUT', 'kingdom', { save }); }
+  // live war (phase 3): seats on a shared War Map, invites, orders; the battle itself streams from the server
+  warHello() { return this.call('POST', 'war/hello'); }
+  warState() { return this.call('GET', 'war/state'); }
+  warChallenge(to) { return this.call('POST', 'war/challenge', { to }); }
+  warAnswer(id, ok) { return this.call('POST', 'war/answer', { id, ok: !!ok }); }
+  warOrder(id, s) { return this.call('POST', 'war/order', { id, s }); }
+  // the live stream (Server-Sent Events read with fetch, so the sign-in goes in a header, never in the address)
+  warStream(id, onMsg) {
+    const ctl = new AbortController(), done = (async () => { const r = await fetch(this.url + '/war/stream/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + this.tok }, signal: ctl.signal }); if (!r.ok || !r.body) { const e = new Error('http ' + r.status); e.status = r.status; throw e; }
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { value, done: end } = await rd.read(); if (end) return; buf += dec.decode(value, { stream: true }); let k; while ((k = buf.indexOf('\n\n')) >= 0) { const line = buf.slice(0, k); buf = buf.slice(k + 2); if (line.startsWith('data: ')) { try { onMsg(JSON.parse(line.slice(6))); } catch (e) { console.warn(e); } } } } })();
+    return { done, stop: () => ctl.abort() };
+  }
   inbox() { return this.call('GET', 'inbox').then((j) => j.items || []); }
   claim(ns) { return this.call('POST', 'inbox/claim', { n: ns }).then((j) => j.items || []); }
 }
