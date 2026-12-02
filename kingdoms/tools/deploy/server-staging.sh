@@ -30,7 +30,12 @@ echo "code $VER -> $APP"
 if [ ! -s "$ENVF" ]; then
   echo "The game checks the Lolo login token with the same secret the Lolo backend signs it with."
   for f in /home/backend/.env /home/backend/*/.env; do [ -f "$f" ] && echo "  names in $f that look like it: $(grep -oE '^[A-Z_]*(JWT|TOKEN|SECRET)[A-Z_]*' "$f" | tr '\n' ' ')"; done
-  read -rs -p "Paste LOLO_JWT_SECRET (it is not shown): " S; echo
+  S=""
+  if [ -n "${JWT_FROM:-}" ]; then # copy it straight from the backend's .env (never shown): JWT_FROM=<the variable name>
+    for f in $(find /home/backend -maxdepth 3 -name '.env*' -type f 2>/dev/null); do V="$(grep -m1 -E "^${JWT_FROM}=" "$f" | cut -d= -f2- | sed -E 's/^["'\'']//; s/["'\'']\s*$//; s/\r$//' || true)"; if [ -n "$V" ]; then S="$V"; echo "taken from $f ($JWT_FROM, not shown)"; break; fi; done; unset V
+    [ -n "$S" ] || echo "did not find $JWT_FROM in the backend .env files"
+  fi
+  [ -n "$S" ] || read -rs -p "Paste LOLO_JWT_SECRET (it is not shown): " S; echo
   [ -n "$S" ] || { echo "no secret given, stopping"; exit 1; }
   mkdir -p "$(dirname "$ENVF")"; umask 077; printf 'LOLO_JWT_SECRET=%s\nPORT=%s\nDATA_DIR=%s\n' "$S" "$PORT" "$DATA" > "$ENVF"; unset S; chmod 600 "$ENVF"
   echo "secret saved in $ENVF (root only)"
