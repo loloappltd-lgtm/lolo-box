@@ -70,17 +70,19 @@ CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/me || 
 
 # --- 4. nginx ---
 SN=/etc/nginx/snippets/lolo-kingdoms-api.conf; mkdir -p /etc/nginx/snippets
+[ -f "$SN" ] && cp -a "$SN" "$SN.prev"
 cat > "$SN" <<EOF
 # LOLO WORLDS multiplayer server (kingdoms/tools/deploy/server-staging.sh)
-location /kingdoms-api/ { proxy_pass http://127.0.0.1:$PORT/; proxy_http_version 1.1; proxy_set_header Host \$host; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; proxy_buffering off; proxy_read_timeout 1h; client_max_body_size 2m; }
+location ^~ /kingdoms-api/ { proxy_pass http://127.0.0.1:$PORT/; proxy_http_version 1.1; proxy_set_header Host \$host; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; proxy_buffering off; proxy_read_timeout 1h; client_max_body_size 2m; }
 EOF
 SITE="$(grep -lE 'server_name[^;]*lolofuture\.online' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null | head -1 || true)"
 [ -n "$SITE" ] || { echo "could not find the nginx site of lolofuture.online — add this line inside its server { } by hand: include $SN;"; exit 0; }
-if grep -q "lolo-kingdoms-api.conf" "$SITE"; then echo "nginx already has /kingdoms-api/"; else
+if grep -q "lolo-kingdoms-api.conf" "$SITE"; then if nginx -t 2>/dev/null; then systemctl reload nginx; echo "nginx already has /kingdoms-api/ (rule refreshed)"; else [ -f "$SN.prev" ] && cp -a "$SN.prev" "$SN"; nginx -t; echo "nginx check failed — the old rule is back"; exit 1; fi; else
   BK="/root/nginx-backup-$(date +%F-%H%M%S)-$(basename "$SITE")"; cp -a "$(readlink -f "$SITE")" "$BK"
   # after every server_name line of lolofuture.online (http and https blocks)
   sed -i -E "/server_name[^;]*lolofuture\.online[^;]*;/a\\    include $SN;" "$(readlink -f "$SITE")"
   if nginx -t 2>/dev/null; then systemctl reload nginx; echo "nginx: /kingdoms-api/ added (backup: $BK)"; else cp -a "$BK" "$(readlink -f "$SITE")"; nginx -t; echo "nginx check failed — the old file is back, nothing changed"; exit 1; fi
 fi
 CODE="$(curl -s -o /dev/null -w '%{http_code}' https://lolofuture.online/kingdoms-api/api/me || true)"; echo "check through the site: HTTP $CODE (401 = OK)"
+[ "$CODE" = 401 ] || { echo "the site did not reach the game server — what answered:"; curl -s -D - -o /dev/null https://lolofuture.online/kingdoms-api/api/me | grep -iE "^(HTTP|server|x-powered-by|content-type)" || true; }
 echo "done: server $VER"
