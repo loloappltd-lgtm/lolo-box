@@ -39,7 +39,7 @@ if [ ! -s "$ENVF" ]; then
   [ -n "$S" ] || { echo "no secret given, stopping"; exit 1; }
   mkdir -p "$(dirname "$ENVF")"; umask 077; printf 'LOLO_JWT_SECRET=%s\nPORT=%s\nDATA_DIR=%s\n' "$S" "$PORT" "$DATA" > "$ENVF"; unset S; chmod 600 "$ENVF"
   echo "secret saved in $ENVF (root only)"
-fi
+else echo "using the secret already saved in $ENVF (to change it: rm $ENVF and run again)"; fi
 
 # --- 3. service ---
 cat > /etc/systemd/system/$SVC.service <<EOF
@@ -56,7 +56,7 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload; systemctl enable -q $SVC; systemctl restart $SVC; sleep 2
-if systemctl is-active -q $SVC; then echo "service $SVC is running on 127.0.0.1:$PORT"; else echo "service failed:"; journalctl -u $SVC -n 20 --no-pager; exit 1; fi
+if systemctl is-active -q $SVC; then echo "service $SVC is running on 127.0.0.1:$PORT"; else echo "service failed:"; systemctl status $SVC --no-pager -l 2>&1 | tail -n 8; journalctl -u $SVC -n 20 --no-pager 2>/dev/null || true; echo "--- running it by hand for 5 s to see the error (the secret is not printed):"; ( set -a; . "$ENVF"; set +a; cd "$APP/server"; timeout 5 "$NODE" server.js 2>&1 | tail -n 15 ) || true; exit 1; fi
 CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/me || true)"; echo "check without a login: HTTP $CODE (401 means it works and asks for a login)"
 
 # --- 4. nginx ---
