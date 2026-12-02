@@ -40,8 +40,8 @@ if [ ! -s "$ENVF" ]; then
     if [ -z "$S" ] && [ -n "$(pm2 pid backend 2>/dev/null | head -1)" ]; then P="$(pm2 pid backend | head -1)"; echo "  names the running backend has: $(tr '\0' '\n' < /proc/$P/environ | grep -oE '^[A-Z_]*(JWT|SECRET)[A-Z_]*' | tr '\n' ' ')"; fi
     [ -n "$S" ] || echo "did not find $JWT_FROM in the backend settings"
   fi
-  if [ -z "$S" ] && [ "${JWT_FROM_CODE:-}" = 1 ]; then # the backend uses the value written in its code after `process.env.JWT_SECRET ||`
-    S="$("$NODE" kingdoms/tools/deploy/jwt-fallback.js /home/backend || true)"; [ -n "$S" ] && echo "taken from the backend code (the JWT_SECRET it uses, not shown)"
+  if [ -z "$S" ] && [ "${JWT_FROM_CODE:-}" = 1 ]; then # the backend keeps it in its config JSON or code (tools/deploy/jwt-fallback.js)
+    S="$("$NODE" kingdoms/tools/deploy/jwt-fallback.js /home/backend || true)"; [ -n "$S" ] && echo "taken from the backend files (the JWT_SECRET it uses, not shown)"
   fi
   [ -n "$S" ] || read -rs -p "Paste LOLO_JWT_SECRET (it is not shown): " S; echo
   [ -n "$S" ] || { echo "no secret given, stopping"; exit 1; }
