@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildCastle, GAME_TO_MODEL } from './castle3d.js';
 import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
 import { FARM3D } from './farm3d.js';
+import { FACTORY3D } from './factory3d.js';
 
 const loader = new GLTFLoader(), CACHE = {};
 export const loadModel = (url) => CACHE[url] || (CACHE[url] = loader.loadAsync(url));
@@ -115,7 +116,7 @@ export function buildingMesh(type, o = {}) {
   if (type === 'castle' && !(ASSETS['building.castle'] && ASSETS['building.castle'].file)) { const c = buildCastle(GAME_TO_MODEL[o.level || 1] || 1, { lod: o.lite ? 1 : 0 }); inner.add(c); g.userData.flags = c.userData.flags; g.userData.anim = c.userData.anim; g.userData.gate = c.userData.gate; if (o.onPart) o.onPart(c); return g; }
   // a real model set in the manifest replaces the placeholder composition
   const A = ASSETS['building.' + type]; if (A && A.file) { g.userData.flags = []; loadModel(A.file).then((gl) => { const w = fitModel(gl.scene, A.fit || { w: 4 }); w.rotation.y = A.ry || 0; inner.add(w); if (o.onPart) o.onPart(w); }).catch(() => { (BUILD[type] || BUILD.house)(inner); }); return g; }
-  if (FARM3D[type]) { FARM3D[type](inner); if (o.onPart) o.onPart(inner); return g; } // farming (js/farm3d.js): the field, cow barn, cheese dairy and farm store
+  if (FARM3D[type] || FACTORY3D[type]) { (FARM3D[type] || FACTORY3D[type])(inner); if (o.onPart) o.onPart(inner); return g; } // factories: js/factory3d.js // farming (js/farm3d.js): the field, cow barn, cheese dairy and farm store
   const list = COMPOSE[type] ? COMPOSE[type](o.color || 'blue', o.variant || 0) : null;
   if (!list) { (BUILD[type] || BUILD.house)(inner); return g; }
   let left = list.length; const fail = () => { if (inner.children.length === 0) (BUILD[type] || BUILD.house)(inner); };

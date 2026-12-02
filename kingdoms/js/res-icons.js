@@ -7,6 +7,7 @@ export const RES_ICONS = {
   '🪙': { id: 'gold', src: 'assets/resources/res_gold.png' },
   '⛓️': { id: 'iron', src: 'assets/resources/res_iron.png' },
   '🪨': { id: 'stone', src: 'assets/resources/res_stone.png' },
+  '🧱': { id: 'brick', src: 'assets/resources/res_brick.png' }, // Dec 2026 (drawn by tools/farm/brick-icon.html)
   '🪵': { id: 'wood', src: 'assets/resources/res_wood.png' },
   '🍞': { id: 'food', src: 'assets/resources/res_food.png' },
 };

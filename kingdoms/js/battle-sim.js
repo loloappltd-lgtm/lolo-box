@@ -14,6 +14,7 @@ import { UNITS } from './data/units.js';
 export const SIM = { dt: 0.1, maxTicks: 900, guard: 12, startA: -15, startD: 9, rowGap: 2.4, colGap: 2.2, maxUnits: 24 };
 // small seeded random numbers (mulberry32) — only used for tiny position jitter
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const pwOf = (u) => (+u.pw > 1 ? Math.min(1.45, +u.pw) : 1); // weapon upgrades (data/arms.js): damage × pw, at most +45%
 const dmgOf = (a, d, m) => { const A = COMBAT[a], D = COMBAT[d]; return Math.max(1, Math.round(A.attack * ((A.bonus || {})[d] || 1) * m * 20 / (20 + D.defense))); };
 
 // armies: [{type, hp?}] — returns the battle object; step it with tick() or run it with run()
@@ -25,7 +26,7 @@ export function createBattle(seed, attackers, defenders, opts) {
     // catapults and archers stand behind, foot soldiers and horsemen in front
     const order = list.slice(0, n).map((u, k) => ({ ...u, k })).sort((p, q) => rank(p.type) - rank(q.type) || p.k - q.k);
     order.forEach((u, k) => { const row = Math.floor(k / 6), col = k % 6, C = COMBAT[u.type]; if (!C || !UNITS[u.type]) return;
-      units.push({ id: units.length, side, type: u.type, x: x0 + dir * row * SIM.rowGap + (R() - 0.5) * 0.3, z: (col - 2.5) * SIM.colGap + (R() - 0.5) * 0.3, hp: Math.max(1, Math.min(C.maxHp, u.hp == null ? C.maxHp : u.hp)), maxHp: C.maxHp, r: UNITS[u.type].size.r, speed: UNITS[u.type].speed, cd: R() * 0.5, sw: null, tgt: -1, run: 0, retarget: 0, awake: side === 'A', alive: true, vx: 0, vz: 0, dmgDone: 0 }); }); };
+      units.push({ id: units.length, side, type: u.type, x: x0 + dir * row * SIM.rowGap + (R() - 0.5) * 0.3, z: (col - 2.5) * SIM.colGap + (R() - 0.5) * 0.3, hp: Math.max(1, Math.min(C.maxHp, u.hp == null ? C.maxHp : u.hp)), maxHp: C.maxHp, r: UNITS[u.type].size.r, speed: UNITS[u.type].speed, cd: R() * 0.5, sw: null, tgt: -1, run: 0, retarget: 0, awake: side === 'A', alive: true, vx: 0, vz: 0, dmgDone: 0, pw: pwOf(u) }); }); };
   place(attackers, 'A'); place(defenders, 'D');
   const B = { seed, t: 0, units, shots: [], events: [], over: null, seq: 0 }; if (opts && opts.stance) { B.stance = { ...opts.stance }; B.orders = []; for (const u of units) u.awake = true; } return B;
 }
@@ -34,7 +35,7 @@ const edge = (a, b) => { const dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(
 
 function pick(B, u) { const C = COMBAT[u.type]; let best = -1, bs = 1e9; for (const e of B.units) { if (!e.alive || e.side === u.side) continue; const s = Math.max(0.1, edge(u, e)) / ((C.bonus || {})[e.type] || 1); if (s < bs - 1e-9) { bs = s; best = e.id; } } return best; }
 function hit(B, a, d, m, share) {
-  if (!d.alive) return; const dmg = Math.max(1, Math.round(dmgOf(a.type, d.type, m) * (share || 1)));
+  if (!d.alive) return; const dmg = Math.max(1, Math.round(dmgOf(a.type, d.type, m * (a.pw || 1)) * (share || 1)));
   d.hp = Math.max(0, d.hp - dmg); a.dmgDone += dmg; d.awake = true; B.events.push({ t: B.t, k: 'hit', a: a.id, d: d.id, dmg, strong: m >= 1.5 });
   if (d.hp <= 0) { d.alive = false; B.events.push({ t: B.t, k: 'die', d: d.id }); }
 }

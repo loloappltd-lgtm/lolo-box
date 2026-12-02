@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Brick icon</title>
+<script type="importmap">{"imports":{"three":"../../js/lib/three.module.js"}}</script>
+<style>html,body{margin:0;background:transparent}</style></head><body>
+<script type="module">
+// Draws the brick resource picture (assets/resources/res_brick.png) in the style of the other resource pictures:
+// a stack of bricks, a trowel with a purple handle and a purple banner with a gold crown. tools: PIL adds the white edge.
+import * as THREE from 'three';
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(512, 512); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.15; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#fff6e8', '#7a4a3a', 2.0)); const sun = new THREE.DirectionalLight('#fff1d6', 2.6); sun.position.set(-3, 6, 5); sc.add(sun); const rim = new THREE.DirectionalLight('#ffd8b0', 1.2); rim.position.set(4, 2, -3); sc.add(rim);
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, flatShading: false, ...o });
+const brickGeo = new THREE.BoxGeometry(0.9, 0.42, 0.46);
+const add = (geo, mat, x, y, z, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(0, ry, rz); sc.add(m); return m; };
+const cols = ['#d8643a', '#c8562e', '#e0703f', '#cf5f35'];
+// pyramid: 4 / 3 / 2 bricks, two deep, a little uneven
+let n = 0; const ROWS = [3, 3, 2, 2, 1]; ROWS.forEach((cnt, row) => { for (let k = 0; k < cnt; k++) for (const z of [-0.26, 0.26]) { const x = (k - (cnt - 1) / 2) * 0.95 + (row % 2 ? 0.12 : 0), b = add(brickGeo, M(cols[n++ % 4]), x, 0.23 + row * 0.45, z, ((n * 37) % 7 - 3) * 0.02); const t = add(new THREE.BoxGeometry(0.78, 0.04, 0.34), M('#f2a072'), x, 0.455 + row * 0.45, z); t.rotation.y = b.rotation.y; } });
+// a trowel leaning on the stack
+const tr = new THREE.Group(); const blade = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 3), M('#e4eaf2', { metalness: 0.25, roughness: 0.35 })); blade.scale.z = 0.12; blade.rotation.z = Math.PI; tr.add(blade);
+const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.8, 12), M('#7a3fe0')); handle.position.y = 0.95; tr.add(handle); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), M('#ffd23f', { metalness: 0.5, roughness: 0.3 })); cap.position.y = 1.38; tr.add(cap);
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8), M('#cfd6e2', { metalness: 0.6, roughness: 0.3 })); neck.position.y = 0.48; tr.add(neck);
+tr.scale.setScalar(1.35); tr.position.set(1.15, 1.5, -0.5); tr.rotation.set(0.15, -0.4, -0.42); sc.add(tr);
+// purple banner with a gold crown on the front
+const ban = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 0.06), M('#7a3fe0')); ban.position.set(0.0, 0.62, 0.52); sc.add(ban); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.3, 3), M('#7a3fe0')); tip.rotation.z = Math.PI; tip.scale.z = 0.15; tip.position.set(0.0, 0.07, 0.52); sc.add(tip);
+const edge = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.1), M('#ffd23f', { metalness: 0.5, roughness: 0.3 })); edge.position.set(0.0, 1.12, 0.52); sc.add(edge);
+const crown = new THREE.Group(); const cb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.05), M('#ffd23f', { metalness: 0.5, roughness: 0.3 })); crown.add(cb); for (const x of [-0.16, 0, 0.16]) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 4), M('#ffd23f', { metalness: 0.5, roughness: 0.3 })); sp.position.set(x, 0.15, 0); crown.add(sp); } crown.position.set(0.0, 0.67, 0.57); sc.add(crown);
+// grass tufts at the base
+for (const [x, z] of [[-1.3, 0.55], [1.25, 0.5]]) for (let k = 0; k < 3; k++) { const g = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 4), M('#5fbf3a')); g.position.set(x + k * 0.12, 0.15, z); g.rotation.z = (k - 1) * 0.4; sc.add(g); }
+const cam = new THREE.OrthographicCamera(-2.0, 2.0, 2.0, -2.0, 0.1, 50); cam.position.set(3.0, 2.6, 7); cam.lookAt(0.1, 1.1, 0); r.render(sc, cam); window.__ready = true;
+</script></body></html>

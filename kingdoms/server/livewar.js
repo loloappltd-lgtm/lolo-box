@@ -5,6 +5,7 @@
 // the same battle, and the server's result is the one that counts. Children only choose Attack / Hold / Give up.
 // Kid-safe: nothing is lost; the winner gets a small reward, both get a message. No free text.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const armsPw = require('./arms-pw.js'); // weapon upgrades (Dec 2026)
 
 module.exports = function ({ DATA, load, store, pushInbox, sim }) {
   const RULES = { seats: 10, onlineFor: 30e3, inviteFor: 30e3, startIn: +process.env.LIVE_START || 6e3, step: +process.env.LIVE_STEP || 100, lead: 3, dropFor: 20e3, keepDone: 60e3, maxUnits: 20, reward: { gold: 30 }, xp: 40, perDay: 10 };
@@ -13,7 +14,7 @@ module.exports = function ({ DATA, load, store, pushInbox, sim }) {
   const save = () => { try { const tmp = FILE + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(S)); fs.renameSync(tmp, FILE); } catch (e) {} };
   const seen = new Map(), invites = new Map(), battles = new Map();
   const today = () => new Date().toISOString().slice(0, 10);
-  const armyOf = (p) => { const out = []; for (const u of (p.save && Array.isArray(p.save.units) ? p.save.units : [])) if (['swordsman', 'spearman', 'archer', 'cavalry', 'catapult'].includes(u.type)) out.push({ type: u.type }); return out.slice(0, RULES.maxUnits); };
+  const armyOf = (p) => { const out = []; for (const u of (p.save && Array.isArray(p.save.units) ? p.save.units : [])) if (['swordsman', 'spearman', 'archer', 'cavalry', 'catapult'].includes(u.type)) out.push({ type: u.type, pw: armsPw(p.save, u.type) }); return out.slice(0, RULES.maxUnits); }; // pw: weapon upgrades
   const online = (id) => Date.now() - (seen.get(id) || 0) < RULES.onlineFor;
   const pub = (id) => { const p = load(id) || {}; return { id, name: p.name || null, level: p.pub ? p.pub.level : 1, power: p.pub ? p.pub.power : 0, online: online(id), busy: !!battleOf(id) }; };
   const battleOf = (id) => { for (const b of battles.values()) if (!b.done && (b.A.id === id || b.D.id === id)) return b; return null; };

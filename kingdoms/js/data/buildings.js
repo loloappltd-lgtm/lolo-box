@@ -52,6 +52,13 @@ export const BUILDINGS = {
     workers: 2, dairy: true, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مصنع الجبن الرومي: بيحوّل اللبن لجبن رومي.' },
   barn: { id: 'barn', descEn: 'The farm store: keeps the harvest. Sell it for gold or turn it into food.', lvl: 1, n: 'مخزن المزرعة', en: 'Farm store', i: '🏚️', size: 3, hp: 400, cost: { wood: 30 }, time: 10,
     farmStore: 100, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مخزن المزرعة: بيشيل المحصول. تقدر تبيعه بدهب أو تحوّله أكل للمملكة.' },
+  // ---- factories (Dec 2026): stronger weapons, the catapult workshop, bricks for the walls (js/arms.js) ----
+  forge: { id: 'forge', descEn: 'The weapons factory: uses iron to make stronger weapons for swordsmen, spearmen, archers and horsemen.', lvl: 2, n: 'مصنع الأسلحة', en: 'Weapons factory', i: '⚒️', size: 3, hp: 500, cost: { wood: 40, stone: 25, iron: 15 }, time: 16,
+    arms: ['swordsman', 'spearman', 'archer', 'cavalry'], maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مصنع الأسلحة: بيستخدم الحديد عشان يعمل أسلحة أقوى للسيّافين والرمّاحين والرماة والفرسان.' },
+  workshop: { id: 'workshop', descEn: 'The vehicle factory: builds catapults (they need iron) and makes them stronger.', lvl: 2, n: 'مصنع المركبات', en: 'Vehicle factory', i: '🛞', size: 3, hp: 500, cost: { wood: 50, stone: 20, iron: 10 }, time: 16,
+    arms: ['catapult'], trains: true, queueMax: 3, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مصنع المركبات: بيصنع المنجنيق (محتاج حديد) وبيقوّيه.' },
+  brickworks: { id: 'brickworks', descEn: 'The brick & wood factory: its workers make bricks for the walls, and some wood.', lvl: 1, n: 'مصنع الطوب والخشب', en: 'Brick & wood factory', i: '🧱', size: 3, hp: 400, cost: { wood: 25, stone: 15 }, time: 12,
+    workers: 2, produces: { brick: 0.3, wood: 0.15 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مصنع الطوب والخشب: العمال بيعملوا طوب للسور وشوية خشب.' },
   // ---- city: food, fun and faith (raise happiness and feed the people) ----
   granary: { id: 'granary', descEn: 'A food store: holds 400 more food (food only).', lvl: 2, n: 'مخزن أكل', en: 'Granary', i: '🧺', size: 3, hp: 450, cost: { wood: 35, stone: 10 }, time: 12,
     foodStore: 400, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مخزن للأكل بس: بيشيل 400 أكل زيادة.' },
@@ -66,8 +73,8 @@ export const BUILDINGS = {
   // ---- defense ----
   tower: { id: 'tower', descEn: 'An archer tower: shoots arrows at enemies that come near.', lvl: 2, n: 'برج رماة', en: 'Archer tower', i: '🏹', size: 2, hp: 700, cost: { wood: 30, stone: 30 }, time: 15,
     shoot: { range: 20, dmg: 14, every: 1.4 }, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'برج فيه رماة: بيضرب سهام على الأعداء اللي يقربوا منه.' },
-  wall: { id: 'wall', descEn: 'A stone wall piece: enemies have to walk around it.', lvl: 2, n: 'سور', en: 'Wall', i: '🧱', size: 1, hp: 500, cost: { stone: 4 }, time: 2,
-    maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'حتة سور حجر: الأعداء لازم يلفّوا حواليه.' },
+  wall: { id: 'wall', descEn: 'A brick wall piece: enemies have to walk around it.', lvl: 2, n: 'سور', en: 'Wall', i: '🧱', size: 1, hp: 500, cost: { brick: 4 }, time: 2, /* Dec 2026: bricks instead of stone */
+    maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'حتة سور طوب: الأعداء لازم يلفّوا حواليه.' },
   // decorations (zينة): purely visual, small and cheap
   palm: { id: 'palm', descEn: 'A palm tree to decorate the kingdom.', lvl: 1, n: 'نخلة', en: 'Palm', i: '🌴', size: 1, hp: 50, cost: { wood: 5 }, time: 3, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'نخلة تزيّن المملكة.' },
   well: { id: 'well', descEn: 'A pretty water well between the houses.', lvl: 3, n: 'بير مية', en: 'Well', i: '⛲', size: 2, hp: 150, cost: { wood: 10, stone: 10 }, time: 6, maxLevel: 1, ground: ['sand', 'grass', 'gravel'], desc: 'بير مية جميل في وسط البيوت.' },
@@ -78,7 +85,7 @@ export const BUILD_CATS = [
   { id: 'homes', n: 'منازل', en: 'Homes', i: '🏠', items: ['house'] },
   { id: 'farms', n: 'مزارع', en: 'Farms', i: '🌾', items: ['farm', 'barn', 'cowbarn', 'dairy', 'bakery', 'butcher'] },
   { id: 'city', n: 'المدينة', en: 'City', i: '🕌', items: ['mosque', 'funpark'] },
-  { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter', 'iron_mine'], soon: [['🪨', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
+  { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter', 'iron_mine', 'brickworks', 'forge', 'workshop'], soon: [['🪨', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
   { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse', 'granary'] },
   { id: 'defense', n: 'دفاعات', en: 'Defense', i: '🏯', items: ['tower', 'wall'] },
   { id: 'military', n: 'عسكرية', en: 'Military', i: '⚔️', items: ['hospital', 'barracks'], soon: [['🎯', 'ميدان رماية', 'Archery range']] },

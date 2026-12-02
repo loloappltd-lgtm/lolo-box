@@ -9,6 +9,7 @@
 //  • resource help: small parcels, a few a day, the sender always keeps most of what they have; each request has an id so
 //    a repeated request is not sent twice; the receiver gets an inbox item that is claimed once. Everything is logged.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const armsPw = require('./arms-pw.js'); // weapon upgrades (Dec 2026)
 const now = () => Date.now(), today = () => new Date().toISOString().slice(0, 10), WEEK = 7 * 24 * 3600e3;
 
 module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, ssim, data }) {
@@ -101,7 +102,7 @@ module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, s
     for (const k of ['cavalry', 'swordsman', 'spearman', 'archer', 'catapult']) { const L = free.filter((u) => u.type === k).sort((x, y) => (+y.hp || 1e9) - (+x.hp || 1e9)); for (let i = 0; i < Math.min(L.length, Math.floor(+want[k]) || 0); i++) taken.push(L[i]); }
     const had = (c.joined[p.id] && c.joined[p.id].units) || [], room = RULES.unitsPerMemberStage - had.length, add = taken.slice(0, Math.max(0, room));
     if (!add.length) return err(had.length ? 'busyUnits' : 'noArmy');
-    for (const u of add) r.reserved[u.uid] = c.id; c.joined[p.id] = { units: had.concat(add.map((u) => ({ uid: u.uid, type: u.type, hp: +u.hp || undefined }))), at: now() };
+    for (const u of add) r.reserved[u.uid] = c.id; c.joined[p.id] = { units: had.concat(add.map((u) => ({ uid: u.uid, type: u.type, hp: +u.hp || undefined, pw: armsPw(p.save, u.type) }))), at: now() };
     log({ k: 'join', ally: a.id, who: p.id, n: add.length, c: c.id }); save(); store(p); return { ok: true, ally: view(a, p.id) };
   }
   // the leader (or a deputy) launches the stage: the server runs it with everybody's soldiers
@@ -109,7 +110,7 @@ module.exports = function alliances({ DATA, load, store, all, pushInbox, bsim, s
     const a = mine(p); if (!a) return err('noAlly'); if (!can(a, p.id, 'campaign') && !can(a, p.id, 'fight')) return err('perm', 403); expire(a); const c = a.campaign; if (!c || c.status !== 'active') return err('noCampaign');
     const who = Object.keys(c.joined); if (who.length < RULES.minMembersStage) return err('needMembers', 409, { need: RULES.minMembersStage, have: who.length });
     const T = CAMPAIGNS.find((x) => x.id === c.t), S = T.stages[c.stage], list = [];
-    for (const pid of who) for (const u of c.joined[pid].units) list.push({ type: u.type, hp: u.hp, owner: pid });
+    for (const pid of who) for (const u of c.joined[pid].units) list.push({ type: u.type, hp: u.hp, owner: pid, pw: u.pw });
     list.sort((x, y) => rank(x.type) - rank(y.type)); const army = list.slice(0, 24), seed = crypto.randomInt(1, 2 ** 31), foe = S.foe.map((type) => ({ type }));
     let B, sum, orders = []; if (S.kind === 'siege') { // the leader's choice: every catapult aims at that part first (tick 0); else they choose themselves
       if (target != null && !SIEGE_TARGETS.some((x) => x.id === target)) return err('target', 400);

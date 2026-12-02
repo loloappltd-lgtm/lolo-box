@@ -10,6 +10,7 @@
 // Children are protected: a siege never touches anybody's kingdom (castle, buildings, resources, levels, soldiers);
 // losing a region you had only moves the region; a region just taken is protected for 2 h. Everything is logged.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const armsPw = require('./arms-pw.js'); // weapon upgrades (Dec 2026)
 const DAY = 24 * 3600e3, now = () => Date.now(), today = () => new Date().toISOString().slice(0, 10);
 
 module.exports = function sieges({ DATA, load, store, pushInbox, sim, data }) {
@@ -51,7 +52,7 @@ module.exports = function sieges({ DATA, load, store, pushInbox, sim, data }) {
   }
   const army = (save, counts) => { const U = (Array.isArray(save && save.units) ? save.units : []).filter((u) => u && ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult'].includes(u.type)), out = [];
     for (const k of ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult']) { const L = U.filter((u) => u.type === k).sort((a, b) => (+b.hp || 1e9) - (+a.hp || 1e9)), n = Math.max(0, Math.min(L.length, Math.floor(+(counts || {})[k]) || 0));
-      for (let i = 0; i < n && out.length < RULES.maxUnits; i++) out.push({ type: k, hp: +L[i].hp || undefined }); } return out; };
+      for (let i = 0; i < n && out.length < RULES.maxUnits; i++) out.push({ type: k, hp: +L[i].hp || undefined, pw: armsPw(save, k) }); } return out; }; // pw: weapon upgrades
   const bview = (b) => ({ id: b.id, seed: b.seed, region: b.region, castle: b.castle, A: b.A, D: b.D, maxTicks: sim.SIEGE.maxTicks, status: b.status, result: b.result || null });
 
   function start(p, id, counts) {

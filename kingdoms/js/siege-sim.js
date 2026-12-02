@@ -19,6 +19,7 @@ import { SIEGE, PARTS, CASTLES } from './data/sieges.js';
 export { SIEGE };
 const F = SIEGE.field, NX = F.x1 - F.x0, NZ = F.z1 - F.z0, INF = 1e9;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const pwOf = (u) => (+u.pw > 1 ? Math.min(1.45, +u.pw) : 1); // weapon upgrades (data/arms.js): damage × pw, at most +45%
 const dmgOf = (a, d, m) => { const A = COMBAT[a], D = COMBAT[d]; return Math.max(1, Math.round(A.attack * ((A.bonus || {})[d] || 1) * m * 20 / (20 + D.defense))); };
 const rank = (t) => ({ cavalry: 0, swordsman: 1, spearman: 2, archer: 3, catapult: 4 })[t] ?? 2;
 const cellOf = (x, z) => { const i = Math.floor(x - F.x0), j = Math.floor(z - F.z0); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; };
@@ -28,7 +29,7 @@ const cellX = (c) => F.x0 + (c % NX) + 0.5, cellZ = (c) => F.z0 + Math.floor(c /
 export function createSiege(seed, attackers, defenders, castle = 'test', orders = []) {
   const R = rng(seed), C = CASTLES[castle] || CASTLES.test, units = [];
   const parts = C.parts.map((p, k) => { const P = PARTS[p.kind]; return { k, id: p.id, kind: p.kind, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, cx: (p.x0 + p.x1) / 2, cz: (p.z0 + p.z1) / 2, hp: P.hp, maxHp: P.hp, alive: true, cd: 1 + k * 0.1 }; });
-  const mk = (u, side, x, z) => { const Cb = COMBAT[u.type]; units.push({ id: units.length, side, type: u.type, x, z, sx: x, sz: z, hp: Math.max(1, Math.min(Cb.maxHp, u.hp == null ? Cb.maxHp : u.hp)), maxHp: Cb.maxHp, r: UNITS[u.type].size.r, speed: UNITS[u.type].speed, cd: R() * 0.5, sw: null, tgt: -1, tp: -1, order: -1, run: 0, retarget: 0, alive: true, vx: 0, vz: 0, px: x, pz: z, dmgDone: 0 }); };
+  const mk = (u, side, x, z) => { const Cb = COMBAT[u.type]; units.push({ id: units.length, side, type: u.type, x, z, sx: x, sz: z, hp: Math.max(1, Math.min(Cb.maxHp, u.hp == null ? Cb.maxHp : u.hp)), maxHp: Cb.maxHp, r: UNITS[u.type].size.r, speed: UNITS[u.type].speed, cd: R() * 0.5, sw: null, tgt: -1, tp: -1, order: -1, run: 0, retarget: 0, alive: true, vx: 0, vz: 0, px: x, pz: z, dmgDone: 0, pw: pwOf(u) }); };
   const ok = (u) => u && COMBAT[u.type] && UNITS[u.type];
   // attackers: in rows in front of their camp — horsemen and swords first, catapults last
   attackers.filter(ok).slice(0, SIEGE.maxUnits).map((u, k) => ({ ...u, k })).sort((p, q) => rank(p.type) - rank(q.type) || p.k - q.k)
@@ -73,7 +74,7 @@ const partDist = (u, p) => { const dx = Math.max(p.x0 - u.x, 0, u.x - p.x1), dz 
 const canHurt = (type, p) => p.alive && p.kind !== 'keep' && !!(PARTS[p.kind].by || {})[type];
 const inside = (B, u) => u.x > 20 && u.x < 39.5 && u.z > -12 && u.z < 12;
 function hit(B, a, d, m, share) {
-  if (!d.alive) return; const dmg = a.tower ? Math.max(1, Math.round(a.attack * 20 / (20 + COMBAT[d.type].defense))) : Math.max(1, Math.round(dmgOf(a.type, d.type, m) * (share || 1)));
+  if (!d.alive) return; const dmg = a.tower ? Math.max(1, Math.round(a.attack * 20 / (20 + COMBAT[d.type].defense))) : Math.max(1, Math.round(dmgOf(a.type, d.type, m * (a.pw || 1)) * (share || 1)));
   d.hp = Math.max(0, d.hp - dmg); if (!a.tower) a.dmgDone += dmg; B.events.push({ t: B.t, k: 'hit', a: a.tower ? -1 : a.id, tw: a.tower ? a.k : -1, d: d.id, dmg, strong: m >= 1.5 });
   if (d.hp <= 0) { d.alive = false; B.events.push({ t: B.t, k: 'die', d: d.id }); }
 }

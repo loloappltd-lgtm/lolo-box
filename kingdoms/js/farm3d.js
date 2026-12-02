@@ -148,6 +148,8 @@ function store(inner) {
 }
 
 export const FARM3D = { farm: field, cowbarn, dairy, barn: store };
+// shared with js/factory3d.js (the same look for the factories)
+export { MAT, P, bake, box, cyl, cone, ball, prism, fence };
 
 // a round bubble with an icon that floats over a building when something is ready to collect
 export function bubble(icon) {

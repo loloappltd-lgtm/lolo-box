@@ -78,7 +78,7 @@ export class BuildingManager {
     return done;
   }
   // called by the economy for every unit produced by a building; every 5 units a floating "+5" appears
-  produced(b, k, amount) { b.acc = (b.acc || 0) + amount; if (b.acc < 5) return; b.acc -= 5; if (this.onPop) this.onPop(b, k); const [x, z] = this.center(b), icon = { food: '🍞', wood: '🪵', stone: '🪨', gold: '🪙', iron: '⛓️' }[k]; this.pop(`+5 ${icon}`, x, BUILDINGS[b.type].size * T * 0.75 + 1.2, z); }
+  produced(b, k, amount) { b.acc = (b.acc || 0) + amount; if (b.acc < 5) return; b.acc -= 5; if (this.onPop) this.onPop(b, k); const [x, z] = this.center(b), icon = { food: '🍞', wood: '🪵', stone: '🪨', brick: '🧱', gold: '🪙', iron: '⛓️' }[k]; this.pop(`+5 ${icon}`, x, BUILDINGS[b.type].size * T * 0.75 + 1.2, z); }
   pop(text, x, y, z) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 54px Baloo, Cairo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#2a1f5c'; g.strokeText(text, 128, 50); g.fillStyle = '#ffd23f'; g.fillText(text, 128, 50); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); sp.scale.set(2.6, 1, 1); sp.position.set(x, y, z); sp.renderOrder = 20; this.root.add(sp); this.pops = (this.pops || []).concat({ s: sp, t: 0, y }); }
   at(x, z) { const [i, j] = worldToTile(x, z); const w = this.world; if (!w.inside(i, j)) return null; const uid = w.occ[w.idx(i, j)]; return uid ? this.s.buildings.find((b) => b.uid === uid) : null; }
   // placement ghost

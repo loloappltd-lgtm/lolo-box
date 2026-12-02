@@ -6,6 +6,7 @@
 // Children's kingdoms are protected: nothing is destroyed (buildings, castle, levels, achievements, soldiers all stay),
 // loot is at most 10% of each resource with a small cap, and a shield follows every attack.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const armsPw = require('./arms-pw.js'); // weapon upgrades (Dec 2026)
 
 const RULES = {
   band: { low: 0.6, high: 1.6, flat: 120 },        // a target's power must be within 60%–160% of yours (or ±120 for small kingdoms)
@@ -29,7 +30,7 @@ module.exports = function raids({ DATA, load, store, all, pushInbox, summary, si
   const saveB = (b) => { const f = bfile(b.id), tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(b)); fs.renameSync(tmp, f); };
   const R = (p) => (p.raid || (p.raid = { shieldUntil: 0, incoming: [], pairs: {}, active: null, lockedBy: null, winsDay: { d: '', n: 0 }, defDay: { d: '', n: 0 }, log: [] }));
   const day = () => new Date().toISOString().slice(0, 10);
-  const army = (save) => (Array.isArray(save && save.units) ? save.units : []).filter((u) => u && ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult'].includes(u.type)).slice(0, RULES.maxUnits).map((u) => ({ type: u.type, hp: +u.hp || undefined }));
+  const army = (save) => (Array.isArray(save && save.units) ? save.units : []).filter((u) => u && ['swordsman', 'spearman', 'archer', 'cavalry', 'catapult'].includes(u.type)).slice(0, RULES.maxUnits).map((u) => ({ type: u.type, hp: +u.hp || undefined, pw: armsPw(save, u.type) })); // pw: weapon upgrades
   const powerOf = (p) => (p.pub ? p.pub.power : 0);
   const log = (p, item) => { const r = R(p); r.log.unshift({ at: now(), ...item }); r.log = r.log.slice(0, RULES.logKeep); };
   // finish battles nobody finished (closed app, lost connection) as a retreat at the start

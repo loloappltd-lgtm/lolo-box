@@ -637,3 +637,7 @@ body.livewar.lwD #siegeHud .a .bar i{background:#ff4b4b}body.livewar.lwD #siegeH
 #bpop .fst{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:6px 0;border-radius:14px;background:#fff;border:3px solid #ffd23f;box-shadow:0 3px 0 #e2c27a}
 #bpop .fst>i{font-size:30px;font-style:normal;width:44px;text-align:center}#bpop .fst>div{flex:1;display:flex;flex-direction:column;min-width:0}#bpop .fst small{font-size:11.5px;color:#6b5aa8}
 #bpop .fst>span{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}#bpop .fst button{padding:5px 8px;font-size:13px;min-height:34px}
+/* factories (Dec 2026): weapon upgrade cards */
+#bpop .btu .astars{color:#e0a800;font-size:13px;letter-spacing:1px}#ui #bpop .bbar.abar{display:block;flex:none;width:100%;max-width:none;height:9px;border-radius:9px;background:#e2d6ff;overflow:hidden;margin:4px 0 2px}#ui #bpop .bbar.abar i{display:block;height:100%;background:linear-gradient(#a6f07a,#3fb53a)}
+/* the old global ".no" (a round 42px button) must not shrink cards and messages in the windows */
+#bpop .btu.no{width:auto;height:auto;border-radius:16px;background:#fff;color:inherit;font-size:inherit;font-weight:inherit}#bpop .bmsg.no{width:auto;height:auto;border-radius:12px;font-size:inherit}

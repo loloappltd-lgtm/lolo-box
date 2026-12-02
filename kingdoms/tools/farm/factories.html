@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Factories viewer</title>
+<script type="importmap">{"imports":{"three":"../../js/lib/three.module.js"}}</script>
+<style>html,body{margin:0;height:100%;overflow:hidden}</style></head><body>
+<script type="module">
+// The three factories (js/factory3d.js) with the game's light: ?busy=1&v=zoom&view=deg
+import * as THREE from 'three';
+import { FACTORY3D, factoryAnim } from '../../js/factory3d.js';
+const q = new URLSearchParams(location.search), items = (q.get('items') || 'forge,workshop,brickworks').split(',');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#e9d6a3'); sc.add(new THREE.HemisphereLight('#fff6e8', '#8a7a60', 1.6)); const sun = new THREE.DirectionalLight('#ffe7bf', 3.1); sun.position.set(-8, 14, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 }); sun.shadow.bias = -0.0006; sc.add(sun);
+const a = innerWidth / innerHeight, V = +(q.get('v') || 4.6), cam = new THREE.OrthographicCamera(-V * a, V * a, V, -V, 0.1, 200); const d = (+(q.get('view') || 35) * Math.PI) / 180; cam.position.set(Math.sin(d) * 40, 34, Math.cos(d) * 40); cam.lookAt(0, 0.8, 0);
+const list = items.map((type, n) => { const g = new THREE.Group(); g.position.x = (n - (items.length - 1) / 2) * 7; sc.add(g); FACTORY3D[type](g); return g; });
+let t = 0; window.step = (n) => { for (let k = 0; k < n; k++) { t += 1 / 30; for (const g of list) factoryAnim(g.userData.factory, t, q.get('busy') === '1'); } r.render(sc, cam); }; window.step(20); window.__ready = true;
+let tri = 0, calls = 0; sc.traverse((m) => { if (m.isMesh) { calls++; tri += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; } }); window.__info = { tri, calls };
+</script></body></html>

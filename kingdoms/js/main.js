@@ -17,6 +17,7 @@ import { VillagerManager } from './villagers.js';
 import { MISSIONS } from './data/missions.js';
 import { ProgressManager, XP } from './progress.js';
 import { FarmManager, ft } from './farming.js';
+import { ArmsManager } from './arms.js';
 const job = (j) => (j && typeof j === 'object' && typeof j.id === 'string' && isFinite(j.at) && isFinite(j.dur) ? { id: j.id, at: +j.at, dur: +j.dur } : undefined); // a saved farming job
 import { t, L } from './i18n.js';
 import { settings, sfx, music, musicMode } from './audio.js';
@@ -84,19 +85,20 @@ class GameManager {
     if (fresh) this.saver.clear(); let saved = fresh ? null : this.saver.load();
     // online: the newer of this device's save and the cloud save wins (play on any phone)
     if (this.net.canLogin) { await this.net.hello(); if (!fresh && this.net.me) { const cloud = await this.net.pull(); if (cloud && cloud.v === 1 && Array.isArray(cloud.buildings) && (!saved || (+cloud.savedAt || 0) > (+saved.savedAt || 0))) { saved = cloud; this.fromCloud = true; } } }
-    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1, camp: saved.camp, realm: saved.realm, war: saved.war, gems: +saved.gems || 0, gemDay: saved.gemDay || '', farm: saved.farm && typeof saved.farm === 'object' ? { items: Object.assign({}, saved.farm.items) } : undefined } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2, gems: 0, gemDay: '' };
+    this.state = saved ? { res: saved.res, pop: saved.pop, happy: saved.happy, buildings: [], nextId: saved.nextId || 1, missions: saved.missions, stats: saved.stats, xp: saved.xp || 0, level: saved.level || 1, ach: saved.ach || [], nextUnitId: saved.nextUnitId || 1, armyV: saved.armyV || 1, camp: saved.camp, realm: saved.realm, war: saved.war, gems: +saved.gems || 0, gemDay: saved.gemDay || '', farm: saved.farm && typeof saved.farm === 'object' ? { items: Object.assign({}, saved.farm.items) } : undefined, arms: saved.arms && typeof saved.arms === 'object' ? Object.assign({}, saved.arms) : {} } : { res: Object.assign({}, START.res), pop: START.pop, happy: START.happy, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2, gems: 0, gemDay: '' };
     if (!this.state.missions) this.state.missions = { claimed: [] }; if (!this.state.stats) this.state.stats = { moves: 0 }; for (const k of ['built', 'foodMade', 'woodMade', 'missionsDone', 'wins', 'maxPop']) if (this.state.stats[k] == null) this.state.stats[k] = 0;
     this.progress = new ProgressManager(this.state);
     this.eco = new EconomyManager(this.state); this.pop = new PopulationManager(this.state, this.eco);
     this.bm = new BuildingManager(this.scene, this.world, this.state, this.eco); this.eco.onProduce = (b, k, v) => { this.bm.produced(b, k, v); const st = this.state.stats; if (k === 'food') st.foodMade += v; if (k === 'wood') st.woodMade += v; };
     this.bm.onPop = () => this.progress.add(XP.produce5, 'produce');
-    if (saved) for (const b of saved.buildings) this.bm.add(b.type, b.i, b.j, { uid: b.uid, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, rally: Array.isArray(b.rally) && b.rally.length === 2 ? b.rally.map(Number) : undefined, q: Array.isArray(b.q) ? b.q.filter((x) => x && x.type).map((x) => ({ type: x.type, t: +x.t || 0 })) : undefined, crop: job(b.crop), feed: job(b.feed), make: job(b.make) });
+    if (saved) for (const b of saved.buildings) this.bm.add(b.type, b.i, b.j, { uid: b.uid, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, rally: Array.isArray(b.rally) && b.rally.length === 2 ? b.rally.map(Number) : undefined, q: Array.isArray(b.q) ? b.q.filter((x) => x && x.type).map((x) => ({ type: x.type, t: +x.t || 0 })) : undefined, crop: job(b.crop), feed: job(b.feed), make: job(b.make), res: job(b.res) });
     else { const [ci, cj] = this.world.CASTLE; this.bm.add('castle', ci, cj, { progress: 1 }); }
     this.farm = new FarmManager(this); if (saved && this.farm.isNew && saved.buildings.some((b) => b.type === 'farm')) setTimeout(() => this.ui && this.ui.toast(ft('intro')), 2500); // farming: older kingdoms learn that farms are planted now
     this.castle = this.state.buildings.find((b) => b.type === 'castle');
     setTimeout(() => this.rallyFlags && this.rallyFlags(), 0);
     this.army = new ArmyManager(this.scene, this.world, this.state);
     try { await this.army.ready; } catch (e) { console.warn('units failed', e); }
+    this.arms = new ArmsManager(this); // weapon upgrades + the wall tool (needs the army)
     this.combat = new CombatSystem(this.scene, this.army); this.army.home = this.gate(); this.army.homeFn = () => this.reviveSpot(); this.army.reviveHp = REVIVE_HP;
     this.vill = new VillagerManager(this.scene, this.world, this.state, this.bm, this.army); this.vill.ready.catch((e) => console.warn('villagers failed', e));
     if (saved && saved.units) { this.army.restore(saved.units); for (const s of saved.units) { const u = this.army.units.find((o) => o.uid === s.uid); if (!u) continue; if (s.st === 'move' && s.g) this.army.moveGroup([u], s.g[0], s.g[1]); else if (s.st === 'defend') { this.combat.order([u], 'defend'); if (s.post) u.order.post = s.post; } } }
@@ -328,7 +330,7 @@ class GameManager {
   // battle music while your soldiers fight (and 6 s after), raid drums in a kingdom raid, else the kingdom tune
   musicCheck() { const A = this.army; if (!A) return; const on = (u) => u.state !== 'dead' && u.target && u.target.state !== 'dead' && u.target.hp > 0, fight = A.units.some(on) || A.foes.some((f) => on(f) && f.target.team === 'player'); if (fight) this.fightT = 6; else this.fightT = Math.max(0, (this.fightT || 0) - 1); musicMode(this.raid ? 'raid' : this.fightT > 0 ? 'battle' : 'home'); }
   toMenu() { this.save(); music(false); location.reload(); }
-  save() { if (!this.playing || this.foreign) return; const s = this.state, data = ({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, realm: s.realm, war: s.war, gems: s.gems || 0, gemDay: s.gemDay || '', buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, rally: b.rally || undefined, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined, crop: b.crop || undefined, feed: b.feed || undefined, make: b.make || undefined })), farm: s.farm, units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); this.saver.save(data); this.net.push(data, this.leaving); }
+  save() { if (!this.playing || this.foreign) return; const s = this.state, data = ({ res: s.res, pop: s.pop, happy: s.happy, nextId: s.nextId, nextUnitId: s.nextUnitId, armyV: s.armyV, camp: s.camp, realm: s.realm, war: s.war, gems: s.gems || 0, gemDay: s.gemDay || '', buildings: s.buildings.map((b) => ({ uid: b.uid, type: b.type, i: b.i, j: b.j, level: b.level, progress: b.progress, hp: b.hp, up: b.up || 0, rally: b.rally || undefined, q: b.q && b.q.length ? b.q.map((x) => ({ type: x.type, t: +x.t.toFixed(1) })) : undefined, crop: b.crop || undefined, feed: b.feed || undefined, make: b.make || undefined, res: b.res || undefined })), farm: s.farm, arms: s.arms, units: this.army.serialize(), missions: s.missions, stats: s.stats, xp: s.xp, level: s.level, ach: s.ach, cam: { x: this.cam.want.x, z: this.cam.want.z, zoom: this.cam.wantZoom } }); this.saver.save(data); this.net.push(data, this.leaving); }
   // ---------- loop ----------
   // phones that still struggle: step the picture down automatically (high → light, then a lower resolution). Display only.
   perfCheck(now) {
@@ -345,7 +347,7 @@ class GameManager {
     else if (this.playing && this.raid) { this.raid.update(dt); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.2) { this.uiT = 0; this.ui.raidHudUpdate(); } if (this.raid.done && !this.raidSent) this.finishRaid(false); } // raid: the battle view
     else if (this.playing && this.foreign) { this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.5) { this.uiT = 0; if (document.querySelector('#mini.on')) this.ui.drawMap(); } } // visiting: only animation (+ the mini map)
     else if (this.playing) {
-      this.eco.tick(dt); this.pop.tick(dt); if (this.farm) this.farm.tick(dt);
+      this.eco.tick(dt); this.pop.tick(dt); if (this.farm) this.farm.tick(dt); if (this.arms) this.arms.tick(dt);
       for (const b of this.bm.tick(dt, this.t, this.cam.cam)) { this.ui.toast(b.upgraded ? t('upgraded', { n: L(BUILDINGS[b.type]), l: b.level + 1 }) : t('built', { n: L(BUILDINGS[b.type]) })); sfx('done'); voice('built'); if (b.upgraded) this.progress.add(XP.upgrade, 'upgrade'); else { this.state.stats.built++; this.progress.add(XP.build + XP.perSize * BUILDINGS[b.type].size, 'build'); } }
       this.state.stats.maxPop = Math.max(this.state.stats.maxPop, this.state.pop);
       if ((this.achT = (this.achT || 0) + dt) > 1) { this.achT = 0; this.progress.checkAchievements(this); }
