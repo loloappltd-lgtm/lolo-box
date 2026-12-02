@@ -33,7 +33,12 @@ if [ ! -s "$ENVF" ]; then
   S=""
   if [ -n "${JWT_FROM:-}" ]; then # copy it straight from the backend's .env (never shown): JWT_FROM=<the variable name>
     for f in $(find /home/backend -maxdepth 3 -name '.env*' -type f 2>/dev/null); do V="$(grep -m1 -E "^${JWT_FROM}=" "$f" | cut -d= -f2- | sed -E 's/^["'\'']//; s/["'\'']\s*$//; s/\r$//' || true)"; if [ -n "$V" ]; then S="$V"; echo "taken from $f ($JWT_FROM, not shown)"; break; fi; done; unset V
-    [ -n "$S" ] || echo "did not find $JWT_FROM in the backend .env files"
+    if [ -z "$S" ]; then # no .env: the backend gets its settings from pm2 — read them from the running "backend" process
+      for pid in $(pm2 pid backend 2>/dev/null) $(pgrep -f /home/backend 2>/dev/null); do [ -r "/proc/$pid/environ" ] || continue
+        V="$(tr '\0' '\n' < "/proc/$pid/environ" | grep -m1 -E "^${JWT_FROM}=" | cut -d= -f2- || true)"; if [ -n "$V" ]; then S="$V"; echo "taken from the running backend (pid $pid, $JWT_FROM, not shown)"; break; fi; done; unset V
+    fi
+    if [ -z "$S" ] && [ -n "$(pm2 pid backend 2>/dev/null | head -1)" ]; then P="$(pm2 pid backend | head -1)"; echo "  names the running backend has: $(tr '\0' '\n' < /proc/$P/environ | grep -oE '^[A-Z_]*(JWT|SECRET)[A-Z_]*' | tr '\n' ' ')"; fi
+    [ -n "$S" ] || echo "did not find $JWT_FROM in the backend settings"
   fi
   [ -n "$S" ] || read -rs -p "Paste LOLO_JWT_SECRET (it is not shown): " S; echo
   [ -n "$S" ] || { echo "no secret given, stopping"; exit 1; }
