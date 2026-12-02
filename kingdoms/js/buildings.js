@@ -52,6 +52,7 @@ export class BuildingManager {
       packLoad('dwarf_priest').then((gl) => { const R = rigged(gl, { height: 1.3, front: ['LeftFoot', 'LeftToeBase'] }); R.g.position.set(0.5, 0, 2.7); g.add(R.g); g.userData.healer = R; }).catch(() => {}); // the healer: a dwarf priest at the door
       const ring = new THREE.Mesh(new THREE.RingGeometry(d.heal.radius - 0.35, d.heal.radius, 48), new THREE.MeshBasicMaterial({ color: '#ff8ac4', transparent: true, opacity: 0.35, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring); }
     this.root.add(g); this.view.set(b.uid, { g, sc, bar, fg, lv, pbar, pfg, heart }); this.decorLevel(b); this.apply(b);
+    if (this.onMesh) this.onMesh(b, this.view.get(b.uid)); // farming (js/farming.js): crops, cows, ready bubbles
   }
   decorLevel(b) { const v = this.view.get(b.uid); v.lv.clear(); for (let k = 1; k < b.level; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#ffb800', emissiveIntensity: 0.5 })); s.position.set(-0.5 + (k - 1) * 1, BUILDINGS[b.type].size * T * 0.7 + 0.4, 0); s.scale.z = 0.4; v.lv.add(s); } }
   apply(b) { const v = this.view.get(b.uid); if (!v) return; const p = b.up ? b.up : b.progress; const st = v.g.userData.stages; if (st) { const k = Math.min(2, Math.floor(b.progress * 3)); st.forEach((s, n) => (s.visible = n === k)); } v.fg.scale.x = Math.max(0.01, p); v.fg.position.x = -1.15 * (1 - p); }
@@ -70,6 +71,7 @@ export class BuildingManager {
       if (v && v.g.userData.anim) v.g.userData.anim(t); // the Royal Castle: gate, torches, banners, windows
       if (v && v.g.userData.flags) v.g.userData.flags.forEach((f, n) => { f.rotation.y = f.userData.ry + Math.sin(t * 2.6 + n * 1.3) * 0.28; f.rotation.z = Math.sin(t * 3.1 + n) * 0.04; });
       if (v && b.progress >= 1) { const iu = v.g.userData.inner && v.g.userData.inner.userData; if (iu && iu.spin) iu.spin.rotation.z = t * 0.35; if (iu && iu.spin2) iu.spin2.rotation.y = t * 0.9; if (iu && iu.spin) for (const c of iu.spin.children) if (c.userData.cab) c.rotation.z = -t * 0.35; } // fun park rides turn
+      if (v && this.onFrame) this.onFrame(b, v, t, cam);
       if (v && b.type === 'farm' && b.progress >= 1) { const rows = v.g.userData.inner.userData.crops; if (rows) { const grow = 0.3 + ((t * 0.08 * (b.workers || 0) / 2 + b.uid * 0.37) % 1) * 0.9; rows.forEach((r) => (r.scale.y = grow)); } }
     }
     this.pops = (this.pops || []).filter((p) => { p.t += dt; p.s.position.y = p.y + p.t * 1.6; p.s.material.opacity = Math.min(1, 2.2 - p.t * 1.4); if (p.t > 1.5) { this.root.remove(p.s); p.s.material.map.dispose(); p.s.material.dispose(); return false; } return true; });

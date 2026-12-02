@@ -13,6 +13,7 @@ import { portrait } from './portraits.js';
 import { rt } from './rally-text.js';
 import { thumb } from './thumbs.js';
 import { sfx } from './audio.js';
+import { farmKind, ft, PRODUCTS, PRODUCT_ORDER, CROPS, CROP_ORDER, clock, pn } from './farming.js';
 
 const TX = {
   ar: { info: 'معلومات', improve: 'تحسين', train: 'تدريب', gather: 'تجميع', cancel: 'إلغاء', upgrade: 'ترقية', lv: 'مستوى {l}', hp: 'الصحة: {a}/{b}', building: '🏗️ بيتبني… {p}%', upgrading: '⬆️ بيتطور… {p}%', max: '⭐ أعلى مستوى', more: 'تفاصيل أكتر',
@@ -48,6 +49,7 @@ export class BuildingPanel {
     if (d.shoot) out.push(en ? `🏹 Shoots enemies up to ${d.shoot.range} m away` : `🏹 بيضرب الأعداء لحد ${d.shoot.range} متر`);
     if (d.produces) { const k = Object.keys(d.produces)[0], r = RESOURCES.find((x) => x.id === k); out.push(t('info_prod', { i: r.i, n: (d.produces[k] * m * 60).toFixed(0), r: L(r) })); }
     if (d.armyCap) out.push(bt('cap', { n: d.armyCap.base + d.armyCap.perLevel * (level - 1) }));
+    if (this.g.farm && farmKind(b.type)) out.push(...this.g.farm.rows(b, level)); // farming
     return out;
   }
   upWhy(b) {
@@ -62,11 +64,11 @@ export class BuildingPanel {
     const status = b.progress < 1 ? bt('building', { p: Math.round(b.progress * 100) }) : b.up ? bt('upgrading', { p: Math.round(b.up * 100) }) : '';
     const hp = Math.max(0, Math.round(b.hp)), hpPct = Math.max(0, Math.min(100, (b.hp / d.hp) * 100));
     const units = d.trains ? `<div class="bu">${UNIT_ORDER.filter((k) => isReady(k)).slice(0, 3).map((k) => `<button class="bun" data-a="train" title="${L(UNITS[k])}"><img src="${portrait(k)}" alt=""></button>`).join('')}</div>` : '';
-    const can = !look && b.level < d.maxLevel, qn = (b.q || []).length;
-    const acts = [['info', 'ℹ️', bt('info')], ...(look ? [] : [['improve', '⬆️', bt('improve')]]), ...(d.trains && !look ? [['train', '⚔️', bt('train') + (qn ? ` <em>${qn}</em>` : '')]] : []), ...(d.trains && !look ? [['gather', '👥', bt('gather')]] : []), ['cancel', '✖️', bt('cancel')]];
+    const can = !look && b.level < d.maxLevel, qn = (b.q || []).length, F = !look && g.farm && farmKind(b.type) ? g.farm : null, fa = F && F.action(b), fst = F && b.progress >= 1 && !b.up ? F.status(b) : null; // farming
+    const acts = [['info', 'ℹ️', bt('info')], ...(look ? [] : [['improve', '⬆️', bt('improve')]]), ...(d.trains && !look ? [['train', '⚔️', bt('train') + (qn ? ` <em>${qn}</em>` : '')]] : []), ...(d.trains && !look ? [['gather', '👥', bt('gather')]] : []), ...(fa ? [fa] : []), ...(F ? [['fstore', '🏚️', ft('store')]] : []), ['cancel', '✖️', bt('cancel')]];
     const html = `<div class="bp"><div class="bpic">${pic ? `<img src="${pic}" alt="" draggable="false">` : `<i>${d.i}</i>`}</div>
       <div class="bmain"><h3><i class="bsh">🛡️</i>${L(d)} · ${bt('lv', { l: b.level })}</h3><p>${b.type === 'barracks' ? bt('s_barracks') : short(d)}</p>
-        ${status ? `<div class="bst"><span class="bbar"><i style="width:${Math.round((b.progress < 1 ? b.progress : b.up) * 100)}%"></i></span>${status}</div>` : `<div class="bhp"><b>❤️</b>${bt('hp', { a: hp, b: d.hp })}<span class="bbar hp"><i style="width:${hpPct}%"></i></span></div>`}</div>
+        ${!status && fst && fst.state ? `<div class="bst farm"><span class="bbar"><i style="width:${Math.round((fst.state === 'empty' ? 0 : fst.k) * 100)}%"></i></span>${F.line(b)}</div>` : status ? `<div class="bst"><span class="bbar"><i style="width:${Math.round((b.progress < 1 ? b.progress : b.up) * 100)}%"></i></span>${status}</div>` : `<div class="bhp"><b>❤️</b>${bt('hp', { a: hp, b: d.hp })}<span class="bbar hp"><i style="width:${hpPct}%"></i></span></div>`}</div>
       ${units}${can ? `<button class="bup" data-a="improve" ${this.upWhy(b) ? 'data-no="1"' : ''}><b>⬆️</b><span>${bt('upgrade')}</span></button>` : b.level >= d.maxLevel ? `<div class="bmax">${bt('max')}</div>` : ''}</div>
       <div class="bacts">${acts.map(([a, i, s]) => `<button data-a="${a}"><i>${i}</i><span>${s}</span></button>`).join('')}</div>`;
     const el = document.getElementById('info'); if (!soft || html !== this.lastHtml) { this.lastHtml = html; el.innerHTML = html; el.onclick = (ev) => { const x = ev.target.closest('[data-a]'); if (x) this.act(x.dataset.a, b); }; }
@@ -75,6 +77,7 @@ export class BuildingPanel {
   act(a, b) {
     sfx('click');
     if (a === 'cancel') { this.ui.closeInfo(); return; }
+    if (a === 'fharvest' || a === 'ffeed' || a === 'fmake') { this.farmDo(a, b); return; } // farming: one tap, no window
     this.pop = a; this.popFor = b; this.want = {}; this.renderPop(b);
   }
   open(b) { this.lastHtml = ''; this.glow(b); this.gate(b); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 320); setTimeout(() => this.ui.hudFit && this.ui.hudFit(), 900); } // the right column folds above the panel
@@ -105,11 +108,21 @@ export class BuildingPanel {
           <div class="bstep"><button data-m="${k}" ${n <= (max ? 1 : 0) ? 'disabled' : ''}>−</button><b>${n}</b><button data-p="${k}" ${n >= max ? 'disabled' : ''}>+</button></div>${w && !max ? `<em>${w}</em>` : `<button class="ok" data-tr="${k}" ${!n ? 'disabled' : ''}>${bt('trGo')}</button>`}</div>`; }).join('');
       const qs = q.length ? q.map((x, k) => `<button class="bqi" data-un="${k}" title="✕"><img src="${portrait(x.type)}" alt=""><i></i><s>✕</s></button>`).join('') : `<small>${bt('trEmpty')}</small>`;
       h = card(bt('trTitle'), `<p class="bsub">${bt('trArmy', { a: T.size() + T.queued(), b: T.cap() })}</p><div class="btrain">${cards}</div><h4>${bt('trQueue')}</h4><div class="bq">${qs}</div>`);
+    } else if (this.pop === 'plant' || this.pop === 'fstore') { h = card(this.pop === 'plant' ? ft('plTitle') : ft('stTitle'), this.pop === 'plant' ? this.plantHtml(b) : this.storeHtml());
     } else if (this.pop === 'gather') {
       h = card(bt('gaTitle'), `<p>${bt('gaTxt')}</p><p class="bsub">${b.rally ? bt('gaOn') : bt('gaNone')}</p><div class="bcol"><button class="ok" data-ga="set">${bt('gaSet')}</button>${b.rally ? `<button class="ok" data-ga="go">${bt('gaGo')}</button><button class="ghost" data-ga="off">${bt('gaOff')}</button>` : ''}</div>`);
     }
     e.innerHTML = h; e.classList.add('on'); if (this.pop === 'train') this.trainProgress(b);
   }
+  // ---------- farming (js/farming.js): plant window, farm store window, one-tap actions ----------
+  farmDo(a, b) { const g = this.g, F = g.farm; if (a === 'fharvest') { const r = F.collect(b); if (r.why) { g.ui.toast(r.why); sfx('error'); if (r.full) { this.pop = 'fstore'; this.popFor = b; this.renderPop(b); } return; } sfx('coin'); g.progress.add(2, 'produce'); }
+    else { const why = a === 'ffeed' ? F.feed(b) : F.make(b); if (why) { g.ui.toast(why); sfx('error'); return; } g.ui.toast(ft(a === 'ffeed' ? 'fed' : 'made')); sfx('build'); }
+    this.lastHtml = ''; this.render(b); g.ui.update(); g.save(); }
+  plantHtml(b) { const m = levelMul(b.level), F = this.g.farm, slow = F.slow(b);
+    return `<div class="btrain fcrops">${CROP_ORDER.map((id) => { const c = CROPS[id], P = PRODUCTS[id]; return `<div class="btu"><i class="fbig">${P.i}</i><b>${pn(id)}</b><small>${ft('plTime', { t: clock(c.time * slow) })}</small><small>${ft('plGets', { n: Math.round(c.yield * m) })} ${P.i}</small><button class="ok" data-fp="${id}">${ft('plGo')}</button></div>`; }).join('')}</div>`; }
+  storeHtml() { const F = this.g.farm, it = F.items, have = PRODUCT_ORDER.filter((id) => (it[id] || 0) > 0);
+    const rows = have.map((id) => { const P = PRODUCTS[id], n = it[id]; return `<div class="fst"><i>${P.i}</i><div><b>${pn(id)} × ${n}</b><small>${ft('each', { g: P.gold, f: P.food })}</small></div><span><button class="ok" data-fs="${id}:1">${ft('sell1')}</button><button class="ok" data-fs="${id}:all">${ft('sellAll')}</button><button class="ghost" data-fe="${id}:${Math.min(n, 10)}">🍞 ${ft('eat')}</button></span></div>`; }).join('');
+    const tot = F.total(), cap = F.cap(); return `<p class="bsub">${ft('stCap', { a: tot, b: cap })}</p><span class="bbar fcap"><i style="width:${Math.min(100, (tot / cap) * 100)}%"></i></span><p class="bsub">${ft('stHint')}</p>${rows || `<p class="bmsg">${ft('stEmpty')}</p>`}`; }
   // how many of a unit can be trained right now (queue room, army room and resources) — the same rules as Training.why
   maxTrain(b, k) {
     const T = this.g.train, u = UNITS[k], d = BUILDINGS.barracks; if (!u || !isReady(k) || b.progress < 1) return 0;
@@ -123,6 +136,8 @@ export class BuildingPanel {
     if (d.p || d.m) { const k = d.p || d.m; this.want[k] = Math.max(0, Math.min(this.maxTrain(b, k), (this.want[k] || 0) + (d.p ? 1 : -1))); sfx('click'); this.renderPop(b); return; }
     if (d.tr) { const k = d.tr, n = this.want[k] || 0; let done = 0; for (let i = 0; i < n; i++) { if (!g.train.train(b, k)) break; done++; } if (done) { g.ui.toast(bt('trOk', { n: done, u: L(UNITS[k]) })); g.save(); } this.want[k] = null; this.renderPop(b); this.lastHtml = ''; this.render(b); g.ui.update(); return; }
     if (d.un) { g.train.cancel(b, +d.un); this.renderPop(b); g.ui.update(); return; }
+    if (d.fp) { const why = g.farm.plant(b, d.fp); if (why) { g.ui.toast(why); sfx('error'); return; } g.ui.toast(ft('planted', { n: pn(d.fp) })); sfx('build'); this.pop = null; this.renderPop(b); this.lastHtml = ''; this.render(b); g.save(); return; }
+    if (d.fs || d.fe) { const [id, n0] = (d.fs || d.fe).split(':'), n = n0 === 'all' ? g.farm.items[id] || 0 : +n0; if (d.fs) { const gold = g.farm.sell(id, n); if (gold) { g.ui.toast(ft('stSold', { n, p: pn(id), g: gold })); sfx('coin'); } } else { const k = g.farm.eat(id, n); if (k) { g.ui.toast(ft('stAte', { n: k, p: pn(id), f: k * PRODUCTS[id].food })); sfx('coin'); } else { g.ui.toast(ft('foodFull')); sfx('error'); } } this.renderPop(b); g.ui.update(); g.save(); return; }
     if (d.ga === 'set') { g.pickRally = b; this.ui.closeInfo(); g.ui.toast(rt('rallyHow')); sfx('click'); return; }
     if (d.ga === 'go') { if (!g.army.units.length) { g.ui.toast(bt('gaNoArmy')); sfx('error'); return; } g.army.sel && g.army.sel.clear && g.army.sel.clear(); g.toRally(); g.ui.toast(bt('gaSent')); this.ui.closeInfo(); return; }
     if (d.ga === 'off') { b.rally = undefined; g.rallyFlags(); g.save(); this.renderPop(b); sfx('click'); }

@@ -14,9 +14,9 @@ export const BUILDINGS = {
     desc: 'كل بيت بيسكّن 6 أفراد زيادة. السكان بيشتغلوا في المزارع والحطابين.',
   },
   farm: {
-    id: 'farm', descEn: 'Grows food for the kingdom. Must be built on green land by the oasis.', lvl: 1, n: 'مزرعة', en: 'Farm', i: '🌾', size: 3, hp: 250, cost: { wood: 25 }, time: 10,
-    workers: 2, produces: { food: 0.5 }, maxLevel: 3, ground: ['grass'],
-    desc: 'بتطلع أكل للمملكة. لازم تتبني على أرض خضرا جنب الواحة.',
+    id: 'farm', descEn: 'A field: plant wheat, tomatoes or vegetables, wait until they are ripe, then tap to harvest. Must be built on green land by the oasis.', lvl: 1, n: 'مزرعة', en: 'Farm', i: '🌾', size: 3, hp: 250, cost: { wood: 25 }, time: 10,
+    workers: 2, field: true, maxLevel: 3, ground: ['grass'], /* farming (Dec 2026): no food by itself any more — plant and harvest (js/farming.js) */
+    desc: 'حقل: ازرع قمح أو طماطم أو خضار، استنى لما يستوي، ودوس عليه تحصده. لازم يتبني على أرض خضرا جنب الواحة.',
   },
   warehouse: {
     id: 'warehouse', descEn: 'Adds 200 storage for every resource.', lvl: 2, n: 'مخزن', en: 'Warehouse', i: '📦', size: 3, hp: 500, cost: { wood: 30, stone: 10 }, time: 12,
@@ -45,6 +45,13 @@ export const BUILDINGS = {
     maxLevel: 3, ground: ['sand', 'grass', 'gravel'], trains: true, queueMax: 5, armyCap: { base: 14, perLevel: 6 },
     desc: 'بتدرّب جنود جداد. اضغط عليها واختار الجندي، ولما يخلص بيطلع من الباب وينضم لجيشك. كل ما تطورها جيشك يكبر أكتر.',
   },
+  // ---- farming (Dec 2026): cows, Roumy cheese and the farm store (js/farming.js) ----
+  cowbarn: { id: 'cowbarn', descEn: 'A cow barn: feed the cows wheat, then milk them.', lvl: 2, n: 'حظيرة أبقار', en: 'Cow barn', i: '🐄', size: 3, hp: 350, cost: { wood: 40, stone: 10, gold: 10 }, time: 14,
+    workers: 2, cows: true, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'حظيرة أبقار: أكّل البقر قمح، وبعدها احلبهم وخد اللبن.' },
+  dairy: { id: 'dairy', descEn: 'A cheese dairy: turns milk into Roumy cheese.', lvl: 2, n: 'مصنع الجبن الرومي', en: 'Cheese dairy', i: '🧀', size: 2, hp: 300, cost: { wood: 35, stone: 15 }, time: 14,
+    workers: 2, dairy: true, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مصنع الجبن الرومي: بيحوّل اللبن لجبن رومي.' },
+  barn: { id: 'barn', descEn: 'The farm store: keeps the harvest. Sell it for gold or turn it into food.', lvl: 1, n: 'مخزن المزرعة', en: 'Farm store', i: '🏚️', size: 3, hp: 400, cost: { wood: 30 }, time: 10,
+    farmStore: 100, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مخزن المزرعة: بيشيل المحصول. تقدر تبيعه بدهب أو تحوّله أكل للمملكة.' },
   // ---- city: food, fun and faith (raise happiness and feed the people) ----
   granary: { id: 'granary', descEn: 'A food store: holds 400 more food (food only).', lvl: 2, n: 'مخزن أكل', en: 'Granary', i: '🧺', size: 3, hp: 450, cost: { wood: 35, stone: 10 }, time: 12,
     foodStore: 400, maxLevel: 3, ground: ['sand', 'grass', 'gravel'], desc: 'مخزن للأكل بس: بيشيل 400 أكل زيادة.' },
@@ -69,7 +76,7 @@ export const BUILDINGS = {
 // build menu: categories in order; `soon` entries are shown locked until their phase is built
 export const BUILD_CATS = [
   { id: 'homes', n: 'منازل', en: 'Homes', i: '🏠', items: ['house'] },
-  { id: 'farms', n: 'مزارع', en: 'Farms', i: '🌾', items: ['farm', 'bakery', 'butcher'] },
+  { id: 'farms', n: 'مزارع', en: 'Farms', i: '🌾', items: ['farm', 'barn', 'cowbarn', 'dairy', 'bakery', 'butcher'] },
   { id: 'city', n: 'المدينة', en: 'City', i: '🕌', items: ['mosque', 'funpark'] },
   { id: 'industry', n: 'مصانع', en: 'Industry', i: '🏭', items: ['woodcutter', 'iron_mine'], soon: [['🪨', 'محجر', 'Quarry'], ['🪙', 'منجم دهب', 'Gold mine']] },
   { id: 'storage', n: 'مخازن', en: 'Storage', i: '📦', items: ['warehouse', 'granary'] },

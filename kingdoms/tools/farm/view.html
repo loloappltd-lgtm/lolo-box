@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Farm viewer</title>
+<script type="importmap">{"imports":{"three":"../../js/lib/three.module.js"}}</script>
+<style>html,body{margin:0;height:100%;background:#7cc44a;overflow:hidden}</style></head><body>
+<script type="module">
+// Farming models (js/farm3d.js) with the game's light: ?items=farm:wheat:0.5,cowbarn:eating,dairy:ready,barn&v=zoom&view=deg
+import * as THREE from 'three';
+import { FARM3D, cropBed, cowsAnim, dairyAnim, bubble } from '../../js/farm3d.js';
+const q = new URLSearchParams(location.search), items = (q.get('items') || 'farm:wheat:1,cowbarn:eating,dairy:ready,barn').split(',');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#e9d6a3'); sc.add(new THREE.HemisphereLight('#fff6e8', '#8a7a60', 1.6)); const sun = new THREE.DirectionalLight('#ffe7bf', 3.1); sun.position.set(-8, 14, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 }); sun.shadow.bias = -0.0006; sc.add(sun);
+const a = innerWidth / innerHeight, V = +(q.get('v') || 5), cam = new THREE.OrthographicCamera(-V * a, V * a, V, -V, 0.1, 200); const d = (+(q.get('view') || 35) * Math.PI) / 180; cam.position.set(Math.sin(d) * 40, 34, Math.cos(d) * 40); cam.lookAt(0, 0.6, 0);
+const list = [], gap = +(q.get('gap') || 7);
+items.forEach((it, n) => { const [type, a1, a2] = it.split(':'); const g = new THREE.Group(); g.position.x = (n - (items.length - 1) / 2) * gap; sc.add(g); FARM3D[type](g); const fu = g.userData.farm;
+  if (type === 'farm' && a1) { const bed = cropBed(g); bed.set(a1, +(a2 || 1)); if (+(a2 || 1) >= 1 && q.get('bubble') !== '0') { const b = bubble({ wheat: '🌾', tomato: '🍅', veg: '🥬' }[a1]); b.position.set(0, 3.2, 0); g.add(b); } }
+  list.push({ type, g, fu, st: a1 }); });
+let t = 0; const loop = () => { t += 1 / 30; for (const o of list) { if (o.type === 'cowbarn') cowsAnim(o.fu, t, o.st); if (o.type === 'dairy') dairyAnim(o.fu, t, o.st); } r.render(sc, cam); };
+window.step = (n) => { for (let k = 0; k < n; k++) loop(); }; window.step(60); window.__ready = true;
+let tri = 0, calls = 0; sc.traverse((m) => { if (m.isMesh) { calls++; tri += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); } }); window.__info = { tri, calls };
+</script></body></html>

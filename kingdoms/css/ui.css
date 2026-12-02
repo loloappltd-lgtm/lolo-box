@@ -630,3 +630,10 @@ body.livewar.lwD #siegeHud .a .bar i{background:#ff4b4b}body.livewar.lwD #siegeH
 #bminfo .blist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}#bminfo .blist li{padding:4px 8px;border-radius:10px;background:#f6f1ff}
 #bminfo .bcost{display:flex;flex-wrap:wrap;gap:6px}#bminfo .bc{display:inline-flex;align-items:center;gap:3px;background:#f6f1ff;border-radius:99px;padding:2px 8px;font-weight:900}#bminfo .bc i{font-style:normal}#bminfo .bc .rico{width:20px!important;height:20px!important}#bminfo .bc.no b{color:#d92d2d}
 #ui.hud2 #menu .bmill{max-width:30%}
+/* farming (Dec 2026): plant window, farm store, growth line in the building panel */
+#ui.hud2 .bst.farm .bbar i{background:linear-gradient(#a6f07a,#3fb53a)}
+#bpop .fcrops .fbig{display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:radial-gradient(circle at 50% 35%,#f4ffe8,#bfe89a);font-size:34px;font-style:normal}
+#ui #bpop .bbar.fcap{display:block;flex:none;max-width:none;height:10px;border-radius:9px;background:#e2d6ff;overflow:hidden;margin:2px 0 6px}#ui #bpop .bbar.fcap i{display:block;height:100%}#ui #bpop .bbar.fcap i{background:linear-gradient(#a6f07a,#3fb53a)}
+#bpop .fst{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:6px 0;border-radius:14px;background:#fff;border:3px solid #ffd23f;box-shadow:0 3px 0 #e2c27a}
+#bpop .fst>i{font-size:30px;font-style:normal;width:44px;text-align:center}#bpop .fst>div{flex:1;display:flex;flex-direction:column;min-width:0}#bpop .fst small{font-size:11.5px;color:#6b5aa8}
+#bpop .fst>span{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}#bpop .fst button{padding:5px 8px;font-size:13px;min-height:34px}

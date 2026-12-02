@@ -71,7 +71,7 @@
       "fit": {
         "w": 6.2
       },
-      "fallback": "compose:farm (KayKit grain field)",
+      "fallback": "js/farm3d.js field (crops grow on it); was compose:farm (KayKit grain field)",
       "status": "placeholder"
     },
     "building.warehouse": {
