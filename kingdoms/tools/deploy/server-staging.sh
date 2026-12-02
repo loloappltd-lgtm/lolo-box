@@ -22,6 +22,7 @@ NODE="$(command -v node)"
 
 # --- 1. code ---
 mkdir -p "$APP.new"; rm -rf "$APP.new"/*; cp -r kingdoms/server kingdoms/js "$APP.new/"
+echo '{ "type": "module" }' > "$APP.new/js/package.json" # the shared game files are ES modules (older Node needs this to load them)
 rm -rf "$APP.old"; [ -d "$APP" ] && mv "$APP" "$APP.old"; mv "$APP.new" "$APP"
 mkdir -p "$DATA"; chmod 700 "$DATA"
 echo "code $VER -> $APP"
@@ -64,7 +65,7 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload; systemctl enable -q $SVC; systemctl restart $SVC; sleep 2
-if systemctl is-active -q $SVC; then echo "service $SVC is running on 127.0.0.1:$PORT"; else echo "service failed:"; systemctl status $SVC --no-pager -l 2>&1 | tail -n 8; journalctl -u $SVC -n 20 --no-pager 2>/dev/null || true; echo "--- running it by hand for 5 s to see the error (the secret is not printed):"; ( set -a; . "$ENVF"; set +a; cd "$APP/server"; timeout 5 "$NODE" server.js 2>&1 | tail -n 15 ) || true; exit 1; fi
+if systemctl is-active -q $SVC; then echo "service $SVC is running on 127.0.0.1:$PORT"; else echo "service failed:"; { systemctl status $SVC --no-pager -l 2>&1 || true; } | tail -n 8; journalctl -u $SVC -n 20 --no-pager 2>/dev/null || true; echo "--- running it by hand for 5 s to see the error (the secret is not printed):"; ( set -a; . "$ENVF"; set +a; cd "$APP/server"; timeout 5 "$NODE" server.js 2>&1 | tail -n 15 ) || true; exit 1; fi
 CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/me || true)"; echo "check without a login: HTTP $CODE (401 means it works and asks for a login)"
 
 # --- 4. nginx ---
