@@ -11,7 +11,7 @@ VER="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
 mkdir -p "$(dirname "$DST")"
 rm -rf "$DST.new"; mkdir -p "$DST.new"
 cp -r "$SRC/." "$DST.new/"
-rm -rf "$DST.new/tools"                             # dev tools are not published
+rm -rf "$DST.new/tools" "$DST.new/server"            # dev tools and the multiplayer server code are not published (the server runs from /opt, see server-staging.sh)
 # cache-busting + noindex + a visible STAGING badge
 sed -i "s#main.js?v=[0-9a-z]*#main.js?v=$VER#; s#ui.css?v=[0-9a-z]*#ui.css?v=$VER#" "$DST.new/index.html"
 sed -i "s#<title>#<meta name=\"robots\" content=\"noindex,nofollow\"><title>STAGING · #" "$DST.new/index.html"

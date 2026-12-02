@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# LOLO WORLDS — put the multiplayer server (kingdoms/server) on the Lolo server, for STAGING.
+# Run on the server console from the repo root (as root):  bash kingdoms/tools/deploy/server-staging.sh
+# What it does (and nothing else):
+#   1. copies kingdoms/server + kingdoms/js to /opt/lolo-kingdoms (the previous copy is kept as .old)
+#   2. the first time only: asks for LOLO_JWT_SECRET (typed, never shown or printed) and keeps it in
+#      /etc/lolo-kingdoms/env (only root can read it)
+#   3. runs it as the systemd service "lolo-kingdoms" on 127.0.0.1:8790, data in /var/lib/lolo-kingdoms
+#   4. adds  location /kingdoms-api/  to the nginx site of lolofuture.online (buffering off for live battles);
+#      the nginx file is backed up first, checked with `nginx -t`, and put back if the check fails
+# It does not touch the Lolo backend, its database, the app, or the games in /home/backend/public/games.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
+cd "$(dirname "$0")/../../.."   # repo root
+APP=/opt/lolo-kingdoms; DATA=/var/lib/lolo-kingdoms; ENVF=/etc/lolo-kingdoms/env; PORT=8790; SVC=lolo-kingdoms
+VER="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
+
+# --- node 18+ ---
+command -v node >/dev/null || { echo "Node.js is not installed on this server (it needs Node 18 or newer)."; exit 1; }
+NV="$(node -p 'process.versions.node.split(".")[0]')"; [ "$NV" -ge 18 ] || { echo "Node $NV is too old (needs 18+)."; exit 1; }
+NODE="$(command -v node)"
+
+# --- 1. code ---
+mkdir -p "$APP.new"; rm -rf "$APP.new"/*; cp -r kingdoms/server kingdoms/js "$APP.new/"
+rm -rf "$APP.old"; [ -d "$APP" ] && mv "$APP" "$APP.old"; mv "$APP.new" "$APP"
+mkdir -p "$DATA"; chmod 700 "$DATA"
+echo "code $VER -> $APP"
+
+# --- 2. the token secret (first time only) ---
+if [ ! -s "$ENVF" ]; then
+  echo "The game checks the Lolo login token with the same secret the Lolo backend signs it with."
+  for f in /home/backend/.env /home/backend/*/.env; do [ -f "$f" ] && echo "  names in $f that look like it: $(grep -oE '^[A-Z_]*(JWT|TOKEN|SECRET)[A-Z_]*' "$f" | tr '\n' ' ')"; done
+  read -rs -p "Paste LOLO_JWT_SECRET (it is not shown): " S; echo
+  [ -n "$S" ] || { echo "no secret given, stopping"; exit 1; }
+  mkdir -p "$(dirname "$ENVF")"; umask 077; printf 'LOLO_JWT_SECRET=%s\nPORT=%s\nDATA_DIR=%s\n' "$S" "$PORT" "$DATA" > "$ENVF"; unset S; chmod 600 "$ENVF"
+  echo "secret saved in $ENVF (root only)"
+fi
+
+# --- 3. service ---
+cat > /etc/systemd/system/$SVC.service <<EOF
+[Unit]
+Description=LOLO WORLDS multiplayer server (staging)
+After=network.target
+[Service]
+EnvironmentFile=$ENVF
+WorkingDirectory=$APP/server
+ExecStart=$NODE $APP/server/server.js
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload; systemctl enable -q $SVC; systemctl restart $SVC; sleep 2
+if systemctl is-active -q $SVC; then echo "service $SVC is running on 127.0.0.1:$PORT"; else echo "service failed:"; journalctl -u $SVC -n 20 --no-pager; exit 1; fi
+CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/me || true)"; echo "check without a login: HTTP $CODE (401 means it works and asks for a login)"
+
+# --- 4. nginx ---
+SN=/etc/nginx/snippets/lolo-kingdoms-api.conf; mkdir -p /etc/nginx/snippets
+cat > "$SN" <<EOF
+# LOLO WORLDS multiplayer server (kingdoms/tools/deploy/server-staging.sh)
+location /kingdoms-api/ { proxy_pass http://127.0.0.1:$PORT/; proxy_http_version 1.1; proxy_set_header Host \$host; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; proxy_buffering off; proxy_read_timeout 1h; client_max_body_size 2m; }
+EOF
+SITE="$(grep -lE 'server_name[^;]*lolofuture\.online' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null | head -1 || true)"
+[ -n "$SITE" ] || { echo "could not find the nginx site of lolofuture.online — add this line inside its server { } by hand: include $SN;"; exit 0; }
+if grep -q "lolo-kingdoms-api.conf" "$SITE"; then echo "nginx already has /kingdoms-api/"; else
+  BK="/root/nginx-backup-$(date +%F-%H%M%S)-$(basename "$SITE")"; cp -a "$(readlink -f "$SITE")" "$BK"
+  # after every server_name line of lolofuture.online (http and https blocks)
+  sed -i -E "/server_name[^;]*lolofuture\.online[^;]*;/a\\    include $SN;" "$(readlink -f "$SITE")"
+  if nginx -t 2>/dev/null; then systemctl reload nginx; echo "nginx: /kingdoms-api/ added (backup: $BK)"; else cp -a "$BK" "$(readlink -f "$SITE")"; nginx -t; echo "nginx check failed — the old file is back, nothing changed"; exit 1; fi
+fi
+CODE="$(curl -s -o /dev/null -w '%{http_code}' https://lolofuture.online/kingdoms-api/api/me || true)"; echo "check through the site: HTTP $CODE (401 = OK)"
+echo "done: server $VER"
