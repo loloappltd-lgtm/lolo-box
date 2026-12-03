@@ -26,6 +26,8 @@ export const STRIKES = {
   smasher:    { lvl: 12, cd: 32, r: 24, d: 'ضربة قوية جدًا على أقرب عدو', dEn: 'A very strong hit on the nearest enemy' },
   timefreeze: { lvl: 13, cd: 50, r: 0,  d: 'يوقّف كل الأعداء في الخريطة 5 ثواني', dEn: 'Stops every enemy on the map for 5 s' },
 };
+// strikes that also break things: how far from the hit point the enemy camp's tents, racks and barrels fall apart
+const BREAKS = { lightning: 4, smasher: 6, tornado: 9, blackhole: 8 };
 const TXT = { ar: { none: 'مفيش أعداء قريبين من جيشك', wait: 'استنى {s} ثانية', noArmy: 'محتاج جنود', copyNone: 'استخدم ضربة خاصة الأول' }, en: { none: 'No enemies near your army', wait: 'Wait {s} s', noArmy: 'You need soldiers', copyNone: 'Use a special strike first' } };
 const tx = (k, p = {}) => (TXT[lang()] || TXT.ar)[k].replace(/\{(\w+)\}/g, (_, x) => p[x]);
 export const strikesOpen = (level) => WEAPONS.filter((w) => STRIKES[w.id] && STRIKES[w.id].lvl <= level);
@@ -51,22 +53,34 @@ export class Strikes {
     const R = STRIKES[real], foes = real === 'timefreeze' ? this.foesNear(c, 0) : this.foesNear(c, R.r);
     const needFoes = !['shield', 'speed', 'rainbow'].includes(real); if (needFoes && !foes.length) return tx('none');
     const near = (n) => foes.slice().sort((a, b) => Math.hypot(a.g.position.x - c[0], a.g.position.z - c[1]) - Math.hypot(b.g.position.x - c[0], b.g.position.z - c[1])).slice(0, n);
+    let hit = foes; // the soldiers the effect is drawn on
     switch (real) {
       case 'freeze': for (const u of foes) u.frozenT = Math.max(u.frozenT || 0, 4); break;
-      case 'lightning': for (const u of near(3)) this.hurt(u, u.maxHp * 0.35 + 20); sfx('boom'); break;
+      case 'lightning': hit = near(3); for (const u of hit) this.hurt(u, u.maxHp * 0.35 + 20); sfx('boom'); break;
       case 'shield': for (const u of mine) u.shieldT = 6; break;
       case 'speed': for (const u of mine) u.speedT = 6; break;
       case 'tornado': for (const u of foes) { this.hurt(u, 22); this.push(u, c, 5); } break;
-      case 'iceprison': { const s = foes.slice().sort((a, b) => b.hp - a.hp)[0]; s.frozenT = 8; break; }
+      case 'iceprison': { const s = foes.slice().sort((a, b) => b.hp - a.hp)[0]; s.frozenT = 8; hit = [s]; break; }
       case 'magnet': for (const u of foes) this.push(u, c, -8); break;
       case 'rainbow': for (const u of mine) { const h = Math.round(u.maxHp * 0.4); u.hp = Math.min(u.maxHp, u.hp + h); this.A.setHp(u); if (this.C.plus) this.C.plus(u, h); } break;
       case 'chaos': for (const u of foes) u.weakT = 6; break;
       case 'blackhole': for (const u of foes) { this.hurt(u, 30); this.push(u, c, -6); } sfx('boom'); break;
-      case 'smasher': for (const u of near(1)) this.hurt(u, u.maxHp * 0.6 + 30); sfx('boom'); break;
+      case 'smasher': hit = near(1); for (const u of hit) this.hurt(u, u.maxHp * 0.6 + 30); sfx('boom'); break;
       case 'timefreeze': for (const u of foes) u.frozenT = Math.max(u.frozenT || 0, 5); break;
     }
+    const FX = this.g.strikeFx; if (FX) FX.play(real, c, hit.map((u) => u.g.position), mine.map((u) => u.g.position), R.r || 8);
+    if (BREAKS[real]) this.breakCamps(real === 'smasher' || real === 'lightning' ? hit.map((u) => [u.g.position.x, u.g.position.z]) : [c], BREAKS[real]);
     this.cd[id] = S.cd; if (id !== 'copy') this.last = id; else this.cd.copy = S.cd;
     sfx('launch'); voice('attack', { force: true }); this.flash(real); return '';
+  }
+  // tents, weapon racks, barrels and drums of an enemy camp near the hit fall apart (flag, fire and the red circle stay)
+  breakCamps(points, reach) {
+    const E = this.g.enemy, FX = this.g.strikeFx; if (!E || !E.camps) return;
+    for (const cp of E.camps) for (const ch of cp.g.children) {
+      if (!ch.visible || ch === cp.flag || ch === cp.fire || ch === cp.ring || ch === cp.label || ch.isSprite || ch.userData.broken) continue;
+      const wx = cp.x + ch.position.x, wz = cp.z + ch.position.z; if (!points.some(([x, z]) => Math.hypot(wx - x, wz - z) < reach + 2)) continue;
+      ch.userData.broken = true; ch.visible = false; if (FX) FX.breakAt(wx, wz, 2);
+    }
   }
   // the strike picture pops up for a moment in the middle of the screen
   flash(id) {

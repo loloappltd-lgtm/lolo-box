@@ -15,7 +15,7 @@ export class EconomyManager {
   // one simulation step of dt seconds
   tick(dt) {
     const rate = {}; for (const r of RESOURCES) rate[r.id] = 0; // every resource (brick too)
-    for (const b of this.s.buildings) { if (b.progress < 1) continue; const d = BUILDINGS[b.type]; if (!d.produces) continue; const staff = d.workers ? (b.workers || 0) / d.workers : 1; for (const k in d.produces) { const v = d.produces[k] * levelMul(b.level) * staff; rate[k] += v; if (v > 0 && this.onProduce && (this.s.res[k] || 0) < this.capacity()) this.onProduce(b, k, v * dt); } }
+    for (const b of this.s.buildings) { if (b.progress < 1 || (b.hp <= 0 && b.type !== 'castle')) continue; /* a ruined building stops working until repaired (js/damage.js) */ const d = BUILDINGS[b.type]; if (!d.produces) continue; const staff = d.workers ? (b.workers || 0) / d.workers : 1; for (const k in d.produces) { const v = d.produces[k] * levelMul(b.level) * staff; rate[k] += v; if (v > 0 && this.onProduce && (this.s.res[k] || 0) < this.capacity()) this.onProduce(b, k, v * dt); } }
     const eat = this.s.pop * FOOD_PER_PERSON; rate.food -= eat;
     for (const k in rate) if (rate[k]) this.add(k, rate[k] * dt);
     this.hungry = this.s.res.food <= 0.01 && eat > 0; this.rate = rate;

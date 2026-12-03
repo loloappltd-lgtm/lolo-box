@@ -8,7 +8,7 @@ export class Towers {
   constructor(game) { this.g = game; this.shots = []; }
   tick(dt) {
     const G = this.g; if (G.foreign || G.siege) return; const A = G.army, foes = A.foes.filter(alive);
-    for (const b of G.state.buildings) { const d = BUILDINGS[b.type]; if (!d || !d.shoot || b.progress < 1) continue; b._cd = (b._cd || 0) - dt; if (b._cd > 0 || !foes.length) continue;
+    for (const b of G.state.buildings) { const d = BUILDINGS[b.type]; if (!d || !d.shoot || b.progress < 1 || b.hp <= 0) continue; /* a ruined tower can't shoot */ b._cd = (b._cd || 0) - dt; if (b._cd > 0 || !foes.length) continue;
       const [x, z] = G.bm.center(b); let best = null, bd = d.shoot.range; for (const u of foes) { const k = Math.hypot(u.g.position.x - x, u.g.position.z - z); if (k < bd) { bd = k; best = u; } }
       if (!best) continue; b._cd = d.shoot.every; this.fire(x, z, best, Math.round(d.shoot.dmg * (1 + 0.35 * ((b.level || 1) - 1)))); }
     for (let k = this.shots.length - 1; k >= 0; k--) { const s = this.shots[k]; s.k += dt / s.T; const t = s.t, to = new THREE.Vector3(t.g.position.x, 0.9, t.g.position.z);

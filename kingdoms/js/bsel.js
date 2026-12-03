@@ -10,6 +10,7 @@ import { RESOURCES } from './data/resources.js';
 import { T as TILE } from './world.js';
 import { lang, L, t } from './i18n.js';
 import { portrait } from './portraits.js';
+import { isDamaged, isRuined, repairCost, repairTime } from './damage.js';
 import { rt } from './rally-text.js';
 import { thumb } from './thumbs.js';
 import { sfx } from './audio.js';
@@ -18,13 +19,15 @@ import { TrainingManager } from './training.js';
 import { farmKind, ft, PRODUCTS, PRODUCT_ORDER, CROPS, CROP_ORDER, clock, pn } from './farming.js';
 
 const TX = {
-  ar: { info: 'معلومات', improve: 'تحسين', train: 'تدريب', gather: 'تجميع', cancel: 'إلغاء', upgrade: 'ترقية', lv: 'مستوى {l}', hp: 'الصحة: {a}/{b}', building: '🏗️ بيتبني… {p}%', upgrading: '⬆️ بيتطور… {p}%', max: '⭐ أعلى مستوى', more: 'تفاصيل أكتر',
+  ar: { repair: 'تصليح', fixing: '🔧 بيتصلّح… {p}%', ruined: '💥 المبنى مكسور ومش شغال — صلّحه', fixTitle: '🔧 تصليح {n}', fixHp: 'الصحة دلوقتي: {a} من {b}', fixTime: '⏱️ التصليح هياخد {s} ثانية', fixGo: '🔧 صلّح دلوقتي', fixOk: '🔧 التصليح بدأ! العمال شغالين', fixDone: '✅ {n} اتصلّح ورجع شغال', fixBusy: 'التصليح شغال فعلًا', fixNone: 'المبنى سليم ومش محتاج تصليح', fixNeed: 'محتاج كمان: {m}', fixHint: 'التصليح بيتدفع من مخزون الحديد ⛓️ والطوب 🧱 بتاعك. الطوب بيتعمل في مصنع الطوب والخشب، والحديد من المنجم.', upRuined: 'صلّح المبنى الأول، وبعدين رقّيه',
+        info: 'معلومات', improve: 'تحسين', train: 'تدريب', gather: 'تجميع', cancel: 'إلغاء', upgrade: 'ترقية', lv: 'مستوى {l}', hp: 'الصحة: {a}/{b}', building: '🏗️ بيتبني… {p}%', upgrading: '⬆️ بيتطور… {p}%', max: '⭐ أعلى مستوى', more: 'تفاصيل أكتر',
     s_barracks: 'مكان تدريب الجنود وتجهيز الجيش.', unlock: 'بيتفتح من المستوى {n}', now: 'دلوقتي',
     upTitle: '⬆️ ترقية {n}', upLv: 'المستوى {a} ← المستوى {b}', cost: 'التكلفة', gain: 'اللي هتكسبه', time: '⏱️ وقت الترقية: {s} ثانية', upGo: '⬆️ رقّي دلوقتي', upOk: '✅ الترقية بدأت! استنى شوية', upNeed: 'محتاج كمان: {m}', upMax: 'المبنى ده وصل لأعلى مستوى', upWait: 'استنى لحد ما البنا أو التطوير يخلص', upCastle: 'لازم مستواك يكبر الأول (محتاج المستوى {l})', cap: '👥 حجم الجيش: {n} عسكري',
     trTitle: '🛡️ تدريب الجنود', trArmy: '👥 الجيش: {a}/{b}', trHave: 'عندك {n}', trGo: 'درّب', trOk: '✅ بدأ تدريب {n} {u}', trQueue: '⏳ بيتدربوا دلوقتي (اضغط ✕ ترجّع الموارد)', trEmpty: 'مفيش حد بيتدرب دلوقتي', trTime: '⏱️ {s} ث',
     gaTitle: '👥 تجميع الجيش', gaTxt: 'مكان التجمع هو المكان اللي العساكر بيروحوا له.', gaSet: '📍 حدد مكان التجمع', gaGo: '👥 جمّع كل الجيش هناك', gaOff: '✕ شيل مكان التجمع', gaNone: 'لسه مفيش مكان تجمع', gaOn: '📍 فيه مكان تجمع متحدد', gaSent: '👥 الجيش رايح لمكان التجمع', gaNoArmy: 'معندكش عساكر لسه',
     close: 'إغلاق' },
-  en: { info: 'Info', improve: 'Improve', train: 'Train', gather: 'Gather', cancel: 'Cancel', upgrade: 'Upgrade', lv: 'Level {l}', hp: 'Health: {a}/{b}', building: '🏗️ Building… {p}%', upgrading: '⬆️ Upgrading… {p}%', max: '⭐ Top level', more: 'More details',
+  en: { repair: 'Repair', fixing: '🔧 Repairing… {p}%', ruined: '💥 Broken and not working — repair it', fixTitle: '🔧 Repair {n}', fixHp: 'Health now: {a} of {b}', fixTime: '⏱️ The repair takes {s} s', fixGo: '🔧 Repair now', fixOk: '🔧 Repair started! The workers are on it', fixDone: '✅ {n} is repaired and working again', fixBusy: 'Already repairing', fixNone: 'This building is not damaged', fixNeed: 'You still need: {m}', fixHint: 'Repairs are paid from your ⛓️ iron and 🧱 bricks. Bricks come from the brick & wood factory, iron from the mine.', upRuined: 'Repair the building first, then upgrade it',
+        info: 'Info', improve: 'Improve', train: 'Train', gather: 'Gather', cancel: 'Cancel', upgrade: 'Upgrade', lv: 'Level {l}', hp: 'Health: {a}/{b}', building: '🏗️ Building… {p}%', upgrading: '⬆️ Upgrading… {p}%', max: '⭐ Top level', more: 'More details',
     s_barracks: 'Where soldiers train and the army gets ready.', unlock: 'Unlocks at level {n}', now: 'Now',
     upTitle: '⬆️ Upgrade {n}', upLv: 'Level {a} → level {b}', cost: 'Cost', gain: 'What you get', time: '⏱️ Upgrade time: {s} s', upGo: '⬆️ Upgrade now', upOk: '✅ Upgrade started! Wait a little', upNeed: 'You still need: {m}', upMax: 'This building is at its top level', upWait: 'Wait until building or upgrading is done', upCastle: 'Your level must grow first (level {l} needed)', cap: '👥 Army size: {n} soldiers',
     trTitle: '🛡️ Train soldiers', trArmy: '👥 Army: {a}/{b}', trHave: 'You have {n}', trGo: 'Train', trOk: '✅ Training {n} × {u}', trQueue: '⏳ Training now (tap ✕ to get the resources back)', trEmpty: 'Nobody is training now', trTime: '⏱️ {s} s',
@@ -55,7 +58,7 @@ export class BuildingPanel {
     return out;
   }
   upWhy(b) {
-    const d = BUILDINGS[b.type], g = this.g; if (b.level >= d.maxLevel) return bt('upMax'); if (b.progress < 1 || b.up) return bt('upWait');
+    const d = BUILDINGS[b.type], g = this.g; if (b.level >= d.maxLevel) return bt('upMax'); if (b.progress < 1 || b.up || b.fix != null) return bt('upWait'); if (isDamaged(b)) return bt('upRuined');
     if (b.type === 'castle' && b.level + 1 > Math.max(2, g.state.level - 1)) return bt('upCastle', { l: b.level + 2 });
     const c = upgradeCost(d, b.level); if (!g.eco.can(c)) return bt('upNeed', { m: g.eco.missing(c) }); return '';
   }
@@ -63,14 +66,14 @@ export class BuildingPanel {
   // ---------- the bottom panel + the actions row ----------
   render(b, soft) {
     const d = BUILDINGS[b.type], g = this.g, look = !!g.foreign, pic = thumb(b.type, g.renderer, () => { this.lastHtml = ''; if (this.ui.infoB === b) this.render(b); });
-    const status = b.progress < 1 ? bt('building', { p: Math.round(b.progress * 100) }) : b.up ? bt('upgrading', { p: Math.round(b.up * 100) }) : '';
+    const status = b.progress < 1 ? bt('building', { p: Math.round(b.progress * 100) }) : b.up ? bt('upgrading', { p: Math.round(b.up * 100) }) : b.fix != null ? bt('fixing', { p: Math.round(b.fix * 100) }) : isRuined(b) ? bt('ruined') : '';
     const hp = Math.max(0, Math.round(b.hp)), hpPct = Math.max(0, Math.min(100, (b.hp / d.hp) * 100));
     const units = d.trains ? `<div class="bu">${UNIT_ORDER.filter((k) => isReady(k) && TrainingManager.place(k) === b.type).slice(0, 3).map((k) => `<button class="bun" data-a="train" title="${L(UNITS[k])}"><img src="${portrait(k)}" alt=""></button>`).join('')}</div>` : '';
     const can = !look && b.level < d.maxLevel, qn = (b.q || []).length, F = !look && g.farm && farmKind(b.type) ? g.farm : null, fa = F && F.action(b), fst = F && b.progress >= 1 && !b.up ? F.status(b) : null; // farming
-    const acts = [['info', 'ℹ️', bt('info')], ...(look ? [] : [['improve', '⬆️', bt('improve')]]), ...(d.trains && !look ? [['train', '⚔️', bt('train') + (qn ? ` <em>${qn}</em>` : '')]] : []), ...(d.trains && !look && !d.arms ? [['gather', '👥', bt('gather')]] : []), ...(fa ? [fa] : []), ...(F ? [['fstore', '🏚️', ft('store')]] : []), ...(!look && g.arms && d.arms && b.progress >= 1 ? [['arms', d.arms.includes('catapult') ? '💥' : '⚒️', d.arms.includes('catapult') ? wt('armsCat') : wt('arms')]] : []), ...(!look && g.arms && b.type === 'castle' ? [['wallring', '🧱', wt('wall')]] : []), ['cancel', '✖️', bt('cancel')]];
+    const acts = [['info', 'ℹ️', bt('info')], ...(!look && isDamaged(b) && b.fix == null ? [['repair', '🔧', bt('repair')]] : []), ...(look ? [] : [['improve', '⬆️', bt('improve')]]), ...(d.trains && !look ? [['train', '⚔️', bt('train') + (qn ? ` <em>${qn}</em>` : '')]] : []), ...(d.trains && !look && !d.arms ? [['gather', '👥', bt('gather')]] : []), ...(fa ? [fa] : []), ...(F ? [['fstore', '🏚️', ft('store')]] : []), ...(!look && g.arms && d.arms && b.progress >= 1 ? [['arms', d.arms.includes('catapult') ? '💥' : '⚒️', d.arms.includes('catapult') ? wt('armsCat') : wt('arms')]] : []), ...(!look && g.arms && b.type === 'castle' ? [['wallring', '🧱', wt('wall')]] : []), ['cancel', '✖️', bt('cancel')]];
     const html = `<div class="bp"><div class="bpic">${pic ? `<img src="${pic}" alt="" draggable="false">` : `<i>${d.i}</i>`}</div>
       <div class="bmain"><h3><i class="bsh">🛡️</i>${L(d)} · ${bt('lv', { l: b.level })}</h3><p>${b.type === 'barracks' ? bt('s_barracks') : short(d)}</p>
-        ${!status && !look && g.arms && d.arms && b.progress >= 1 ? `<div class="bst farm"><span class="bbar"><i style="width:${Math.round(((g.arms.status(b) || {}).k || 0) * 100)}%"></i></span>${g.arms.line(b)}</div>` : !status && fst && fst.state ? `<div class="bst farm"><span class="bbar"><i style="width:${Math.round((fst.state === 'empty' ? 0 : fst.k) * 100)}%"></i></span>${F.line(b)}</div>` : status ? `<div class="bst"><span class="bbar"><i style="width:${Math.round((b.progress < 1 ? b.progress : b.up) * 100)}%"></i></span>${status}</div>` : `<div class="bhp"><b>❤️</b>${bt('hp', { a: hp, b: d.hp })}<span class="bbar hp"><i style="width:${hpPct}%"></i></span></div>`}</div>
+        ${!status && !look && g.arms && d.arms && b.progress >= 1 ? `<div class="bst farm"><span class="bbar"><i style="width:${Math.round(((g.arms.status(b) || {}).k || 0) * 100)}%"></i></span>${g.arms.line(b)}</div>` : !status && fst && fst.state ? `<div class="bst farm"><span class="bbar"><i style="width:${Math.round((fst.state === 'empty' ? 0 : fst.k) * 100)}%"></i></span>${F.line(b)}</div>` : status ? `<div class="bst"><span class="bbar"><i style="width:${Math.round((b.progress < 1 ? b.progress : b.up ? b.up : b.fix || 0) * 100)}%"></i></span>${status}</div>` : `<div class="bhp"><b>❤️</b>${bt('hp', { a: hp, b: d.hp })}<span class="bbar hp"><i style="width:${hpPct}%"></i></span></div>`}</div>
       ${units}${can ? `<button class="bup" data-a="improve" ${this.upWhy(b) ? 'data-no="1"' : ''}><b>⬆️</b><span>${bt('upgrade')}</span></button>` : b.level >= d.maxLevel ? `<div class="bmax">${bt('max')}</div>` : ''}</div>
       <div class="bacts">${acts.map(([a, i, s]) => `<button data-a="${a}"><i>${i}</i><span>${s}</span></button>`).join('')}</div>`;
     const el = document.getElementById('info'); if (!soft || html !== this.lastHtml) { this.lastHtml = html; el.innerHTML = html; el.onclick = (ev) => { const x = ev.target.closest('[data-a]'); if (x) this.act(x.dataset.a, b); }; }
@@ -113,6 +116,12 @@ export class BuildingPanel {
     } else if (this.pop === 'arms') { h = card(d.arms && d.arms.includes('catapult') ? wt('titleCat') : wt('title'), g.arms.html(b, portrait, costRow));
     } else if (this.pop === 'wallring') { h = card(wt('wallTitle'), g.arms.wallHtml());
     } else if (this.pop === 'plant' || this.pop === 'fstore') { h = card(this.pop === 'plant' ? ft('plTitle') : ft('stTitle'), this.pop === 'plant' ? this.plantHtml(b) : this.storeHtml());
+    } else if (this.pop === 'repair') {
+      if (!isDamaged(b) || b.fix != null) h = card(bt('fixTitle', { n: L(d) }), `<p class="bmsg">${b.fix != null ? bt('fixBusy') : bt('fixNone')}</p>`);
+      else { const c = repairCost(b), why = g.eco.can(c) ? '' : bt('fixNeed', { m: g.eco.missing(c) }), pct = Math.max(0, Math.min(100, (b.hp / d.hp) * 100));
+        h = card(bt('fixTitle', { n: L(d) }), `${isRuined(b) ? `<p class="bmsg no">${bt('ruined')}</p>` : ''}<p class="bsub">${bt('fixHp', { a: Math.max(0, Math.round(b.hp)), b: d.hp })}</p><span class="bbar"><i style="width:${pct}%"></i></span>
+          <h4>${bt('cost')}</h4><div class="bcost">${costRow(c, g.state.res)}</div><p class="bsub">${bt('fixTime', { s: repairTime(b) })}</p><p class="bsub">${bt('fixHint')}</p>
+          ${why ? `<p class="bmsg no">${why}</p>` : ''}<button class="ok bgo" data-fix="1" ${why ? 'disabled' : ''}>${bt('fixGo')}</button>`); }
     } else if (this.pop === 'gather') {
       h = card(bt('gaTitle'), `<p>${bt('gaTxt')}</p><p class="bsub">${b.rally ? bt('gaOn') : bt('gaNone')}</p><div class="bcol"><button class="ok" data-ga="set">${bt('gaSet')}</button>${b.rally ? `<button class="ok" data-ga="go">${bt('gaGo')}</button><button class="ghost" data-ga="off">${bt('gaOff')}</button>` : ''}</div>`);
     }
@@ -136,6 +145,7 @@ export class BuildingPanel {
   popClick(ev) {
     const x = ev.target.closest('button'); if (!x) { if (ev.target.id === 'bpop') { this.pop = null; this.renderPop(this.popFor); } return; } const d = x.dataset, b = this.popFor, g = this.g; if (!b) return;
     if (d.px) { this.pop = null; this.renderPop(b); sfx('click'); return; }
+    if (d.fix) { const r = g.damage ? g.damage.repair(b) : { ok: false }; if (!r.ok) { g.ui.toast('🚫 ' + (r.need ? bt('fixNeed', { m: r.need }) : r.busy ? bt('fixBusy') : bt('fixNone'))); sfx('error'); this.renderPop(b); return; } g.ui.toast(bt('fixOk')); sfx('build'); this.pop = null; this.renderPop(b); this.lastHtml = ''; this.render(b); g.ui.update(); g.save(); return; }
     if (d.up) { const why = this.upWhy(b); if (why) { g.ui.toast('🚫 ' + why); sfx('error'); this.renderPop(b); return; } const lv = b.level; g.upgrade(b); if (b.up > 0 && b.level === lv) { this.pop = null; this.renderPop(b); g.ui.toast(bt('upOk')); } this.lastHtml = ''; this.render(b); return; }
     if (d.p || d.m) { const k = d.p || d.m; this.want[k] = Math.max(0, Math.min(this.maxTrain(b, k), (this.want[k] || 0) + (d.p ? 1 : -1))); sfx('click'); this.renderPop(b); return; }
     if (d.tr) { const k = d.tr, n = this.want[k] || 0; let done = 0; for (let i = 0; i < n; i++) { if (!g.train.train(b, k)) break; done++; } if (done) { g.ui.toast(bt('trOk', { n: done, u: L(UNITS[k]) })); g.save(); } this.want[k] = null; this.renderPop(b); this.lastHtml = ''; this.render(b); g.ui.update(); return; }

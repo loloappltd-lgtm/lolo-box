@@ -18,7 +18,8 @@ import { findPath, nearestFree } from './path.js';
 import { putModel } from './models.js';
 import { packLoad, rigged } from './pack.js';
 import { textSprite } from './sprites.js';
-import { t, L } from './i18n.js';
+import { t, L, lang } from './i18n.js';
+import { BUILDINGS } from './data/buildings.js';
 import { sfx } from './audio.js';
 
 const ORC = new Set(['swordsman', 'spearman']); // bandits' foot soldiers are orcs (archers, horsemen and catapults stay as they are)
@@ -107,6 +108,7 @@ export class EnemyDirector {
     const r = this.raid, live = r.units.filter(alive), [gx, gz] = this.g.gate(), T = this.combat.t;
     if (!live.length) { this.raid = null; if (r.war && this.g.war) this.g.war.raidDone(r.war, !r.left); if (!r.left) { for (const k in RAID.reward) this.g.eco.add(k, RAID.reward[k]); this.st.raidsWon = (this.st.raidsWon || 0) + 1; this.g.progress.add(XP.raid, 'raid'); sfx('coin'); /* a raid gives less XP than freeing land, and isn't a land victory */ this.g.ui.toast(t('raidWon')); this.g.save(); } return; }
     if (r.leaving) { for (const u of live) if (dist(u, r.from[0], r.from[1]) < 3 || !u.order) { this.army.root.remove(u.g); const k = this.army.foes.indexOf(u); if (k >= 0) this.army.foes.splice(k, 1); u.hp = 0; u.state = 'dead'; } if (!this.army.foes.some((u) => u.group === 'raid')) { this.raid = null; } return; }
+    this.raidStrike(r, live, dt); // Dec 2026: the raiders' captain throws special strikes at your buildings
     let waiting = 0;
     for (const u of live) {
       // hunt the nearest of your soldiers who is OUTSIDE the safe zone; a target that reaches the safe zone is let go
@@ -117,6 +119,19 @@ export class EnemyDirector {
       if (!(u.order && u.order.k === 'move')) this.army.moveGroup([u], r.rally[0], r.rally[1]);
     }
     if (waiting && waiting === live.length) { r.wait += dt; if (r.wait >= RAID.wait) this.leave(r); } else r.wait = 0;
+  }
+  // Dec 2026: every ~14 s of a raid the bandits' captain throws a special strike (lightning or a falling boulder) at the
+  // building nearest to the raiders (never the Royal Castle). The building loses health and can break; the player
+  // repairs it with iron and bricks from the building panel (js/damage.js). The first hit of a raid shows a message.
+  raidStrike(r, live, dt) {
+    const g = this.g; if (!g.damage || !g.strikeFx) return; r.strikeIn = (r.strikeIn == null ? 9 : r.strikeIn) - dt; if (r.strikeIn > 0) return; r.strikeIn = 12 + Math.random() * 6;
+    let best = null, bd = 42; for (const b of g.state.buildings) { if (b.type === 'castle' || b.progress < 1 || b.hp <= 0) continue; const [x, z] = g.bm.center(b); for (const u of live) { const d = Math.hypot(u.g.position.x - x, u.g.position.z - z); if (d < bd) { bd = d; best = b; } } }
+    if (!best) return; const [x, z] = g.bm.center(best), mh = BUILDINGS[best.type].hp, dmg = mh * (0.32 + Math.random() * 0.22), boulder = Math.random() < 0.45;
+    const go = () => { if (!best || best.hp <= 0) return; const broke = g.damage.hit(best, dmg); const n = L(BUILDINGS[best.type]);
+      if (broke) g.ui.toast(lang() === 'en' ? `💥 The raiders broke your ${n}! Repair it with ⛓️ iron and 🧱 bricks` : `💥 الأعداء كسروا ${n}! صلّحه بالحديد ⛓️ والطوب 🧱`);
+      else if (!r.warnedHit) { r.warnedHit = true; g.ui.toast(lang() === 'en' ? `⚡ The raiders hit your ${n}! Tap it, then 🔧 Repair` : `⚡ الأعداء ضربوا ${n}! دوس عليه واختار 🔧 تصليح`); }
+      if (g.ui.infoB === best) { if (g.ui.bp) g.ui.bp.lastHtml = ''; g.ui.renderInfo(best); } g.save(); };
+    if (boulder) { g.strikeFx.boulder(x, z); setTimeout(go, 560); } else { g.strikeFx.bolt(x, z); go(); } sfx('boom');
   }
   // safe zone: around the castle and around the hospital — raiders never go after soldiers there
   safe(p) { const [cx, cz] = this.g.bm.center(this.g.castle); if (Math.hypot(p.x - cx, p.z - cz) < RAID.safeCastle) return true; const h = this.g.hospitals()[0]; if (h) { const [hx, hz] = this.g.bm.center(h); if (Math.hypot(p.x - hx, p.z - hz) < RAID.safeHospital) return true; } return false; }
