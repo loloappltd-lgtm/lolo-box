@@ -1083,6 +1083,11 @@ function nameTag(text) {
   const t = ctex(256, 64, (g, w, h) => { g.font = '900 34px Cairo, Tajawal, sans-serif'; const tw = Math.min(w - 8, g.measureText(text).width + 34); g.fillStyle = 'rgba(122,63,224,.92)'; rrect(g, (w - tw) / 2, 6, tw, 52, 26); g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 34); });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, toneMapped: false })); s.scale.set(1.9, 0.48, 1); s.renderOrder = 5; return s;
 }
+// All Arab countries are built at the same spot (ARAB_OFF), one at a time. On the network every country gets its own
+// z lane (country n -> z + n*2000) so kids only meet kids who are in the same country, never a ghost from another one.
+const NET_BAND = 2000;
+function netBand() { try { return WORLD === 'arab' && ARAB && ARAB.cur ? COUNTRIES.findIndex((c) => c.id === ARAB.cur.id) + 1 : 0; } catch (e) { return 0; } }
+function inArabNet(x) { return x > ARAB_OFF - 1500 && x < ARAB_OFF + 1500; }
 const NET = {
   ws: null, want: false, ready: false, retry: 0, id: null, offset: null, lastSend: 0, last: null, others: new Map(), sentKey: '', keyT: 0,
   url() { return (window.LW_MP_URL || ((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/lolo-mp/wws')); },
@@ -1107,6 +1112,7 @@ const NET = {
     if (now - this.lastSend < 100) return;
     const drive = PL.mode === 'drive', act = !!(ACT || RIDE.on), src = drive ? CAR.mesh.position : kid.position;
     const st = [+src.x.toFixed(2), +src.y.toFixed(2), +src.z.toFixed(2), +(drive ? CAR.yaw : kid.rotation.y).toFixed(3), +Math.abs(drive ? CAR.v : PL.spd || 0).toFixed(2), drive ? 1 : act ? 2 : 0, !drive && !PL.ground ? 1 : 0], L = this.last;
+    const band = netBand(); if (band) st[2] = +(st[2] + band * NET_BAND).toFixed(2); // each Arab country has its own lane on the network
     const moved = !L || Math.abs(st[0] - L[0]) > 0.04 || Math.abs(st[1] - L[1]) > 0.04 || Math.abs(st[2] - L[2]) > 0.04 || Math.abs(st[3] - L[3]) > 0.02 || st[5] !== L[5] || st[6] !== L[6] || (st[4] < 0.2) !== (L[4] < 0.2);
     if (!moved && now - this.lastSend < 1000) return;
     this.lastSend = now; this.last = st;
@@ -1152,6 +1158,7 @@ const NET = {
       else { let i = 0; while (i < B.length - 2 && B[i + 1].t < rt) i++; const p = B[i], q = B[i + 1], t = (rt - p.t) / Math.max(1, q.t - p.t);
         let da = q.a - p.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
         x = lerp(p.x, q.x, t); y = lerp(p.y, q.y, t); z = lerp(p.z, q.z, t); a = p.a + da * t; s = lerp(p.s, q.s, t); md = q.m; f = q.f; }
+      if (inArabNet(x)) { const b = Math.round(z / NET_BAND); if (b !== netBand()) { o.vis = false; o.k.visible = false; o.tag.visible = false; if (o.car) o.car.visible = false; continue; } z -= b * NET_BAND; }
       o.x = x; o.z = z; o.vis = true;
       const drive = md === 1;
       if (drive) { if (!o.car) { o.car = carFor(o.carId, o.carC); scene.add(o.car); } o.car.visible = true; o.car.position.set(x, 0, z); o.car.rotation.y = a; const spin = (s * dt) / 0.44; o.car.wheels.forEach((wh) => wh.children.forEach((c) => (c.rotation.z -= spin))); }
