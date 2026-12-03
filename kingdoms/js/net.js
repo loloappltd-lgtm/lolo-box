@@ -47,7 +47,7 @@ export class Net {
   warState() { return this.call('GET', 'war/state'); }
   warChallenge(to) { return this.call('POST', 'war/challenge', { to }); }
   warAnswer(id, ok) { return this.call('POST', 'war/answer', { id, ok: !!ok }); }
-  warOrder(id, s) { return this.call('POST', 'war/order', { id, s }); }
+  warOrder(id, s, w) { return this.call('POST', 'war/order', w ? { id, s, w } : { id, s }); }
   // the live stream (Server-Sent Events read with fetch, so the sign-in goes in a header, never in the address)
   warStream(id, onMsg) {
     const ctl = new AbortController(), done = (async () => { const r = await fetch(this.url + '/war/stream/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + this.tok }, signal: ctl.signal }); if (!r.ok || !r.body) { const e = new Error('http ' + r.status); e.status = r.status; throw e; }

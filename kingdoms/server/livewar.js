@@ -50,8 +50,19 @@ module.exports = function ({ DATA, load, store, pushInbox, sim }) {
   }
   const sideOf = (b, id) => (b.A.id === id ? 'A' : b.D.id === id ? 'D' : null);
   const send = (b, obj) => { const line = 'data: ' + JSON.stringify(obj) + '\n\n'; for (const r of b.streams) { try { r.write(line); } catch (e) {} } };
-  function order(me, id, s) {
+  // Dec 2026: special strikes in the live war. The server checks the player's level and each strike's cool-down, turns
+  // "copy" into the last strike that side used, and streams it as an order like the others (both games apply it at tick t).
+  function strikeOrder(b, side, me, w) {
+    const SR = sim.STRIKE_RULES || {}, RC = SR[w]; if (!RC) return { error: 'order', code: 400 }; if (Date.now() < b.startAt) return { error: 'notYet', code: 409 };
+    const p = load(me.id) || {}, lvl = +((p.pub && p.pub.level) || (p.save && p.save.level) || 1); if (lvl < RC.lvl) return { error: 'level', code: 403 };
+    b.cd = b.cd || { A: {}, D: {} }; b.last = b.last || {}; const now = b.B.t, ready = b.cd[side][w] || 0; if (ready > now) return { error: 'wait', code: 429, left: Math.ceil((ready - now) * sim.SIM.dt) };
+    let real = w; if (w === 'copy') { real = b.last[side]; if (!real || real === 'copy') return { error: 'copyNone', code: 409 }; }
+    b.cd[side][w] = now + Math.round(RC.cd / sim.SIM.dt); if (w !== 'copy') b.last[side] = w;
+    const o = { t: b.B.t + RULES.lead, side, s: 'strike', w: real }; b.orders.push(o); b.B.orders.push(o); send(b, { k: 'o', ...o }); return { ok: true, t: o.t, w: real };
+  }
+  function order(me, id, s, w) {
     const b = battles.get(id), side = b && sideOf(b, me.id); if (!side) return { error: 'none', code: 404 }; if (b.done) return { error: 'over', code: 409 };
+    if (s === 'strike') return strikeOrder(b, side, me, String(w || ''));
     if (!['attack', 'hold', 'retreat'].includes(s)) return { error: 'order', code: 400 }; const o = { t: b.B.t + RULES.lead, side, s }; if (Date.now() < b.startAt) o.t = RULES.lead;
     b.orders.push(o); b.B.orders.push(o); send(b, { k: 'o', ...o }); return { ok: true, t: o.t };
   }

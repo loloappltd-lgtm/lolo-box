@@ -242,7 +242,7 @@ class GameManager {
     const st0 = { moves: 0, built: 0, foodMade: 0, woodMade: 0, missionsDone: 0, wins: 0, maxPop: 0 }; this.state = { res: { food: 0, wood: 0, stone: 0, gold: 0, iron: 0 }, pop: 0, happy: 70, buildings: [], nextId: 1, nextUnitId: 1, armyV: 2, level: 1, xp: 0, ach: [], missions: { claimed: [] }, stats: st0, camp: { captured: [] } };
     this.foreign = { watch: true }; this.world.root.visible = false; this.scene.background = new THREE.Color('#bfe3ff'); this.progress = new ProgressManager(this.state); this.eco = new EconomyManager(this.state);
     this.army = new ArmyManager(this.scene, this.world, this.state); try { await this.army.ready; } catch (e) {} this.combat = new CombatSystem(this.scene, this.army); this.sui = new SiegeUI(this); this.ui.siegeToast = () => {};
-    this.live = new LiveWar(this); this.siegeSent = true; // the server decides: the siege "finish" is never sent from here
+    this.live = new LiveWar(this); this.strikeFx = new StrikeFX(this.scene, this.cam.cam); this.siegeSent = true; // the server decides: the siege "finish" is never sent from here
     this.live.run(this.liveId, (m) => {
       const V = this.siege = new SiegeView(this, { region: 'live', castle: 'test', seed: m.seed, A: m.A, D: m.D, field: true, stance: { A: 'hold', D: 'hold' }, mine: m.side }); V.watch = true; V.maxT = 0;
       const [fx, fz] = V.w(4, 0); this.cam.wantZoom = this.cam.zoom = 1.2; this.cam.resize(); this.cam.focus(fx, fz, true);
@@ -345,7 +345,7 @@ class GameManager {
   loop(now) {
     requestAnimationFrame(this.loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.t += dt;
     this.cam.update(dt); this.world.tick(this.t);
-    if (this.playing && this.siege) { this.siege.update(dt); if ((this.uiT += dt) > 0.2) { this.uiT = 0; this.sui.update(); } if (this.siege.done && !this.siegeSent) this.finishSiege(false); } // castle siege
+    if (this.playing && this.siege) { this.siege.update(dt); if (this.strikeFx) this.strikeFx.tick(dt); if ((this.uiT += dt) > 0.2) { this.uiT = 0; this.sui.update(); } if (this.siege.done && !this.siegeSent) this.finishSiege(false); } // castle siege
     else if (this.playing && this.raid) { this.raid.update(dt); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.2) { this.uiT = 0; this.ui.raidHudUpdate(); } if (this.raid.done && !this.raidSent) this.finishRaid(false); } // raid: the battle view
     else if (this.playing && this.foreign) { this.army.tick(dt, this.cam.cam); if (this.vill) this.vill.tick(dt, this.t); this.bm.tick(dt, this.t, this.cam.cam); if ((this.uiT += dt) > 0.5) { this.uiT = 0; if (document.querySelector('#mini.on')) this.ui.drawMap(); } } // visiting: only animation (+ the mini map)
     else if (this.playing) {

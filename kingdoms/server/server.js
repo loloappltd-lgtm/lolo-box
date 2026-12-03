@@ -142,7 +142,7 @@ const server = http.createServer(async (req, res) => {
       const b = M === 'POST' ? await readBody(req) : {}; let r2 = null;
       if (M === 'POST' && q === 'hello') r2 = LIVE.hello(me); else if (M === 'GET' && q === 'state') r2 = LIVE.state(me);
       else if (M === 'POST' && q === 'challenge') r2 = LIVE.challenge(me, String(b.to || '')); else if (M === 'POST' && q === 'answer') r2 = LIVE.answer(me, String(b.id || ''), !!b.ok);
-      else if (M === 'POST' && q === 'order') r2 = LIVE.order(me, String(b.id || ''), String(b.s || ''));
+      else if (M === 'POST' && q === 'order') r2 = LIVE.order(me, String(b.id || ''), String(b.s || ''), String(b.w || ''));
       if (!r2) return send(res, 404, { error: 'not found' }, origin); return send(res, r2.code || 200, r2, origin); }
     if (M === 'GET' && r === 'inbox') return send(res, 200, { items: me.inbox.slice().reverse() }, origin);
     // claim: marks items done; gifts are returned once so the game adds them (a second claim returns nothing)

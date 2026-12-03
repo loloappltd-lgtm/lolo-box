@@ -30,12 +30,43 @@ export function createBattle(seed, attackers, defenders, opts) {
   place(attackers, 'A'); place(defenders, 'D');
   const B = { seed, t: 0, units, shots: [], events: [], over: null, seq: 0 }; if (opts && opts.stance) { B.stance = { ...opts.stance }; B.orders = []; for (const u of units) u.awake = true; } return B;
 }
+// Special strikes in the LIVE war (Dec 2026): an order {t, side, s: 'strike', w} uses strike w for that side at tick t.
+// The same table as the game's strike tray (js/strikes.js): lvl = player level that opens it, cd = seconds between uses,
+// r = reach around the side's army. Timers on units are in ticks: frz (frozen), weak (hits softer), shield, fast.
+export const STRIKE_RULES = {
+  freeze: { lvl: 1, cd: 22, r: 14 }, lightning: { lvl: 2, cd: 18, r: 22 }, shield: { lvl: 3, cd: 30, r: 0 }, speed: { lvl: 4, cd: 26, r: 0 },
+  tornado: { lvl: 5, cd: 28, r: 13 }, iceprison: { lvl: 6, cd: 30, r: 26 }, magnet: { lvl: 7, cd: 30, r: 26 }, rainbow: { lvl: 8, cd: 40, r: 0 },
+  chaos: { lvl: 9, cd: 30, r: 18 }, blackhole: { lvl: 10, cd: 36, r: 15 }, copy: { lvl: 11, cd: 30, r: 0 }, smasher: { lvl: 12, cd: 32, r: 24 }, timefreeze: { lvl: 13, cd: 50, r: 0 },
+};
+function strike(B, side, w) {
+  const R = STRIKE_RULES[w]; if (!R || w === 'copy') return; const U = B.units, mine = U.filter((u) => u.alive && u.side === side), foes = U.filter((u) => u.alive && u.side !== side); if (!mine.length) return;
+  let cx = 0, cz = 0; for (const u of mine) { cx += u.x; cz += u.z; } cx /= mine.length; cz /= mine.length;
+  const dist = (u) => { const dx = u.x - cx, dz = u.z - cz; return Math.sqrt(dx * dx + dz * dz); };
+  const near = foes.filter((u) => !R.r || dist(u) <= R.r).sort((a, b) => dist(a) - dist(b) || a.id - b.id); let hits = near;
+  const hurt = (d, dmg) => { if (!d.alive) return; dmg = Math.max(1, Math.round(dmg)); d.hp = Math.max(0, d.hp - dmg); d.awake = true; B.events.push({ t: B.t, k: 'hit', a: -1, d: d.id, dmg, strong: true }); if (d.hp <= 0) { d.alive = false; B.events.push({ t: B.t, k: 'die', d: d.id }); } };
+  const move = (d, amt) => { const dx = d.x - cx, dz = d.z - cz, L = Math.sqrt(dx * dx + dz * dz) || 1; if (amt < 0) amt = -Math.min(-amt, Math.max(0, L - 3)); d.x = Math.max(-22, Math.min(18, d.x + dx / L * amt)); d.z = Math.max(-9, Math.min(9, d.z + dz / L * amt)); };
+  switch (w) {
+    case 'freeze': for (const u of near) u.frz = Math.max(u.frz || 0, 40); break;
+    case 'lightning': hits = near.slice(0, 3); for (const u of hits) hurt(u, u.maxHp * 0.35 + 20); break;
+    case 'shield': for (const u of mine) u.shield = 60; hits = []; break;
+    case 'speed': for (const u of mine) u.fast = 60; hits = []; break;
+    case 'tornado': for (const u of near) { hurt(u, 22); move(u, 5); } break;
+    case 'iceprison': { const s = near.slice().sort((a, b) => b.hp - a.hp || a.id - b.id)[0]; hits = s ? [s] : []; if (s) s.frz = Math.max(s.frz || 0, 80); break; }
+    case 'magnet': for (const u of near) move(u, -8); break;
+    case 'rainbow': for (const u of mine) { const h = Math.round(u.maxHp * 0.4); u.hp = Math.min(u.maxHp, u.hp + h); B.events.push({ t: B.t, k: 'heal', d: u.id, n: h }); } hits = []; break;
+    case 'chaos': for (const u of near) u.weak = 60; break;
+    case 'blackhole': for (const u of near) { hurt(u, 30); move(u, -6); } break;
+    case 'smasher': hits = near.slice(0, 1); for (const u of hits) hurt(u, u.maxHp * 0.6 + 30); break;
+    case 'timefreeze': for (const u of foes) u.frz = Math.max(u.frz || 0, 50); hits = foes; break;
+  }
+  B.events.push({ t: B.t, k: 'strike', side, w, x: cx, z: cz, hits: hits.map((u) => u.id) });
+}
 const rank = (t) => ({ cavalry: 0, swordsman: 1, spearman: 2, archer: 3, catapult: 4 })[t] ?? 2;
 const edge = (a, b) => { const dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(dx * dx + dz * dz) - a.r - b.r; };
 
 function pick(B, u) { const C = COMBAT[u.type]; let best = -1, bs = 1e9; for (const e of B.units) { if (!e.alive || e.side === u.side) continue; const s = Math.max(0.1, edge(u, e)) / ((C.bonus || {})[e.type] || 1); if (s < bs - 1e-9) { bs = s; best = e.id; } } return best; }
 function hit(B, a, d, m, share) {
-  if (!d.alive) return; const dmg = Math.max(1, Math.round(dmgOf(a.type, d.type, m * (a.pw || 1)) * (share || 1)));
+  if (!d.alive) return; let dmg = Math.max(1, Math.round(dmgOf(a.type, d.type, m * (a.pw || 1) * (a.weak > 0 ? 0.6 : 1)) * (share || 1))); if (d.shield > 0) dmg = Math.max(1, Math.round(dmg * 0.4));
   d.hp = Math.max(0, d.hp - dmg); a.dmgDone += dmg; d.awake = true; B.events.push({ t: B.t, k: 'hit', a: a.id, d: d.id, dmg, strong: m >= 1.5 });
   if (d.hp <= 0) { d.alive = false; B.events.push({ t: B.t, k: 'die', d: d.id }); }
 }
@@ -44,11 +75,13 @@ function mult(u, t) { const C = COMBAT[u.type]; let m = 1; if (C.charge && u.run
 // one fixed step of the battle (dt seconds)
 export function tick(B) {
   if (B.over) return; const dt = SIM.dt, U = B.units; B.t++;
-  if (B.stance) { for (const o of B.orders) if (o.t === B.t) { if (o.s === 'retreat') { B.over = o.side === 'A' ? 'lose' : 'win'; B.gaveUp = o.side; B.events.push({ t: B.t, k: 'stance', side: o.side, s: o.s }); return; } B.stance[o.side] = o.s; B.events.push({ t: B.t, k: 'stance', side: o.side, s: o.s }); } }
+  if (B.stance) { for (const o of B.orders) if (o.t === B.t) { if (o.s === 'strike') { strike(B, o.side, o.w); continue; } if (o.s === 'retreat') { B.over = o.side === 'A' ? 'lose' : 'win'; B.gaveUp = o.side; B.events.push({ t: B.t, k: 'stance', side: o.side, s: o.s }); return; } B.stance[o.side] = o.s; B.events.push({ t: B.t, k: 'stance', side: o.side, s: o.s }); } }
   // defenders wake up when an attacker comes close to any of them (or when hit)
   for (const u of U) if (u.alive && !u.awake) for (const e of U) if (e.alive && e.side !== u.side && edge(u, e) < SIM.guard) { u.awake = true; break; }
   for (const u of U) {
-    if (!u.alive) continue; const C = COMBAT[u.type]; u.cd = Math.max(0, u.cd - dt); u.vx = 0; u.vz = 0;
+    if (!u.alive) continue; const C = COMBAT[u.type]; u.vx = 0; u.vz = 0;
+    if (u.weak > 0) u.weak--; if (u.shield > 0) u.shield--; if (u.fast > 0) u.fast--; if (u.frz > 0) { u.frz--; continue; } // live-war strikes (frozen: no move, no attack)
+    u.cd = Math.max(0, u.cd - dt); const spd = u.speed * (u.fast > 0 ? 1.6 : 1);
     // wind-up finished → the hit lands (melee) or the shot leaves (ranged)
     if (u.sw) { u.sw.t -= dt; if (u.sw.t <= 0) { const t = U[u.sw.tgt], id = ++B.seq; u.sw = null;
       if (t && t.alive) { if (C.projectile) { const dx = t.x - u.x, dz = t.z - u.z, d = Math.sqrt(dx * dx + dz * dz); B.shots.push({ id, a: u.id, d: t.id, kind: C.projectile, x0: u.x, z0: u.z, x: t.x, z: t.z, left: d / C.projSpeed, m: mult(u, t) }); B.events.push({ t: B.t, k: 'shot', a: u.id, d: t.id, kind: C.projectile, fly: d / C.projSpeed, x: t.x, z: t.z }); }
@@ -56,8 +89,8 @@ export function tick(B) {
     if (!u.awake) continue;
     if (u.retarget <= 0 || u.tgt < 0 || !U[u.tgt].alive) { u.tgt = pick(B, u); u.retarget = 1.0; } else u.retarget -= dt;
     const t = u.tgt >= 0 ? U[u.tgt] : null; if (!t) continue; const e = edge(u, t), dx = t.x - u.x, dz = t.z - u.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
-    if (C.minRange && e < C.minRange) { u.vx = -dx / d * u.speed; u.vz = -dz / d * u.speed; }
-    else if (e > C.range + 0.15) { if (B.stance && B.stance[u.side] === 'hold' && e > C.range + 3) continue; u.vx = dx / d * u.speed; u.vz = dz / d * u.speed; u.run += u.speed * dt; }
+    if (C.minRange && e < C.minRange) { u.vx = -dx / d * spd; u.vz = -dz / d * spd; }
+    else if (e > C.range + 0.15) { if (B.stance && B.stance[u.side] === 'hold' && e > C.range + 3) continue; u.vx = dx / d * spd; u.vz = dz / d * spd; u.run += spd * dt; }
     else if (u.cd <= 0 && !u.sw) { u.cd = 1 / C.attackSpeed; u.sw = { t: C.windup, tgt: t.id }; B.events.push({ t: B.t, k: 'aim', a: u.id, d: t.id }); }
   }
   // keep units apart (same side pushes, enemies don't walk through each other)

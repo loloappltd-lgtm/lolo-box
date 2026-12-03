@@ -136,7 +136,8 @@ export class SiegeView {
       if (u.fx > 0) { u.fx = Math.max(0, u.fx - dt); u.body.position.z = (u.fxKind === 'lunge' ? 0.35 : -0.15) * Math.sin((u.fx / 0.35) * Math.PI); }
       if (u.flashT != null) { u.flashT -= dt; const f = Math.max(0, u.flashT / 0.16) * 0.7; for (const m of u.mats) m.emissive.setRGB(f, f, f); if (u.flashT <= 0) u.flashT = null; }
       if (u.arm) { u.armT = Math.max(0, (u.armT || 0) - dt); u.arm.rotation.z = u.armT > 0 ? -1.3 * Math.min(1, u.armT / 0.3) : 0; }
-      if (u.ring) { u.ring.visible = i === this.sel; } });
+      if (u.ring) { u.ring.visible = i === this.sel; }
+      if (u.mats && !u.flashT) { const fz = (s.frz || 0) > 0; if (fz !== !!u.iced) { for (const m of u.mats) m.emissive.setRGB(fz ? 0.12 : 0, fz ? 0.35 : 0, fz ? 0.7 : 0); u.iced = fz; } } }); // frozen by a strike: icy blue
     this.army.tickDying(dt); this.combat.tickFx(dt);
     // castle parts: shake when hit, sink / tilt with damage, crumble at 0; smoke from badly damaged parts
     this.smokeT -= dt; const smoke = this.smokeT <= 0; if (smoke) this.smokeT = 0.7;
@@ -167,7 +168,9 @@ export class SiegeView {
       else if (e.k === 'open') { this.g.ui.siegeToast && this.g.ui.siegeToast('siegeOpen'); }
       else if (e.k === 'charge') { this.g.ui.siegeToast && this.g.ui.siegeToast('siegeCharge'); }
       else if (e.k === 'hit' && d) { const s = this.B.units[e.d]; d.hp = s.hp; this.army.setHp(d); this.combat.burst(d.g.position, d.d.size.h * 0.6, 1); this.combat.number(d, e.dmg, e.strong); d.flashT = 0.16; d.fx = 0.25; d.fxKind = 'hit'; }
-      else if (e.k === 'die' && d) this.army.kill(d); }
+      else if (e.k === 'die' && d) this.army.kill(d);
+      else if (e.k === 'heal' && d) { const s = this.B.units[e.d]; d.hp = s.hp; this.army.setHp(d); if (this.combat.plus) this.combat.plus(d, e.n); }
+      else if (e.k === 'strike' && this.g.live && this.g.live.fx) this.g.live.fx(e, this); } // live war special strikes (Dec 2026)
   }
   num(at, dmg, h) { const s = textSprite('-' + dmg, 1.2, '#ffffff', '#2a1f5c'); s.position.set(at.x, h, at.z); this.combat.root.add(s); this.combat.fx.push({ g: s, parts: [], t: 0, T: 0.85, spr: s, y0: s.position.y, sc: s.scale.clone() }); }
   win() { if (this.B.over === 'win') { if (this.flagRed) this.flagRed.visible = false; if (this.flagBlue) { this.flagBlue.visible = true; this.flagUp = 0; } const at = this.partWorld({ cx: this.B.flag[0], cz: this.B.flag[1] }, 0); this.combat.poof(at, 3); } }

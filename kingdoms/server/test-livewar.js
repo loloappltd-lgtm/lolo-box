@@ -28,12 +28,20 @@ function stream(id, bid) { return new Promise((res) => { const msgs = []; const 
     ok((await A('POST', 'war/order', { id: bid, s: 'dance' })).s === 400, 'only Attack / Hold / Give up');
     await new Promise((r) => setTimeout(r, 400)); ok((await A('POST', 'war/order', { id: bid, s: 'attack' })).s === 200, 'A attacks');
     await new Promise((r) => setTimeout(r, 150)); ok((await B('POST', 'war/order', { id: bid, s: 'attack' })).s === 200, 'B attacks too');
+    // special strikes (Dec 2026): level and cool-down are checked by the server; both games get the same strike orders
+    ok((await A('POST', 'war/order', { id: bid, s: 'strike', w: 'freeze' })).s === 200, 'A uses Freeze (level 1)');
+    ok((await A('POST', 'war/order', { id: bid, s: 'strike', w: 'freeze' })).s === 429, 'Freeze again too soon: wait');
+    ok((await A('POST', 'war/order', { id: bid, s: 'strike', w: 'timefreeze' })).s === 403, 'Time Freeze needs level 13');
+    ok((await A('POST', 'war/order', { id: bid, s: 'strike', w: 'nuke' })).s === 400, 'unknown strike refused');
+    ok((await A('POST', 'war/order', { id: bid, s: 'strike', w: 'lightning' })).s === 200, 'A uses Lightning (level 2)');
+    ok((await B('POST', 'war/order', { id: bid, s: 'strike', w: 'shield' })).s === 200, 'B uses Golden Shield (level 3)');
     for (let k = 0; k < 200 && !sA.msgs.some((m) => m.k === 'end'); k++) await new Promise((r) => setTimeout(r, 100));
     const endA = sA.msgs.find((m) => m.k === 'end'), endB = sB.msgs.find((m) => m.k === 'end'); ok(endA && endB, 'both games get the end'); ok(endA && endB && endA.result === endB.result, 'same result for both');
-    const oA = sA.msgs.filter((m) => m.k === 'o').map((m) => m.t + m.side + m.s).join(), oB = sB.msgs.filter((m) => m.k === 'o').map((m) => m.t + m.side + m.s).join(); ok(oA === oB && oA.length > 0, 'same orders streamed to both');
+    const oA = sA.msgs.filter((m) => m.k === 'o').map((m) => m.t + m.side + m.s + (m.w || '')).join(), oB = sB.msgs.filter((m) => m.k === 'o').map((m) => m.t + m.side + m.s + (m.w || '')).join(); ok(oA === oB && oA.length > 0, 'same orders streamed to both');
     // the game replays the battle with the start data + the orders it got: the same result as the server
     const sim = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'battle-sim.js')).href), st = sA.msgs.find((m) => m.k === 'start');
-    const R = sim.createBattle(st.seed, st.A, st.D, { stance: { A: 'hold', D: 'hold' } }); for (const m of sA.msgs) if (m.k === 'o') R.orders.push({ t: m.t, side: m.side, s: m.s }); while (!R.over) sim.tick(R);
+    const R = sim.createBattle(st.seed, st.A, st.D, { stance: { A: 'hold', D: 'hold' } }); let nStrikes = 0; const evs = []; for (const m of sA.msgs) if (m.k === 'o') R.orders.push({ t: m.t, side: m.side, s: m.s, w: m.w }); while (!R.over) { sim.tick(R); for (const e of R.events) if (e.k === 'strike') nStrikes++; R.events.length = 0; }
+    ok(nStrikes === 3, 'the 3 strikes happen in the replay (' + nStrikes + ')');
     ok(R.over === endA.result && R.t === endA.ticks, 'replay on the game = server result (' + R.over + ' at ' + R.t + ')');
     sA.req.destroy(); sB.req.destroy(); await new Promise((r) => setTimeout(r, 200));
     const ia = (await A('GET', 'inbox')).j.items.find((x) => x.kind === 'liveWar'), ib = (await B('GET', 'inbox')).j.items.find((x) => x.kind === 'liveWar'); ok(ia && ib, 'both get a message'); ok(ia && ib && (ia.won !== ib.won || (ia.draw && ib.draw)), 'one winner (or a draw)');
