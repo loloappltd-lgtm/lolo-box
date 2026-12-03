@@ -16,6 +16,7 @@ rm -rf "$DST.new/tools" "$DST.new/server"            # dev tools and the multipl
 sed -i "s#main.js?v=[0-9a-z]*#main.js?v=$VER#; s#ui.css?v=[0-9a-z]*#ui.css?v=$VER#" "$DST.new/index.html"
 sed -i "s#<title>#<meta name=\"robots\" content=\"noindex,nofollow\"><title>STAGING · #" "$DST.new/index.html"
 sed -i "s#</body>#<div style=\"position:fixed;left:50%;bottom:2px;transform:translateX(-50%);z-index:99;background:\#ff3b3b;color:\#fff;font:700 11px sans-serif;padding:1px 8px;border-radius:6px;pointer-events:none\">STAGING $VER</div></body>#" "$DST.new/index.html"
+python3 kingdoms/tools/deploy/make-files.py "$DST.new"   # files.json: the big files the home-screen button can keep on the phone (sw.js)
 printf '{"env":"staging","commit":"%s","built":"%s"}\n' "$VER" "$(date -u +%FT%TZ)" > "$DST.new/version.json"
 rm -rf "$DST.old"; if [ -d "$DST" ]; then mv "$DST" "$DST.old"; fi; mv "$DST.new" "$DST"
 echo "STAGING $VER -> https://lolofuture.online/staging/lolo-kingdoms/"

@@ -43,6 +43,7 @@ import { GemChest } from './gem-chest.js';
 import { WorldsUI } from './worlds-ui.js';
 import { Strikes } from './strikes.js';
 import { StrikeFX } from './strike-fx.js';
+import { Offline } from './offline.js';
 import { BuildingDamage, isDamaged } from './damage.js';
 import { Diplomacy } from './diplomacy.js';
 import { Towers } from './towers.js';
@@ -70,7 +71,7 @@ class GameManager {
     this.cam.dragStart = (x, y) => { const gh = this.bm && this.bm.ghost; if (!this.placing || !gh) return false; const p = this.cam.ground(x, y); if (!p) return false; const half = BUILDINGS[this.placing].size * T / 2 + T; if (Math.abs(p.x - gh.g.position.x) > half || Math.abs(p.z - gh.g.position.z) > half) return false; this.dragOff = [gh.g.position.x - p.x, gh.g.position.z - p.z]; return true; };
     this.cam.onDrag = (x, y) => { const p = this.cam.ground(x, y); if (!p || !this.placing) return; const d = BUILDINGS[this.placing], [i, j] = worldToTile(p.x + this.dragOff[0], p.z + this.dragOff[1]); this.ui.placeState(true, this.bm.showGhost(this.placing, i - (d.size >> 1), j - (d.size >> 1))); };
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); this.cam.resize(); if (this.post) this.post.resize(innerWidth, innerHeight); });
-    this.applyQuality(true); this.ui = new UIManager(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
+    this.applyQuality(true); this.ui = new UIManager(this); this.offline = new Offline(this); const bt = document.getElementById('boot'); if (bt) bt.remove();
     this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
     // a visit, or coming back home from one, starts straight away (no start screen)
     let auto = false; try { const q = new URLSearchParams(location.search); auto = !!this.liveId || !!this.visitId || !!this.raidId || !!this.siegeRegion || !!this.allyBattleId || q.get('play') === '1'; if (q.get('play')) { q.delete('play'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) {}
