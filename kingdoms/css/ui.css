@@ -641,3 +641,6 @@ body.livewar.lwD #siegeHud .a .bar i{background:#ff4b4b}body.livewar.lwD #siegeH
 #bpop .btu .astars{color:#e0a800;font-size:13px;letter-spacing:1px}#ui #bpop .bbar.abar{display:block;flex:none;width:100%;max-width:none;height:9px;border-radius:9px;background:#e2d6ff;overflow:hidden;margin:4px 0 2px}#ui #bpop .bbar.abar i{display:block;height:100%;background:linear-gradient(#a6f07a,#3fb53a)}
 /* the old global ".no" (a round 42px button) must not shrink cards and messages in the windows */
 #bpop .btu.no{width:auto;height:auto;border-radius:16px;background:#fff;color:inherit;font-size:inherit;font-weight:inherit}#bpop .bmsg.no{width:auto;height:auto;border-radius:12px;font-size:inherit}
+
+/* Dec 2026: the home screen picture already has its own buttons, so the game HUD stays hidden until the game starts (no buttons on top of each other) */
+#ui:has(#start:not(.off)) > #rcol,#ui:has(#start:not(.off)) > #top,#ui:has(#start:not(.off)) > #side,#ui:has(#start:not(.off)) > #bBuild{visibility:hidden!important;pointer-events:none!important}
