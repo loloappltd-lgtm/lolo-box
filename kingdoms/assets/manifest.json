@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "LOLO WORLDS (عوالم لولو, formerly LOLO KINGDOMS) asset manifest. The game asks for assets by id; set `file` to a new GLB/glTF to replace a model without touching game code. Empty `file` = use the current placeholder (`fallback`).",
+  "about": "LOLO KINGDOMS (ممالك لولو; was briefly called LOLO WORLDS / عوالم لولو) asset manifest. The game asks for assets by id; set `file` to a new GLB/glTF to replace a model without touching game code. Empty `file` = use the current placeholder (`fallback`).",
   "spec": {
     "units": "1 unit = 1 metre. One map tile = 2 x 2 units.",
     "origin": "Bottom centre of the footprint at (0,0,0). Front faces +Z (towards the camera side of the map).",

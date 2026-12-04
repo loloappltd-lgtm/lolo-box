@@ -391,7 +391,7 @@ body.armymode #strikes{display:flex}
    in Arabic its own window is used and its buttons are tap areas that press the real buttons (same functions).
    In English (the picture's text is Arabic) and if the picture can't load, the real window shows on top. */
 #start{background:#3a2a7a}
-#start .homeart{position:absolute;left:50%;top:0;width:max(100vw,calc(100vh * 1671 / 941));aspect-ratio:1671/941;transform:translateX(-50%);background:url(../assets/ui/home_bg.jpg) 0 0/100% 100% no-repeat}
+#start .homeart{position:absolute;left:50%;top:0;width:max(100vw,calc(100vh * 1671 / 941));aspect-ratio:1671/941;transform:translateX(-50%);background:url(../assets/ui/home_bg.jpg?v=2) 0 0/100% 100% no-repeat}
 #start .homeart .hs{position:absolute;background:transparent;border:0;border-radius:999px;padding:0;margin:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #start .homeart .hs:active{background:rgba(255,255,255,.22)}
 #start.art .box.royal{position:absolute;opacity:0;pointer-events:none}

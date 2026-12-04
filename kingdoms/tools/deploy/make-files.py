@@ -11,7 +11,7 @@ for top in ('assets', 'js/lib'):
     for d, _, names in os.walk(os.path.join(root, top)):
         for n in names:
             p = os.path.join(d, n); rel = os.path.relpath(p, root).replace(os.sep, '/')
-            if rel in SKIP or n.startswith('.') or n.endswith(('.md', '.txt', '.py', '.bak')) or '.bak' in n: continue
+            if rel in SKIP or n.startswith('.') or n.endswith(('.md', '.txt', '.py', '.bak', '.mp4')) or '.bak' in n: continue
             h = hashlib.md5(open(p, 'rb').read()).hexdigest()[:10]
             out.append([rel, os.path.getsize(p), h])
 out.sort()

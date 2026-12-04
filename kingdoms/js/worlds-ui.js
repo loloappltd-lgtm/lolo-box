@@ -6,8 +6,8 @@ import { lang } from './i18n.js';
 import { sfx } from './audio.js';
 
 const T = {
-  ar: { title: '🌍 عوالم لولو', btn: 'العوالم', open: 'مفتوح', lock: '🔒 المستوى {l}', hero: 'بطل العالم', tool: 'أداة العالم', soon: 'قريبًا تقدر تدخل العالم ده وتلعب فيه مع بطله', locked: 'العالم ده بيتفتح لما توصل للمستوى {l}', got: '{o} من {a} عالم مفتوح', newW: '🌍 عالم جديد اتفتح: {n}' },
-  en: { title: '🌍 Lolo Worlds', btn: 'Worlds', open: 'Open', lock: '🔒 Level {l}', hero: 'World hero', tool: 'World tool', soon: 'Soon you can enter this world and play with its hero', locked: 'This world opens at level {l}', got: '{o} of {a} worlds open', newW: '🌍 New world unlocked: {n}' },
+  ar: { title: '🌍 عوالم ممالك لولو', btn: 'العوالم', open: 'مفتوح', lock: '🔒 المستوى {l}', hero: 'بطل العالم', tool: 'أداة العالم', soon: 'قريبًا تقدر تدخل العالم ده وتلعب فيه مع بطله', locked: 'العالم ده بيتفتح لما توصل للمستوى {l}', got: '{o} من {a} عالم مفتوح', newW: '🌍 عالم جديد اتفتح: {n}' },
+  en: { title: '🌍 Lolo Kingdoms worlds', btn: 'Worlds', open: 'Open', lock: '🔒 Level {l}', hero: 'World hero', tool: 'World tool', soon: 'Soon you can enter this world and play with its hero', locked: 'This world opens at level {l}', got: '{o} of {a} worlds open', newW: '🌍 New world unlocked: {n}' },
 };
 export const wt = (k, p = {}) => (T[lang()] || T.ar)[k].replace(/\{(\w+)\}/g, (_, x) => (p[x] != null ? p[x] : ''));
 const N = (o) => (lang() === 'en' ? o.en : o.n);
