@@ -25,7 +25,7 @@ import { BUILDINGS, levelMul } from './data/buildings.js';
 import { START } from './data/resources.js';
 import { START_ARMY, ARMY_V2_GIFT } from './data/units.js';
 import { nearestFree, findPath } from './path.js';
-import { loadManifest } from './models.js';
+import { loadManifest, loadModel, loadedModels, ASSETS } from './models.js';
 import { createPost } from './post.js';
 import { Net } from './net.js';
 import { RaidView } from './raid-view.js';
@@ -76,9 +76,26 @@ class GameManager {
     // a visit, or coming back home from one, starts straight away (no start screen)
     let auto = false; try { const q = new URLSearchParams(location.search); auto = !!this.liveId || !!this.visitId || !!this.raidId || !!this.siegeRegion || !!this.allyBattleId || q.get('play') === '1'; if (q.get('play')) { q.delete('play'); history.replaceState(null, '', location.pathname + '?' + q.toString()); } } catch (e) {}
     if (auto) { const st = document.getElementById('start'); if (st) st.classList.add('off'); this.begin(false); }
+    else this.warm = this.warmup(); // during the intro video: load the 3D models and prepare the graphics, so Play opens with no lag
     addEventListener('pagehide', () => { this.leaving = true; this.save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
   // start (continue the saved kingdom, or a fresh one)
+  // start-up warm-up (runs behind the intro video and the start screen): downloads and reads every 3D model the kingdom
+  // needs (soldiers, weapons, villagers, buildings, castle, pack models) into the shared model cache, then lets three.js
+  // prepare their shaders once, so begin() finds everything ready. It never changes the game state.
+  async warmup() {
+    const t0 = performance.now(), jobs = [];
+    try { jobs.push(ArmyManager.prototype.load.call({})); } catch (e) {}
+    try { jobs.push(VillagerManager.prototype.load.call({ army: { ready: Promise.resolve(), clips: {} }, bm: { center: () => [0, 0] }, castle: () => null })); } catch (e) {}
+    for (const A of Object.values(ASSETS || {})) if (A && typeof A.file === 'string' && /\.(glb|gltf)$/i.test(A.file)) jobs.push(loadModel(A.file));
+    await Promise.allSettled(jobs);
+    const grp = new THREE.Group(); grp.position.set(0, -400, 0);
+    for (const p of loadedModels()) { const gl = await Promise.resolve(p).catch(() => null); if (gl && gl.scene) { try { grp.add(gl.scene.clone(true)); } catch (e) {} } }
+    this.scene.add(grp);
+    try { const R = this.renderer, c = this.cam.cam; if (R.compileAsync) await R.compileAsync(this.scene, c); else R.compile(this.scene, c); } catch (e) {}
+    this.scene.remove(grp);
+    this.warmMs = Math.round(performance.now() - t0); this.warmModels = loadedModels().length;
+  }
   async begin(fresh) {
     if (this.liveId) return this.beginLive();
     if (this.allyBattleId) return this.beginAllyBattle();

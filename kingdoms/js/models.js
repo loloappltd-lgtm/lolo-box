@@ -7,6 +7,7 @@ import { FACTORY3D } from './factory3d.js';
 
 const loader = new GLTFLoader(), CACHE = {};
 export const loadModel = (url) => CACHE[url] || (CACHE[url] = loader.loadAsync(url));
+export const loadedModels = () => Object.values(CACHE); // every model asked for so far (promises) — used by the start-up warm-up
 // ---------------- asset manifest: every replaceable asset is looked up by id (assets/manifest.json) ----------------
 export let ASSETS = {};
 export async function loadManifest() { try { const r = await fetch('assets/manifest.json?v=' + Date.now()); ASSETS = (await r.json()).assets || {}; } catch (e) { ASSETS = {}; } return ASSETS; }

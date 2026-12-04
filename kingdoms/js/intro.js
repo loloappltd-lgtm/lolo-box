@@ -1,7 +1,8 @@
 // LOLO KINGDOMS — ممالك لولو · the opening intro video (Dec 2026, the owner's own intro).
 // Plays once each time the game is opened, before the start screen, while the game loads underneath.
 //  • Never shown when the game opens straight into play (a visit, a raid, a siege, a live war, ?play=1, ?nointro=1).
-//  • Tries to play with sound; if the phone blocks sound before a tap, it plays muted with a "sound" button.
+//  • Starts straight away with sound. If the phone/browser blocks sound before any tap (a browser rule the game can't
+//    override), it keeps playing and the sound comes on with the first touch anywhere (or the 🔊 button).
 //  • A "skip" button appears after a moment; the intro also ends by itself if the video can't start or stalls.
 (function () {
   var q; try { q = new URLSearchParams(location.search); } catch (e) { q = null; }
@@ -45,13 +46,19 @@
   skip.addEventListener('click', function (e) { e.stopPropagation(); end(); });
   snd.addEventListener('click', function (e) { e.stopPropagation(); v.muted = false; snd.classList.remove('on'); try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (x) {} });
   big.addEventListener('click', function (e) { e.stopPropagation(); v.muted = false; big.classList.remove('on'); try { var p = v.play(); if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(end); }); } catch (x) { end(); } });
+  // sound was blocked: the very first touch anywhere (or a key / TV remote button) turns it on, the video keeps going
+  function armUnmute() {
+    var evs = ['pointerdown', 'touchstart', 'keydown'];
+    function on() { evs.forEach(function (n) { window.removeEventListener(n, on, true); }); if (done || !v.muted) return; v.muted = false; snd.classList.remove('on'); try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (x) {} }
+    evs.forEach(function (n) { window.addEventListener(n, on, true); });
+  }
   function go() {
     var p; try { v.muted = false; p = v.play(); } catch (e) { p = null; }
     if (p && p.catch) p.catch(function () {            // sound blocked until a tap: play muted, offer sound
       v.muted = true;
       var p2; try { p2 = v.play(); } catch (e) { p2 = null; }
       if (p2 && p2.catch) p2.catch(function () { clearTimeout(guard); big.classList.add('on'); }); // even muted is blocked: a big play button
-      snd.classList.add('on');
+      snd.classList.add('on'); armUnmute();
     });
   }
   go();
